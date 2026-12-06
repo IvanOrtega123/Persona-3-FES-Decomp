@@ -1,6 +1,7 @@
 #include "support/test_framework.hpp"
 
 #include "p3fes/dma/dmac.hpp"
+#include "p3fes/iop/pad.hpp"
 #include "p3fes/iop/servers.hpp"
 #include "p3fes/iop/sif.hpp"
 #include "p3fes/iop/virtual_disc.hpp"
@@ -178,4 +179,52 @@ TEST_CASE("iop: CDVD S-command ReadClock answers BCD JST time")
     c.recvSize = 4;
     CHECK(s.call(mem, c).status == iop::RpcStatus::Done);
     CHECK_EQ(mem.load32(0x5000), 0x14u);
+}
+
+TEST_CASE("iop: pad manager opens port 0 and publishes double-buffered pad records")
+{
+    runtime::GuestMemory mem;
+    iop::PadManager pad(iop::kServerPad1);
+    iop::RpcCall c;
+    c.function = 1;
+    c.sendAddr = c.recvAddr = 0x4000;
+    c.sendSize = c.recvSize = 128;
+    auto cmd = [&](std::initializer_list<std::uint32_t> words) {
+        std::uint32_t off = 0;
+        for (std::uint32_t i = 0; i < 32; ++i) mem.store32(0x4000 + 4 * i, 0);
+        for (const auto w : words) {
+            mem.store32(0x4000 + off, w);
+            off += 4;
+        }
+        return pad.call(mem, c).status == iop::RpcStatus::Done;
+    };
+    CHECK(cmd({0x10}));
+    CHECK_EQ(mem.load32(0x400C), 1u);
+    CHECK(cmd({0x0C}));
+    CHECK_EQ(mem.load32(0x400C), 2u);
+    CHECK(cmd({0x01, 0, 0, 0, 0x6000}));
+    CHECK_EQ(mem.load32(0x400C), 1u);
+    CHECK(cmd({0x01, 1, 0, 0, 0x6100}));
+
+    pad.vblank(mem);
+    CHECK_EQ(mem.load32(0x6000 + 0x58), 1u);   // record 0 written, frame 1
+    CHECK_EQ(mem.load8(0x6000 + 0x70), 6u);    // STABLE
+    CHECK_EQ(mem.load8(0x6000 + 0x01), 0x41u); // digital
+    CHECK_EQ(mem.load8(0x6000 + 0x60), 4u);    // length
+    CHECK_EQ(mem.load8(0x6100 + 0x70), 0u);    // port 1 disconnected
+
+    CHECK(cmd({0x06, 0, 0, 1, 3})); // analog, locked
+    CHECK_EQ(mem.load32(0x4014), 1u);
+    iop::PadInput in;
+    in.buttons = 0x4000; // PAD_CROSS
+    pad.setInput(in);
+    pad.vblank(mem);
+    CHECK_EQ(mem.load32(0x6080 + 0x58), 2u);   // the other record, frame 2
+    CHECK_EQ(mem.load8(0x6080 + 0x01), 0x73u);
+    CHECK_EQ(mem.load8(0x6080 + 0x60), 8u);
+    CHECK_EQ(mem.load8(0x6080 + 0x02), 0xFFu); // low button byte: nothing pressed
+    CHECK_EQ(mem.load8(0x6080 + 0x03), 0xBFu); // cross is active low
+    CHECK_EQ(mem.load8(0x6080 + 0x04), 0x80u); // right stick centred
+
+    CHECK(!cmd({0x07, 0, 0}));                 // actuator direction: not modelled, says so
 }

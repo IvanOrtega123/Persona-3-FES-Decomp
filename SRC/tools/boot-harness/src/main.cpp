@@ -14,6 +14,7 @@
 #include "p3fes/ee/ee_state.hpp"
 #include "p3fes/elf/elf32.hpp"
 #include "p3fes/interp/interpreter.hpp"
+#include "p3fes/iop/pad.hpp"
 #include "p3fes/iop/servers.hpp"
 #include "p3fes/iop/sif.hpp"
 #include "p3fes/iop/virtual_disc.hpp"
@@ -108,6 +109,7 @@ private:
     // HLE IOP memory for iopheap allocations: an HLE choice, see docs/iop-hle.md.
     iop::IopHeap iopHeap_{0x00100000u, 0x001F0000u};
     std::shared_ptr<iop::LoadFileServer> loadfile_;
+    std::shared_ptr<iop::PadManager> pad_;
     ee::EEState cpu_{};
     std::uint64_t nextVblankStart_ = 0;
     std::uint64_t nextVblankEnd_ = 0;
@@ -130,6 +132,7 @@ void Harness::raiseTimedInterrupts(std::uint64_t now)
 {
     while (now >= nextVblankStart_) {
         kernel_->intc().raise(kernel::IntcVblankStart);
+        if (pad_) pad_->vblank(memory_); // the IOP pad manager refreshes the pad areas once per frame
         nextVblankEnd_ = nextVblankStart_ + opt_.cyclesPerVblank / 13; // placeholder blanking length
         nextVblankStart_ += opt_.cyclesPerVblank;
         ++vblanks_;
@@ -222,6 +225,9 @@ int Harness::run()
     for (const auto id : {iop::kServerCdInit, iop::kServerCdDiskReady})
         sif_->registerServer(id, std::make_shared<iop::CdvdStatusServer>(id));
     sif_->registerServer(iop::kServerCdSCmd, std::make_shared<iop::CdvdSCmdServer>());
+    pad_ = std::make_shared<iop::PadManager>(iop::kServerPad1);
+    sif_->registerServer(iop::kServerPad1, pad_);
+    sif_->registerServer(iop::kServerPad2, std::make_shared<iop::PadManager>(iop::kServerPad2));
 
     // The state the EE kernel leaves for a program started by ExecPS2: kernel mode, COP0-2 usable,
     // INTC/DMAC lines unmasked, interrupts off until the program's own `ei`. Assumed, see
