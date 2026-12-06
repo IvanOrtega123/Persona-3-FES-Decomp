@@ -49,6 +49,10 @@ target_link_libraries(p3fes-funcscan PRIVATE p3fes_funcanalysis p3fes_mips p3fes
 add_executable(p3fes-syscalls syscall-census/src/main.cpp)
 target_link_libraries(p3fes-syscalls PRIVATE p3fes_funcanalysis p3fes_mips p3fes_elf p3fes_ee_kernel p3fes_warnings)
 
+# --- p3fes-segments: code/data classification of the image (docs/executable-analysis.md) ---
+add_executable(p3fes-segments segments/src/main.cpp)
+target_link_libraries(p3fes-segments PRIVATE p3fes_funcanalysis p3fes_mips p3fes_elf p3fes_tools_common p3fes_warnings)
+
 # --- p3fes-run: boot harness, original code on the reference interpreter + kernel HLE (docs/boot-harness.md) ---
 add_executable(p3fes-run boot-harness/src/main.cpp)
 target_link_libraries(p3fes-run PRIVATE p3fes_interpreter p3fes_iop p3fes_ee_kernel p3fes_guest_elf_loader p3fes_tools_common p3fes_warnings)

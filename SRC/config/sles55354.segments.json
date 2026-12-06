@@ -1,0 +1,6080 @@
+{
+  "schema": "p3fes.segments-summary/1",
+  "image": {
+    "base": "0x00100000",
+    "end": "0x009af000",
+    "code_end": "0x005a33a4",
+    "bss": "0x007d0200-0x009af000"
+  },
+  "check": "ok",
+  "bytes_by_kind": {
+    "code": 4794120,
+    "padding": 66880,
+    "jump_table": 26820,
+    "bss": 1961472,
+    "zero": 516320,
+    "string": 285196,
+    "pointer": 72564,
+    "float": 16004,
+    "unknown": 1366032
+  },
+  "ranges": [
+    {
+      "begin": "0x00100000",
+      "end": "0x00100008",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x00100008",
+      "end": "0x004ffd44",
+      "kind": "code",
+      "padding_bytes": 58036
+    },
+    {
+      "begin": "0x004ffd44",
+      "end": "0x004ffd58",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 20
+      }
+    },
+    {
+      "begin": "0x004ffd58",
+      "end": "0x00508ae4",
+      "kind": "code",
+      "padding_bytes": 408
+    },
+    {
+      "begin": "0x00508ae4",
+      "end": "0x00508ae8",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x00508ae8",
+      "end": "0x0050f274",
+      "kind": "code",
+      "padding_bytes": 208
+    },
+    {
+      "begin": "0x0050f274",
+      "end": "0x0050f5e0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "zero": 36,
+        "pointer": 12,
+        "float": 80,
+        "unknown": 748
+      }
+    },
+    {
+      "begin": "0x0050f5e0",
+      "end": "0x00511978",
+      "kind": "code",
+      "padding_bytes": 140
+    },
+    {
+      "begin": "0x00511978",
+      "end": "0x00511ba0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "float": 8,
+        "unknown": 544
+      }
+    },
+    {
+      "begin": "0x00511ba0",
+      "end": "0x005344d8",
+      "kind": "code",
+      "padding_bytes": 920
+    },
+    {
+      "begin": "0x005344d8",
+      "end": "0x00534680",
+      "kind": "data",
+      "heuristic_bytes": {
+        "pointer": 4,
+        "unknown": 420
+      }
+    },
+    {
+      "begin": "0x00534680",
+      "end": "0x005a33a4",
+      "kind": "code",
+      "padding_bytes": 7168
+    },
+    {
+      "begin": "0x005a33a4",
+      "end": "0x007b7400",
+      "kind": "data",
+      "heuristic_bytes": {
+        "zero": 515040,
+        "string": 238298,
+        "pointer": 68376,
+        "float": 15276,
+        "unknown": 1342174
+      }
+    },
+    {
+      "begin": "0x007b7400",
+      "end": "0x007b7418",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7418",
+      "end": "0x007b7420",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b7420",
+      "end": "0x007b7438",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7438",
+      "end": "0x007b7440",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b7440",
+      "end": "0x007b7464",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7464",
+      "end": "0x007b7470",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b7470",
+      "end": "0x007b74cc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b74cc",
+      "end": "0x007b74d0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b74d0",
+      "end": "0x007b7528",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7528",
+      "end": "0x007b7530",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b7530",
+      "end": "0x007b7558",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7558",
+      "end": "0x007b7560",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b7560",
+      "end": "0x007b7584",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7584",
+      "end": "0x007b7590",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b7590",
+      "end": "0x007b75b4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b75b4",
+      "end": "0x007b75c0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b75c0",
+      "end": "0x007b75d8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b75d8",
+      "end": "0x007b75e0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b75e0",
+      "end": "0x007b75f8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b75f8",
+      "end": "0x007b7600",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b7600",
+      "end": "0x007b762c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b762c",
+      "end": "0x007b7630",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b7630",
+      "end": "0x007b765c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b765c",
+      "end": "0x007b7660",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b7660",
+      "end": "0x007b7678",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7678",
+      "end": "0x007b7680",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b7680",
+      "end": "0x007b7698",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7698",
+      "end": "0x007b76a0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b76a0",
+      "end": "0x007b76f4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b76f4",
+      "end": "0x007b7700",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b7700",
+      "end": "0x007b772c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b772c",
+      "end": "0x007b7730",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b7730",
+      "end": "0x007b774c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b774c",
+      "end": "0x007b7750",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b7750",
+      "end": "0x007b7774",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7774",
+      "end": "0x007b7780",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b7780",
+      "end": "0x007b77bc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b77bc",
+      "end": "0x007b77c0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b77c0",
+      "end": "0x007b7804",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7804",
+      "end": "0x007b7810",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b7810",
+      "end": "0x007b7854",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7854",
+      "end": "0x007b7860",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b7860",
+      "end": "0x007b794c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b794c",
+      "end": "0x007b7950",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b7950",
+      "end": "0x007b7988",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7988",
+      "end": "0x007b7990",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b7990",
+      "end": "0x007b79c8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b79c8",
+      "end": "0x007b79d0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b79d0",
+      "end": "0x007b7a08",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7a08",
+      "end": "0x007b7a10",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b7a10",
+      "end": "0x007b7a48",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7a48",
+      "end": "0x007b7a50",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b7a50",
+      "end": "0x007b7a88",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7a88",
+      "end": "0x007b7a90",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b7a90",
+      "end": "0x007b7ad4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7ad4",
+      "end": "0x007b7ae0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b7ae0",
+      "end": "0x007b7b24",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7b24",
+      "end": "0x007b7b30",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b7b30",
+      "end": "0x007b7b6c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7b6c",
+      "end": "0x007b7b70",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b7b70",
+      "end": "0x007b7b94",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7b94",
+      "end": "0x007b7ba0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b7ba0",
+      "end": "0x007b7bc4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7bc4",
+      "end": "0x007b7bd0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b7bd0",
+      "end": "0x007b7c08",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7c08",
+      "end": "0x007b7c10",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b7c10",
+      "end": "0x007b7c48",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7c48",
+      "end": "0x007b7c50",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b7c50",
+      "end": "0x007b7c88",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7c88",
+      "end": "0x007b7c90",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b7c90",
+      "end": "0x007b7cd4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7cd4",
+      "end": "0x007b7ce0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b7ce0",
+      "end": "0x007b7d24",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7d24",
+      "end": "0x007b7d30",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b7d30",
+      "end": "0x007b7d6c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7d6c",
+      "end": "0x007b7d70",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b7d70",
+      "end": "0x007b7d88",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7d88",
+      "end": "0x007b7d90",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b7d90",
+      "end": "0x007b7db4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7db4",
+      "end": "0x007b7dc0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b7dc0",
+      "end": "0x007b7dd8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7dd8",
+      "end": "0x007b7de0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b7de0",
+      "end": "0x007b7e04",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7e04",
+      "end": "0x007b7e10",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b7e10",
+      "end": "0x007b7e34",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7e34",
+      "end": "0x007b7e40",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b7e40",
+      "end": "0x007b7e74",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7e74",
+      "end": "0x007b7e80",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b7e80",
+      "end": "0x007b7e9c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7e9c",
+      "end": "0x007b7ea0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b7ea0",
+      "end": "0x007b7f18",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7f18",
+      "end": "0x007b7f20",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b7f20",
+      "end": "0x007b7f48",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7f48",
+      "end": "0x007b7f50",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b7f50",
+      "end": "0x007b7f74",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b7f74",
+      "end": "0x007b7f80",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b7f80",
+      "end": "0x007b8004",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8004",
+      "end": "0x007b8010",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b8010",
+      "end": "0x007b8064",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8064",
+      "end": "0x007b8070",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b8070",
+      "end": "0x007b80c4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b80c4",
+      "end": "0x007b80d0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b80d0",
+      "end": "0x007b8124",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8124",
+      "end": "0x007b8130",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b8130",
+      "end": "0x007b8184",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8184",
+      "end": "0x007b8190",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b8190",
+      "end": "0x007b82bc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b82bc",
+      "end": "0x007b82c0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b82c0",
+      "end": "0x007b833c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b833c",
+      "end": "0x007b8340",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b8340",
+      "end": "0x007b8358",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8358",
+      "end": "0x007b8360",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b8360",
+      "end": "0x007b83e8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b83e8",
+      "end": "0x007b83f0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b83f0",
+      "end": "0x007b842c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b842c",
+      "end": "0x007b8430",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b8430",
+      "end": "0x007b845c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b845c",
+      "end": "0x007b8460",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b8460",
+      "end": "0x007b848c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b848c",
+      "end": "0x007b8490",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b8490",
+      "end": "0x007b84b4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b84b4",
+      "end": "0x007b84c0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b84c0",
+      "end": "0x007b8518",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8518",
+      "end": "0x007b8520",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b8520",
+      "end": "0x007b853c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b853c",
+      "end": "0x007b8540",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b8540",
+      "end": "0x007b8558",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8558",
+      "end": "0x007b8560",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b8560",
+      "end": "0x007b8614",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8614",
+      "end": "0x007b8620",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b8620",
+      "end": "0x007b8674",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8674",
+      "end": "0x007b8680",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b8680",
+      "end": "0x007b86d4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b86d4",
+      "end": "0x007b86e0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b86e0",
+      "end": "0x007b86fc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b86fc",
+      "end": "0x007b8700",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b8700",
+      "end": "0x007b8718",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8718",
+      "end": "0x007b8720",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b8720",
+      "end": "0x007b8744",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8744",
+      "end": "0x007b8750",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b8750",
+      "end": "0x007b877c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b877c",
+      "end": "0x007b8780",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b8780",
+      "end": "0x007b87a4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b87a4",
+      "end": "0x007b87b0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b87b0",
+      "end": "0x007b87d4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b87d4",
+      "end": "0x007b87e0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b87e0",
+      "end": "0x007b8844",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8844",
+      "end": "0x007b8850",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b8850",
+      "end": "0x007b887c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b887c",
+      "end": "0x007b8880",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b8880",
+      "end": "0x007b88a4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b88a4",
+      "end": "0x007b88b0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b88b0",
+      "end": "0x007b8928",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8928",
+      "end": "0x007b8930",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b8930",
+      "end": "0x007b894c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b894c",
+      "end": "0x007b8950",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b8950",
+      "end": "0x007b8974",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8974",
+      "end": "0x007b8980",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b8980",
+      "end": "0x007b89a8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b89a8",
+      "end": "0x007b89b0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b89b0",
+      "end": "0x007b89cc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b89cc",
+      "end": "0x007b89d0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b89d0",
+      "end": "0x007b8a24",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8a24",
+      "end": "0x007b8a30",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b8a30",
+      "end": "0x007b8a54",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8a54",
+      "end": "0x007b8a60",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b8a60",
+      "end": "0x007b8a78",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8a78",
+      "end": "0x007b8a80",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b8a80",
+      "end": "0x007b8a98",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8a98",
+      "end": "0x007b8aa0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b8aa0",
+      "end": "0x007b8b88",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8b88",
+      "end": "0x007b8b90",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b8b90",
+      "end": "0x007b8ba8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8ba8",
+      "end": "0x007b8bb0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b8bb0",
+      "end": "0x007b8bdc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8bdc",
+      "end": "0x007b8be0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b8be0",
+      "end": "0x007b8c0c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8c0c",
+      "end": "0x007b8c10",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b8c10",
+      "end": "0x007b8c28",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8c28",
+      "end": "0x007b8c30",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b8c30",
+      "end": "0x007b8c68",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8c68",
+      "end": "0x007b8c90",
+      "kind": "data",
+      "heuristic_bytes": {
+        "string": 28,
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b8c90",
+      "end": "0x007b8ca8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8ca8",
+      "end": "0x007b8cb0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b8cb0",
+      "end": "0x007b8ccc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8ccc",
+      "end": "0x007b8cd0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b8cd0",
+      "end": "0x007b8cf4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8cf4",
+      "end": "0x007b8d00",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b8d00",
+      "end": "0x007b8d18",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8d18",
+      "end": "0x007b8d20",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b8d20",
+      "end": "0x007b8d48",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8d48",
+      "end": "0x007b8d50",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b8d50",
+      "end": "0x007b8d74",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8d74",
+      "end": "0x007b8d80",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b8d80",
+      "end": "0x007b8da4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8da4",
+      "end": "0x007b8db0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b8db0",
+      "end": "0x007b8dfc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8dfc",
+      "end": "0x007b8e00",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b8e00",
+      "end": "0x007b8e28",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8e28",
+      "end": "0x007b8e30",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b8e30",
+      "end": "0x007b8ed4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8ed4",
+      "end": "0x007b8ee0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b8ee0",
+      "end": "0x007b8ef8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8ef8",
+      "end": "0x007b8f00",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b8f00",
+      "end": "0x007b8f24",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8f24",
+      "end": "0x007b8f30",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b8f30",
+      "end": "0x007b8f68",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8f68",
+      "end": "0x007b8f70",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b8f70",
+      "end": "0x007b8f88",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8f88",
+      "end": "0x007b8f90",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b8f90",
+      "end": "0x007b8fa8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8fa8",
+      "end": "0x007b8fb0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b8fb0",
+      "end": "0x007b8fdc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b8fdc",
+      "end": "0x007b8fe0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b8fe0",
+      "end": "0x007b9004",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9004",
+      "end": "0x007b9010",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b9010",
+      "end": "0x007b902c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b902c",
+      "end": "0x007b9030",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9030",
+      "end": "0x007b904c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b904c",
+      "end": "0x007b9050",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9050",
+      "end": "0x007b906c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b906c",
+      "end": "0x007b9070",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9070",
+      "end": "0x007b90c4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b90c4",
+      "end": "0x007b90d0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b90d0",
+      "end": "0x007b9138",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9138",
+      "end": "0x007b9140",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b9140",
+      "end": "0x007b9164",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9164",
+      "end": "0x007b9170",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b9170",
+      "end": "0x007b9194",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9194",
+      "end": "0x007b91a0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b91a0",
+      "end": "0x007b92b4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b92b4",
+      "end": "0x007b92c0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b92c0",
+      "end": "0x007b92f4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b92f4",
+      "end": "0x007b9300",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b9300",
+      "end": "0x007b9318",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9318",
+      "end": "0x007b9320",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b9320",
+      "end": "0x007b9354",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9354",
+      "end": "0x007b9360",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b9360",
+      "end": "0x007b938c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b938c",
+      "end": "0x007b9390",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9390",
+      "end": "0x007b93bc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b93bc",
+      "end": "0x007b93c0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b93c0",
+      "end": "0x007b93ec",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b93ec",
+      "end": "0x007b93f0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b93f0",
+      "end": "0x007b941c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b941c",
+      "end": "0x007b9420",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9420",
+      "end": "0x007b944c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b944c",
+      "end": "0x007b9450",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9450",
+      "end": "0x007b947c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b947c",
+      "end": "0x007b9480",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9480",
+      "end": "0x007b94a4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b94a4",
+      "end": "0x007b94b0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b94b0",
+      "end": "0x007b94cc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b94cc",
+      "end": "0x007b94d0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b94d0",
+      "end": "0x007b94fc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b94fc",
+      "end": "0x007b9500",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9500",
+      "end": "0x007b952c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b952c",
+      "end": "0x007b9530",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9530",
+      "end": "0x007b9558",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9558",
+      "end": "0x007b9560",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b9560",
+      "end": "0x007b957c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b957c",
+      "end": "0x007b9580",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9580",
+      "end": "0x007b95cc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b95cc",
+      "end": "0x007b95d0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b95d0",
+      "end": "0x007b95fc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b95fc",
+      "end": "0x007b9600",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9600",
+      "end": "0x007b962c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b962c",
+      "end": "0x007b9630",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9630",
+      "end": "0x007b965c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b965c",
+      "end": "0x007b9660",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9660",
+      "end": "0x007b9678",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9678",
+      "end": "0x007b9680",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b9680",
+      "end": "0x007b96bc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b96bc",
+      "end": "0x007b96c0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b96c0",
+      "end": "0x007b96e4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b96e4",
+      "end": "0x007b96f0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b96f0",
+      "end": "0x007b974c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b974c",
+      "end": "0x007b9750",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9750",
+      "end": "0x007b97cc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b97cc",
+      "end": "0x007b97d0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b97d0",
+      "end": "0x007b982c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b982c",
+      "end": "0x007b9830",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9830",
+      "end": "0x007b9864",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9864",
+      "end": "0x007b9870",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b9870",
+      "end": "0x007b98d4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b98d4",
+      "end": "0x007b98e0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b98e0",
+      "end": "0x007b9904",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9904",
+      "end": "0x007b9910",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b9910",
+      "end": "0x007b9934",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9934",
+      "end": "0x007b9940",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b9940",
+      "end": "0x007b9958",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9958",
+      "end": "0x007b9960",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b9960",
+      "end": "0x007b9984",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9984",
+      "end": "0x007b9990",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b9990",
+      "end": "0x007b99a8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b99a8",
+      "end": "0x007b99b0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b99b0",
+      "end": "0x007b99c8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b99c8",
+      "end": "0x007b99d0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b99d0",
+      "end": "0x007b99e8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b99e8",
+      "end": "0x007b99f0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b99f0",
+      "end": "0x007b9a08",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9a08",
+      "end": "0x007b9a10",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b9a10",
+      "end": "0x007b9a28",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9a28",
+      "end": "0x007b9a30",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b9a30",
+      "end": "0x007b9a5c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9a5c",
+      "end": "0x007b9a60",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9a60",
+      "end": "0x007b9a8c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9a8c",
+      "end": "0x007b9a90",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9a90",
+      "end": "0x007b9abc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9abc",
+      "end": "0x007b9ac0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9ac0",
+      "end": "0x007b9ad8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9ad8",
+      "end": "0x007b9ae0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b9ae0",
+      "end": "0x007b9b04",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9b04",
+      "end": "0x007b9b10",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b9b10",
+      "end": "0x007b9b34",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9b34",
+      "end": "0x007b9b40",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b9b40",
+      "end": "0x007b9b88",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9b88",
+      "end": "0x007b9b90",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b9b90",
+      "end": "0x007b9bc8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9bc8",
+      "end": "0x007b9bd0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b9bd0",
+      "end": "0x007b9c28",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9c28",
+      "end": "0x007b9c30",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b9c30",
+      "end": "0x007b9c48",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9c48",
+      "end": "0x007b9c50",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b9c50",
+      "end": "0x007b9ca4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9ca4",
+      "end": "0x007b9cb0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b9cb0",
+      "end": "0x007b9cec",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9cec",
+      "end": "0x007b9cf0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9cf0",
+      "end": "0x007b9d0c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9d0c",
+      "end": "0x007b9d10",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9d10",
+      "end": "0x007b9d28",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9d28",
+      "end": "0x007b9d30",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b9d30",
+      "end": "0x007b9d48",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9d48",
+      "end": "0x007b9d50",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b9d50",
+      "end": "0x007b9d84",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9d84",
+      "end": "0x007b9d90",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b9d90",
+      "end": "0x007b9dec",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9dec",
+      "end": "0x007b9df0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9df0",
+      "end": "0x007b9e0c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9e0c",
+      "end": "0x007b9e10",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9e10",
+      "end": "0x007b9e54",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9e54",
+      "end": "0x007b9e60",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b9e60",
+      "end": "0x007b9e94",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9e94",
+      "end": "0x007b9ea0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b9ea0",
+      "end": "0x007b9eb8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9eb8",
+      "end": "0x007b9ec0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b9ec0",
+      "end": "0x007b9ed8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9ed8",
+      "end": "0x007b9ee0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007b9ee0",
+      "end": "0x007b9efc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9efc",
+      "end": "0x007b9f00",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9f00",
+      "end": "0x007b9f1c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9f1c",
+      "end": "0x007b9f20",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9f20",
+      "end": "0x007b9f3c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9f3c",
+      "end": "0x007b9f40",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9f40",
+      "end": "0x007b9f5c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9f5c",
+      "end": "0x007b9f60",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9f60",
+      "end": "0x007b9f8c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9f8c",
+      "end": "0x007b9f90",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9f90",
+      "end": "0x007b9fc4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9fc4",
+      "end": "0x007b9fd0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007b9fd0",
+      "end": "0x007b9fec",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007b9fec",
+      "end": "0x007b9ff0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007b9ff0",
+      "end": "0x007ba00c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba00c",
+      "end": "0x007ba010",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba010",
+      "end": "0x007ba05c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba05c",
+      "end": "0x007ba060",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba060",
+      "end": "0x007ba08c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba08c",
+      "end": "0x007ba090",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba090",
+      "end": "0x007ba0bc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba0bc",
+      "end": "0x007ba0c0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba0c0",
+      "end": "0x007ba0ec",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba0ec",
+      "end": "0x007ba0f0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba0f0",
+      "end": "0x007ba11c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba11c",
+      "end": "0x007ba120",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba120",
+      "end": "0x007ba14c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba14c",
+      "end": "0x007ba150",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba150",
+      "end": "0x007ba17c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba17c",
+      "end": "0x007ba180",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba180",
+      "end": "0x007ba1ac",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba1ac",
+      "end": "0x007ba1b0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba1b0",
+      "end": "0x007ba1dc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba1dc",
+      "end": "0x007ba1e0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba1e0",
+      "end": "0x007ba20c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba20c",
+      "end": "0x007ba210",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba210",
+      "end": "0x007ba23c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba23c",
+      "end": "0x007ba240",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba240",
+      "end": "0x007ba264",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba264",
+      "end": "0x007ba270",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007ba270",
+      "end": "0x007ba294",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba294",
+      "end": "0x007ba2a0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007ba2a0",
+      "end": "0x007ba2cc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba2cc",
+      "end": "0x007ba2d0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba2d0",
+      "end": "0x007ba2fc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba2fc",
+      "end": "0x007ba300",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba300",
+      "end": "0x007ba32c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba32c",
+      "end": "0x007ba330",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba330",
+      "end": "0x007ba35c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba35c",
+      "end": "0x007ba360",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba360",
+      "end": "0x007ba38c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba38c",
+      "end": "0x007ba390",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba390",
+      "end": "0x007ba3bc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba3bc",
+      "end": "0x007ba3c0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba3c0",
+      "end": "0x007ba3ec",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba3ec",
+      "end": "0x007ba3f0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba3f0",
+      "end": "0x007ba41c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba41c",
+      "end": "0x007ba420",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba420",
+      "end": "0x007ba44c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba44c",
+      "end": "0x007ba450",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba450",
+      "end": "0x007ba47c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba47c",
+      "end": "0x007ba480",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba480",
+      "end": "0x007ba4ac",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba4ac",
+      "end": "0x007ba4b0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba4b0",
+      "end": "0x007ba4dc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba4dc",
+      "end": "0x007ba4e0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba4e0",
+      "end": "0x007ba50c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba50c",
+      "end": "0x007ba510",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba510",
+      "end": "0x007ba53c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba53c",
+      "end": "0x007ba540",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba540",
+      "end": "0x007ba56c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba56c",
+      "end": "0x007ba570",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba570",
+      "end": "0x007ba59c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba59c",
+      "end": "0x007ba5a0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba5a0",
+      "end": "0x007ba5cc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba5cc",
+      "end": "0x007ba5d0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba5d0",
+      "end": "0x007ba5fc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba5fc",
+      "end": "0x007ba600",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba600",
+      "end": "0x007ba62c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba62c",
+      "end": "0x007ba630",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba630",
+      "end": "0x007ba65c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba65c",
+      "end": "0x007ba660",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba660",
+      "end": "0x007ba68c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba68c",
+      "end": "0x007ba690",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba690",
+      "end": "0x007ba6bc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba6bc",
+      "end": "0x007ba6c0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba6c0",
+      "end": "0x007ba6ec",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba6ec",
+      "end": "0x007ba6f0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba6f0",
+      "end": "0x007ba71c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba71c",
+      "end": "0x007ba720",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba720",
+      "end": "0x007ba74c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba74c",
+      "end": "0x007ba750",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba750",
+      "end": "0x007ba7cc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba7cc",
+      "end": "0x007ba7d0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba7d0",
+      "end": "0x007ba7fc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba7fc",
+      "end": "0x007ba800",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba800",
+      "end": "0x007ba82c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba82c",
+      "end": "0x007ba830",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba830",
+      "end": "0x007ba85c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba85c",
+      "end": "0x007ba860",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba860",
+      "end": "0x007ba88c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba88c",
+      "end": "0x007ba890",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba890",
+      "end": "0x007ba8bc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba8bc",
+      "end": "0x007ba8c0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba8c0",
+      "end": "0x007ba8ec",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba8ec",
+      "end": "0x007ba8f0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba8f0",
+      "end": "0x007ba91c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba91c",
+      "end": "0x007ba920",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba920",
+      "end": "0x007ba94c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba94c",
+      "end": "0x007ba950",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba950",
+      "end": "0x007ba97c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba97c",
+      "end": "0x007ba980",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba980",
+      "end": "0x007ba9ac",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba9ac",
+      "end": "0x007ba9b0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba9b0",
+      "end": "0x007ba9dc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ba9dc",
+      "end": "0x007ba9e0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007ba9e0",
+      "end": "0x007baa0c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007baa0c",
+      "end": "0x007baa10",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007baa10",
+      "end": "0x007baa3c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007baa3c",
+      "end": "0x007baa40",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007baa40",
+      "end": "0x007baa6c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007baa6c",
+      "end": "0x007baa70",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007baa70",
+      "end": "0x007baa98",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007baa98",
+      "end": "0x007baaa0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007baaa0",
+      "end": "0x007baacc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007baacc",
+      "end": "0x007baad0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007baad0",
+      "end": "0x007baafc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007baafc",
+      "end": "0x007bab00",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bab00",
+      "end": "0x007bab2c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bab2c",
+      "end": "0x007bab30",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bab30",
+      "end": "0x007bab5c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bab5c",
+      "end": "0x007bab60",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bab60",
+      "end": "0x007bab8c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bab8c",
+      "end": "0x007bab90",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bab90",
+      "end": "0x007babd4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007babd4",
+      "end": "0x007babe0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007babe0",
+      "end": "0x007bac0c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bac0c",
+      "end": "0x007bac10",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bac10",
+      "end": "0x007bac58",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bac58",
+      "end": "0x007bac60",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bac60",
+      "end": "0x007bac8c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bac8c",
+      "end": "0x007bac90",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bac90",
+      "end": "0x007bacac",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bacac",
+      "end": "0x007bacb0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bacb0",
+      "end": "0x007baccc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007baccc",
+      "end": "0x007bacd0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bacd0",
+      "end": "0x007bad1c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bad1c",
+      "end": "0x007bad20",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bad20",
+      "end": "0x007bad38",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bad38",
+      "end": "0x007bad40",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bad40",
+      "end": "0x007bad58",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bad58",
+      "end": "0x007bad60",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bad60",
+      "end": "0x007bad78",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bad78",
+      "end": "0x007bad80",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bad80",
+      "end": "0x007bad98",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bad98",
+      "end": "0x007bada0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bada0",
+      "end": "0x007baed8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007baed8",
+      "end": "0x007baee0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007baee0",
+      "end": "0x007baf18",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007baf18",
+      "end": "0x007baf20",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007baf20",
+      "end": "0x007baf94",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007baf94",
+      "end": "0x007bafa0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bafa0",
+      "end": "0x007bafb8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bafb8",
+      "end": "0x007bafc0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bafc0",
+      "end": "0x007bafd8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bafd8",
+      "end": "0x007bafe0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bafe0",
+      "end": "0x007bb034",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb034",
+      "end": "0x007bb040",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bb040",
+      "end": "0x007bb058",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb058",
+      "end": "0x007bb060",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bb060",
+      "end": "0x007bb094",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb094",
+      "end": "0x007bb0a0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bb0a0",
+      "end": "0x007bb0b8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb0b8",
+      "end": "0x007bb0c0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bb0c0",
+      "end": "0x007bb0f4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb0f4",
+      "end": "0x007bb100",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bb100",
+      "end": "0x007bb11c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb11c",
+      "end": "0x007bb120",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bb120",
+      "end": "0x007bb15c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb15c",
+      "end": "0x007bb160",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bb160",
+      "end": "0x007bb184",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb184",
+      "end": "0x007bb190",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bb190",
+      "end": "0x007bb1f4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb1f4",
+      "end": "0x007bb200",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bb200",
+      "end": "0x007bb278",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb278",
+      "end": "0x007bb280",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bb280",
+      "end": "0x007bb29c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb29c",
+      "end": "0x007bb2a0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bb2a0",
+      "end": "0x007bb2b8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb2b8",
+      "end": "0x007bb2c0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bb2c0",
+      "end": "0x007bb2ec",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb2ec",
+      "end": "0x007bb2f0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bb2f0",
+      "end": "0x007bb30c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb30c",
+      "end": "0x007bb310",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bb310",
+      "end": "0x007bb32c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb32c",
+      "end": "0x007bb330",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bb330",
+      "end": "0x007bb3bc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb3bc",
+      "end": "0x007bb3c0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bb3c0",
+      "end": "0x007bb3dc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb3dc",
+      "end": "0x007bb3e0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bb3e0",
+      "end": "0x007bb3f8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb3f8",
+      "end": "0x007bb400",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bb400",
+      "end": "0x007bb42c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb42c",
+      "end": "0x007bb430",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bb430",
+      "end": "0x007bb45c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb45c",
+      "end": "0x007bb460",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bb460",
+      "end": "0x007bb48c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb48c",
+      "end": "0x007bb490",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bb490",
+      "end": "0x007bb540",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bb540",
+      "end": "0x007bc500",
+      "kind": "data",
+      "heuristic_bytes": {
+        "zero": 16,
+        "pointer": 1952,
+        "unknown": 2064
+      }
+    },
+    {
+      "begin": "0x007bc500",
+      "end": "0x007bc578",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bc578",
+      "end": "0x007bc580",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bc580",
+      "end": "0x007bc64c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bc64c",
+      "end": "0x007bc650",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bc650",
+      "end": "0x007bc668",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bc668",
+      "end": "0x007bc670",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bc670",
+      "end": "0x007bc68c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bc68c",
+      "end": "0x007bc690",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bc690",
+      "end": "0x007bc6a8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bc6a8",
+      "end": "0x007bc6b0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bc6b0",
+      "end": "0x007bc6f8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bc6f8",
+      "end": "0x007bc700",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bc700",
+      "end": "0x007bc728",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bc728",
+      "end": "0x007bc730",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bc730",
+      "end": "0x007bc75c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bc75c",
+      "end": "0x007bc760",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bc760",
+      "end": "0x007bc788",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bc788",
+      "end": "0x007bc790",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bc790",
+      "end": "0x007bc808",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bc808",
+      "end": "0x007bc810",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bc810",
+      "end": "0x007bc83c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bc83c",
+      "end": "0x007bc840",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bc840",
+      "end": "0x007bc884",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bc884",
+      "end": "0x007bc890",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bc890",
+      "end": "0x007bc8d4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bc8d4",
+      "end": "0x007bc8e0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bc8e0",
+      "end": "0x007bc8f8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bc8f8",
+      "end": "0x007bc900",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bc900",
+      "end": "0x007bc978",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bc978",
+      "end": "0x007bc980",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bc980",
+      "end": "0x007bc9a4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bc9a4",
+      "end": "0x007bc9b0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bc9b0",
+      "end": "0x007bc9c8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bc9c8",
+      "end": "0x007bc9d0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bc9d0",
+      "end": "0x007bc9f4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bc9f4",
+      "end": "0x007bca00",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bca00",
+      "end": "0x007bca24",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bca24",
+      "end": "0x007bca30",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bca30",
+      "end": "0x007bca7c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bca7c",
+      "end": "0x007bca80",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bca80",
+      "end": "0x007bcab8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bcab8",
+      "end": "0x007bcac0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bcac0",
+      "end": "0x007bcad8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bcad8",
+      "end": "0x007bcae0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bcae0",
+      "end": "0x007bcb08",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bcb08",
+      "end": "0x007bcb10",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bcb10",
+      "end": "0x007bcb44",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bcb44",
+      "end": "0x007bcb50",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bcb50",
+      "end": "0x007bcb7c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bcb7c",
+      "end": "0x007bcb80",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bcb80",
+      "end": "0x007bcb98",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bcb98",
+      "end": "0x007bcba0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bcba0",
+      "end": "0x007bcbbc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bcbbc",
+      "end": "0x007bcbc0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bcbc0",
+      "end": "0x007bcc38",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bcc38",
+      "end": "0x007bcc40",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bcc40",
+      "end": "0x007bcc78",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bcc78",
+      "end": "0x007bcc80",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bcc80",
+      "end": "0x007bcd18",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bcd18",
+      "end": "0x007bcd20",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bcd20",
+      "end": "0x007bcd38",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bcd38",
+      "end": "0x007bcd40",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bcd40",
+      "end": "0x007bcd58",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bcd58",
+      "end": "0x007bcd60",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bcd60",
+      "end": "0x007bcd78",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bcd78",
+      "end": "0x007bcd80",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bcd80",
+      "end": "0x007bcd9c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bcd9c",
+      "end": "0x007bcda0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bcda0",
+      "end": "0x007bcdb8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bcdb8",
+      "end": "0x007bcdc0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bcdc0",
+      "end": "0x007bce74",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bce74",
+      "end": "0x007bce80",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bce80",
+      "end": "0x007bceb4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bceb4",
+      "end": "0x007bcec0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bcec0",
+      "end": "0x007bcedc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bcedc",
+      "end": "0x007bcf10",
+      "kind": "data",
+      "heuristic_bytes": {
+        "pointer": 36,
+        "unknown": 16
+      }
+    },
+    {
+      "begin": "0x007bcf10",
+      "end": "0x007bcf2c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bcf2c",
+      "end": "0x007bcf30",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bcf30",
+      "end": "0x007bd068",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd068",
+      "end": "0x007bd070",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bd070",
+      "end": "0x007bd094",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd094",
+      "end": "0x007bd0a0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bd0a0",
+      "end": "0x007bd104",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd104",
+      "end": "0x007bd110",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bd110",
+      "end": "0x007bd12c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd12c",
+      "end": "0x007bd130",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bd130",
+      "end": "0x007bd1b8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd1b8",
+      "end": "0x007bd1c0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bd1c0",
+      "end": "0x007bd218",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd218",
+      "end": "0x007bd220",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bd220",
+      "end": "0x007bd254",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd254",
+      "end": "0x007bd260",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bd260",
+      "end": "0x007bd284",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd284",
+      "end": "0x007bd290",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bd290",
+      "end": "0x007bd2ac",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd2ac",
+      "end": "0x007bd2b0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bd2b0",
+      "end": "0x007bd2e8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd2e8",
+      "end": "0x007bd2f0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bd2f0",
+      "end": "0x007bd308",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd308",
+      "end": "0x007bd310",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bd310",
+      "end": "0x007bd428",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd428",
+      "end": "0x007bd430",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bd430",
+      "end": "0x007bd468",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd468",
+      "end": "0x007bd470",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bd470",
+      "end": "0x007bd4d8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd4d8",
+      "end": "0x007bd4e0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bd4e0",
+      "end": "0x007bd538",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd538",
+      "end": "0x007bd540",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bd540",
+      "end": "0x007bd598",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd598",
+      "end": "0x007bd5a0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bd5a0",
+      "end": "0x007bd5b8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd5b8",
+      "end": "0x007bd5c0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bd5c0",
+      "end": "0x007bd5d8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd5d8",
+      "end": "0x007bd5e0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bd5e0",
+      "end": "0x007bd624",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd624",
+      "end": "0x007bd630",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bd630",
+      "end": "0x007bd688",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd688",
+      "end": "0x007bd690",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bd690",
+      "end": "0x007bd72c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd72c",
+      "end": "0x007bd730",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bd730",
+      "end": "0x007bd74c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd74c",
+      "end": "0x007bd750",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bd750",
+      "end": "0x007bd768",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd768",
+      "end": "0x007bd780",
+      "kind": "data",
+      "heuristic_bytes": {
+        "string": 12,
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bd780",
+      "end": "0x007bd798",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd798",
+      "end": "0x007bd7a0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bd7a0",
+      "end": "0x007bd7cc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd7cc",
+      "end": "0x007bd7d0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bd7d0",
+      "end": "0x007bd7f8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd7f8",
+      "end": "0x007bd800",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bd800",
+      "end": "0x007bd868",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd868",
+      "end": "0x007bd870",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bd870",
+      "end": "0x007bd96c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bd96c",
+      "end": "0x007bda30",
+      "kind": "data",
+      "heuristic_bytes": {
+        "string": 160,
+        "unknown": 36
+      }
+    },
+    {
+      "begin": "0x007bda30",
+      "end": "0x007bdaa4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bdaa4",
+      "end": "0x007bdab0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bdab0",
+      "end": "0x007bdb38",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bdb38",
+      "end": "0x007bdb40",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bdb40",
+      "end": "0x007bdb64",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bdb64",
+      "end": "0x007bdb70",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bdb70",
+      "end": "0x007bdb8c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bdb8c",
+      "end": "0x007bdb90",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bdb90",
+      "end": "0x007bdbd8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bdbd8",
+      "end": "0x007bdbe0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bdbe0",
+      "end": "0x007bdc28",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bdc28",
+      "end": "0x007bdc30",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bdc30",
+      "end": "0x007bdc68",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bdc68",
+      "end": "0x007bdc70",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bdc70",
+      "end": "0x007bddb4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bddb4",
+      "end": "0x007bddc0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bddc0",
+      "end": "0x007bde58",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bde58",
+      "end": "0x007bde60",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bde60",
+      "end": "0x007bde84",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bde84",
+      "end": "0x007bde90",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bde90",
+      "end": "0x007bded8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bded8",
+      "end": "0x007bdee0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bdee0",
+      "end": "0x007bdefc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bdefc",
+      "end": "0x007bdf00",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bdf00",
+      "end": "0x007bdf24",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bdf24",
+      "end": "0x007bdf30",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bdf30",
+      "end": "0x007bdf58",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bdf58",
+      "end": "0x007bdf60",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bdf60",
+      "end": "0x007bdf9c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bdf9c",
+      "end": "0x007bdfa0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bdfa0",
+      "end": "0x007bdfbc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bdfbc",
+      "end": "0x007bdfc0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bdfc0",
+      "end": "0x007be008",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be008",
+      "end": "0x007be010",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007be010",
+      "end": "0x007be034",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be034",
+      "end": "0x007be040",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007be040",
+      "end": "0x007be064",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be064",
+      "end": "0x007be070",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007be070",
+      "end": "0x007be0e8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be0e8",
+      "end": "0x007be0f0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007be0f0",
+      "end": "0x007be11c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be11c",
+      "end": "0x007be120",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007be120",
+      "end": "0x007be164",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be164",
+      "end": "0x007be170",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007be170",
+      "end": "0x007be194",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be194",
+      "end": "0x007be1a0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007be1a0",
+      "end": "0x007be1c4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be1c4",
+      "end": "0x007be1d0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007be1d0",
+      "end": "0x007be1f4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be1f4",
+      "end": "0x007be200",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007be200",
+      "end": "0x007be21c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be21c",
+      "end": "0x007be220",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007be220",
+      "end": "0x007be27c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be27c",
+      "end": "0x007be280",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007be280",
+      "end": "0x007be2a8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be2a8",
+      "end": "0x007be2b0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007be2b0",
+      "end": "0x007be308",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be308",
+      "end": "0x007be310",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007be310",
+      "end": "0x007be334",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be334",
+      "end": "0x007be340",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007be340",
+      "end": "0x007be378",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be378",
+      "end": "0x007be380",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007be380",
+      "end": "0x007be3a8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be3a8",
+      "end": "0x007be3b0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007be3b0",
+      "end": "0x007be3e8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be3e8",
+      "end": "0x007be3f0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007be3f0",
+      "end": "0x007be41c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be41c",
+      "end": "0x007be420",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007be420",
+      "end": "0x007be438",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be438",
+      "end": "0x007be440",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007be440",
+      "end": "0x007be45c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be45c",
+      "end": "0x007be460",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007be460",
+      "end": "0x007be4a4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be4a4",
+      "end": "0x007be4b0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007be4b0",
+      "end": "0x007be4e8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be4e8",
+      "end": "0x007be4f0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007be4f0",
+      "end": "0x007be508",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be508",
+      "end": "0x007be510",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007be510",
+      "end": "0x007be528",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be528",
+      "end": "0x007be530",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007be530",
+      "end": "0x007be548",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be548",
+      "end": "0x007be550",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007be550",
+      "end": "0x007be568",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be568",
+      "end": "0x007be570",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007be570",
+      "end": "0x007be588",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be588",
+      "end": "0x007be590",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007be590",
+      "end": "0x007be5a8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be5a8",
+      "end": "0x007be5b0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007be5b0",
+      "end": "0x007be5c8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be5c8",
+      "end": "0x007be5d0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007be5d0",
+      "end": "0x007be684",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be684",
+      "end": "0x007be690",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007be690",
+      "end": "0x007be6ac",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be6ac",
+      "end": "0x007be6b0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007be6b0",
+      "end": "0x007be6c8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be6c8",
+      "end": "0x007be6d0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007be6d0",
+      "end": "0x007be6e8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be6e8",
+      "end": "0x007be710",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 40
+      }
+    },
+    {
+      "begin": "0x007be710",
+      "end": "0x007be7d4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be7d4",
+      "end": "0x007be7e0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007be7e0",
+      "end": "0x007be824",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be824",
+      "end": "0x007be830",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007be830",
+      "end": "0x007be878",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be878",
+      "end": "0x007be880",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007be880",
+      "end": "0x007be8a0",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be8a0",
+      "end": "0x007be950",
+      "kind": "data",
+      "heuristic_bytes": {
+        "zero": 96,
+        "unknown": 80
+      }
+    },
+    {
+      "begin": "0x007be950",
+      "end": "0x007be978",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be978",
+      "end": "0x007be980",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007be980",
+      "end": "0x007be99c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be99c",
+      "end": "0x007be9a0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007be9a0",
+      "end": "0x007be9c0",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007be9c0",
+      "end": "0x007beab0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "pointer": 40,
+        "unknown": 200
+      }
+    },
+    {
+      "begin": "0x007beab0",
+      "end": "0x007beacc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007beacc",
+      "end": "0x007bead0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bead0",
+      "end": "0x007beaec",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007beaec",
+      "end": "0x007beaf0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007beaf0",
+      "end": "0x007beb0c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007beb0c",
+      "end": "0x007beb10",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007beb10",
+      "end": "0x007beb34",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007beb34",
+      "end": "0x007beb40",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007beb40",
+      "end": "0x007beb64",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007beb64",
+      "end": "0x007beb70",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007beb70",
+      "end": "0x007beb8c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007beb8c",
+      "end": "0x007bebc0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 52
+      }
+    },
+    {
+      "begin": "0x007bebc0",
+      "end": "0x007bebe4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bebe4",
+      "end": "0x007bebf0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bebf0",
+      "end": "0x007bec14",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bec14",
+      "end": "0x007becc0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "pointer": 144,
+        "unknown": 28
+      }
+    },
+    {
+      "begin": "0x007becc0",
+      "end": "0x007becd8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007becd8",
+      "end": "0x007bece0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bece0",
+      "end": "0x007bed50",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bed50",
+      "end": "0x007bed90",
+      "kind": "data",
+      "heuristic_bytes": {
+        "zero": 16,
+        "unknown": 48
+      }
+    },
+    {
+      "begin": "0x007bed90",
+      "end": "0x007bedb8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bedb8",
+      "end": "0x007bedc0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bedc0",
+      "end": "0x007bedd8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bedd8",
+      "end": "0x007bee20",
+      "kind": "data",
+      "heuristic_bytes": {
+        "zero": 16,
+        "float": 16,
+        "unknown": 40
+      }
+    },
+    {
+      "begin": "0x007bee20",
+      "end": "0x007bee58",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bee58",
+      "end": "0x007bee80",
+      "kind": "data",
+      "heuristic_bytes": {
+        "zero": 16,
+        "float": 16,
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bee80",
+      "end": "0x007bee98",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bee98",
+      "end": "0x007beec0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "string": 20,
+        "unknown": 20
+      }
+    },
+    {
+      "begin": "0x007beec0",
+      "end": "0x007beee4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007beee4",
+      "end": "0x007beef0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007beef0",
+      "end": "0x007bef14",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bef14",
+      "end": "0x007bef20",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bef20",
+      "end": "0x007bef44",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bef44",
+      "end": "0x007bef50",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007bef50",
+      "end": "0x007bef6c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bef6c",
+      "end": "0x007bef70",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bef70",
+      "end": "0x007bef88",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bef88",
+      "end": "0x007bef90",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bef90",
+      "end": "0x007befa8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007befa8",
+      "end": "0x007bf150",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 424
+      }
+    },
+    {
+      "begin": "0x007bf150",
+      "end": "0x007bf1ac",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bf1ac",
+      "end": "0x007bf1b0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bf1b0",
+      "end": "0x007bf1c8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bf1c8",
+      "end": "0x007bf1d0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007bf1d0",
+      "end": "0x007bf1e8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bf1e8",
+      "end": "0x007bf2a0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "pointer": 24,
+        "unknown": 160
+      }
+    },
+    {
+      "begin": "0x007bf2a0",
+      "end": "0x007bf2bc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bf2bc",
+      "end": "0x007bf2c0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bf2c0",
+      "end": "0x007bf2dc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bf2dc",
+      "end": "0x007bf2e0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 4
+      }
+    },
+    {
+      "begin": "0x007bf2e0",
+      "end": "0x007bf2fc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bf2fc",
+      "end": "0x007bf5f0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "string": 720,
+        "unknown": 36
+      }
+    },
+    {
+      "begin": "0x007bf5f0",
+      "end": "0x007bf6dc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bf6dc",
+      "end": "0x007bfbe0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "string": 1076,
+        "pointer": 44,
+        "unknown": 164
+      }
+    },
+    {
+      "begin": "0x007bfbe0",
+      "end": "0x007bfbf4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bfbf4",
+      "end": "0x007bfe20",
+      "kind": "data",
+      "heuristic_bytes": {
+        "string": 464,
+        "unknown": 92
+      }
+    },
+    {
+      "begin": "0x007bfe20",
+      "end": "0x007bff84",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007bff84",
+      "end": "0x007c0020",
+      "kind": "data",
+      "heuristic_bytes": {
+        "zero": 60,
+        "string": 80,
+        "unknown": 16
+      }
+    },
+    {
+      "begin": "0x007c0020",
+      "end": "0x007c0084",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007c0084",
+      "end": "0x007c0dc0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "zero": 256,
+        "string": 2500,
+        "pointer": 128,
+        "unknown": 504
+      }
+    },
+    {
+      "begin": "0x007c0dc0",
+      "end": "0x007c0dd8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007c0dd8",
+      "end": "0x007c0fb8",
+      "kind": "data",
+      "heuristic_bytes": {
+        "string": 12,
+        "pointer": 40,
+        "float": 36,
+        "unknown": 392
+      }
+    },
+    {
+      "begin": "0x007c0fb8",
+      "end": "0x007c1070",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007c1070",
+      "end": "0x007c1108",
+      "kind": "data",
+      "heuristic_bytes": {
+        "string": 108,
+        "unknown": 44
+      }
+    },
+    {
+      "begin": "0x007c1108",
+      "end": "0x007c126c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007c126c",
+      "end": "0x007c12a0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "string": 8,
+        "unknown": 44
+      }
+    },
+    {
+      "begin": "0x007c12a0",
+      "end": "0x007c16bc",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007c16bc",
+      "end": "0x007c3410",
+      "kind": "data",
+      "heuristic_bytes": {
+        "zero": 24,
+        "string": 2957,
+        "pointer": 220,
+        "float": 416,
+        "unknown": 3891
+      }
+    },
+    {
+      "begin": "0x007c3410",
+      "end": "0x007c3424",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007c3424",
+      "end": "0x007c5370",
+      "kind": "data",
+      "heuristic_bytes": {
+        "string": 5558,
+        "unknown": 2454
+      }
+    },
+    {
+      "begin": "0x007c5370",
+      "end": "0x007c5384",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007c5384",
+      "end": "0x007c6a10",
+      "kind": "data",
+      "heuristic_bytes": {
+        "string": 5413,
+        "pointer": 4,
+        "unknown": 355
+      }
+    },
+    {
+      "begin": "0x007c6a10",
+      "end": "0x007c6a38",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007c6a38",
+      "end": "0x007c6a40",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007c6a40",
+      "end": "0x007c6a68",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007c6a68",
+      "end": "0x007c6ee0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "string": 1052,
+        "unknown": 92
+      }
+    },
+    {
+      "begin": "0x007c6ee0",
+      "end": "0x007c6f08",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007c6f08",
+      "end": "0x007c72f0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "string": 896,
+        "unknown": 104
+      }
+    },
+    {
+      "begin": "0x007c72f0",
+      "end": "0x007c7318",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007c7318",
+      "end": "0x007c9820",
+      "kind": "data",
+      "heuristic_bytes": {
+        "zero": 80,
+        "string": 7500,
+        "pointer": 124,
+        "unknown": 1776
+      }
+    },
+    {
+      "begin": "0x007c9820",
+      "end": "0x007c9838",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007c9838",
+      "end": "0x007c9840",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007c9840",
+      "end": "0x007c9858",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007c9858",
+      "end": "0x007c9990",
+      "kind": "data",
+      "heuristic_bytes": {
+        "string": 220,
+        "pointer": 60,
+        "unknown": 32
+      }
+    },
+    {
+      "begin": "0x007c9990",
+      "end": "0x007c99a8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007c99a8",
+      "end": "0x007c99b0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "unknown": 8
+      }
+    },
+    {
+      "begin": "0x007c99b0",
+      "end": "0x007c99c8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007c99c8",
+      "end": "0x007c9bb0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "string": 376,
+        "unknown": 112
+      }
+    },
+    {
+      "begin": "0x007c9bb0",
+      "end": "0x007c9bd8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007c9bd8",
+      "end": "0x007c9fc0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "zero": 56,
+        "string": 679,
+        "pointer": 68,
+        "unknown": 197
+      }
+    },
+    {
+      "begin": "0x007c9fc0",
+      "end": "0x007c9fd8",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007c9fd8",
+      "end": "0x007ca6f0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "string": 1732,
+        "unknown": 84
+      }
+    },
+    {
+      "begin": "0x007ca6f0",
+      "end": "0x007ca714",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ca714",
+      "end": "0x007cbfc0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "zero": 36,
+        "string": 5950,
+        "pointer": 32,
+        "unknown": 298
+      }
+    },
+    {
+      "begin": "0x007cbfc0",
+      "end": "0x007cbfd4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007cbfd4",
+      "end": "0x007cc560",
+      "kind": "data",
+      "heuristic_bytes": {
+        "zero": 188,
+        "string": 185,
+        "pointer": 296,
+        "unknown": 751
+      }
+    },
+    {
+      "begin": "0x007cc560",
+      "end": "0x007cc57c",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007cc57c",
+      "end": "0x007cc8b0",
+      "kind": "data",
+      "heuristic_bytes": {
+        "string": 568,
+        "pointer": 176,
+        "unknown": 76
+      }
+    },
+    {
+      "begin": "0x007cc8b0",
+      "end": "0x007cc8d0",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007cc8d0",
+      "end": "0x007cc940",
+      "kind": "data",
+      "heuristic_bytes": {
+        "string": 100,
+        "unknown": 12
+      }
+    },
+    {
+      "begin": "0x007cc940",
+      "end": "0x007ccad4",
+      "kind": "jump_table"
+    },
+    {
+      "begin": "0x007ccad4",
+      "end": "0x007d0200",
+      "kind": "data",
+      "heuristic_bytes": {
+        "zero": 384,
+        "string": 8524,
+        "pointer": 784,
+        "float": 156,
+        "unknown": 4276
+      }
+    },
+    {
+      "begin": "0x007d0200",
+      "end": "0x009af000",
+      "kind": "bss"
+    }
+  ]
+}

@@ -37,9 +37,9 @@ limits: `docs/eur-function-map.md`. Metadata from `p3fes-elf info`: XOR word CRC
 * Exact function boundaries. Control-flow discovery finds 14,618 functions with graded start evidence
   (`docs/function-discovery.md`); `gap`/`data_pointer` starts are weaker evidence, and 5 stretches of
   library code (443 words) are not covered.
-* Where read-only and writable data begin inside `main`. Discovery puts the end of call-reached code at
-  0x005A33A4 (**observed**); switch tables sit above it (for example 0x007B7420). The data layout is
-  not analysed yet.
+* Where read-only and writable data begin inside `main`: the segment classification below separates
+  code, switch tables and BSS (**observed**) from data, but the boundary between read-only and
+  writable data is not established (the section is a single RWX one).
 * Whether mapped EUR functions are byte-identical to their USA counterparts (only structural
   evidence so far), and what the inserted EUR code does.
 * Function-pointer tables and thread/interrupt entry points (546 switch tables are resolved; 22
@@ -48,9 +48,35 @@ limits: `docs/eur-function-map.md`. Metadata from `p3fes-elf info`: XOR word CRC
   section of size 0 suggests the heap is set up at run time.
 * Exact R5900 instruction mix: MMI (128-bit) usage, COP1 (FPU) usage, COP2 (VU0 macro mode) usage,
   and VU0/VU1 microprograms embedded as data.
-* Kernel syscalls used and their arguments.
-* Which IRX modules from `LIB31`, `IRX_NEW` and `FTP_IRX` are actually loaded in a normal boot.
+* Kernel syscalls used and their arguments: census done (`p3fes-syscalls`, docs/kernel-hle.md).
+* Which IRX modules are loaded in a normal boot: **observed** 14 modules from `LIB31` (docs/iop-hle.md);
+  `IRX_NEW` and `FTP_IRX` paths are not used on the boot path seen so far.
 * Meaning of e_flags 0x20924000 bits beyond the standard MIPS ISA fields.
+
+## Segments (W1.2)
+
+`p3fes-segments <elf> <out.json> --bss 0x007D0200 0x009AF000 --summary <summary.json>`
+(`compiler/function-analysis/segments`) covers the whole image with kinds:
+
+* **observed** (structural): `code` (words reached by control-flow discovery), `padding` (zero words
+  between two functions), `jump_table` (read by a recognised switch), `bss` (cleared by crt0:
+  **observed** in `p3fes-run`, the crt0 loop clears exactly 0x007D0200-0x009AF000).
+* **heuristic** (bytes only, hints not facts): `zero` runs of 16+ bytes, `string` (4+ printable
+  ASCII characters ending in NUL at a word boundary), `pointer` (aligned word pointing into the
+  image), `float` (finite, magnitude 1e-4 to 1e6, low byte zero), `unknown`.
+
+`config/sles55354.segments.json` is the compact summary committed to the repository (addresses and
+byte counts only): 920 ranges; code with padding folded in, jump tables and BSS exact, the rest as
+`data` ranges with per-kind byte counts. The full list (92 364 segments) is written to
+`P3FES-Extracted/executable/metadata/segments.json`. A built-in check confirms every discovered
+function lies in code and no jump table overlaps code.
+
+**Observed** totals (bytes): code 4 794 120, padding 66 880, jump tables 26 820, BSS 1 961 472;
+heuristic zero 516 320, string 285 196, pointer 72 564, float 16 004, unknown 1 366 032.
+Six data islands lie below the end of code (largest 0x0050F274-0x0050F5E0, 0x00511978-0x00511BA0,
+0x005344D8-0x00534680): **Unknown** content; candidates are kernel-patch payloads copied by the SDK
+startup and hand-written routines not reached by discovery. Embedded VU microcode is not
+identified yet (it is inside the `unknown`/`float` bytes).
 
 ## How these will be resolved
 

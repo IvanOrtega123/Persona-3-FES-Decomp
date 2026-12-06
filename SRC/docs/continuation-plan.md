@@ -47,7 +47,7 @@ reliable boundaries.
 1. Confirm the BSS hypothesis (0x007D0200-0x009AF000) by finding the crt0 clear loop from the entry
    point 0x00100008 and the `_gp`/stack setup. Acceptance: the interpreter, run from the entry point
    with a stub kernel, clears exactly that range (trace check).
-2. Classify regions above the last call-reached code (0x005A33A4): switch tables (already known),
+2. **Done (heuristic data kinds, see executable-analysis.md "Segments"):** classify regions above the last call-reached code (0x005A33A4): switch tables (already known),
    float constants, strings, pointer tables, embedded VU microcode, CRI/RenderWare/SDK library data.
    Output `config/sles55354.segments.json` (address ranges + kind + evidence grade), validated by a
    test that every discovered function lies in a `code` range and no switch table lies in one.
