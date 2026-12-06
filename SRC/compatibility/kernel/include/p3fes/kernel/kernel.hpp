@@ -21,6 +21,7 @@
 // executor stops with a clear report (AGENTS.md section 2: no silent success).
 #pragma once
 
+#include "p3fes/dma/dmac.hpp"
 #include "p3fes/ee/ee_state.hpp"
 #include "p3fes/kernel/intc.hpp"
 #include "p3fes/runtime/guest_memory.hpp"
@@ -95,6 +96,20 @@ struct SyscallResult {
     std::string detail;
 };
 
+// The SIF side of the kernel calls (sceSifSetDma, sceSifDmaStat, sceSifSetDChain, sceSifSetReg,
+// sceSifGetReg). Implemented by the IOP compatibility layer (compatibility/iop), which the kernel
+// must not depend on.
+class SifBackend {
+public:
+    virtual ~SifBackend() = default;
+    // `transfers` points at `count` 16-byte SifDmaTransfer records {src, dest, size, attr}.
+    virtual std::uint32_t setDma(std::uint32_t transfers, std::uint32_t count) = 0;
+    virtual std::int32_t dmaStat(std::uint32_t id) = 0;
+    virtual void setDChain(bool inInterrupt) = 0;
+    virtual std::uint32_t getReg(std::uint32_t reg) = 0;
+    virtual void setReg(std::uint32_t reg, std::uint32_t value) = 0;
+};
+
 // Runs a guest function on `state` until it returns to `returnAddress` (the kernel sets $ra to it).
 // Returns false if execution stopped for any other reason; the kernel then reports Unimplemented.
 using GuestCaller = std::function<bool(ee::EEState& state, std::uint32_t returnAddress)>;
@@ -126,6 +141,7 @@ public:
     // Executor callback used to run guest code on the kernel's behalf (interrupt handlers, custom
     // syscall handlers installed with SetSyscall). Must be set before such code is needed.
     void setGuestCaller(GuestCaller caller) { caller_ = std::move(caller); }
+    void setSif(SifBackend* sif) noexcept { sif_ = sif; }
 
     // Writes the exit stub (addiu v1, zero, 0x23; syscall) at kThreadExit and maps the INTC.
     void install();
@@ -147,6 +163,7 @@ public:
     bool resumeFromIdle(ee::EEState& live);
 
     [[nodiscard]] Intc& intc() noexcept { return *intc_; }
+    [[nodiscard]] dma::Dmac& dmac() noexcept { return *dmac_; }
     [[nodiscard]] std::int32_t currentThread() const noexcept { return current_; }
     [[nodiscard]] const std::map<std::int32_t, Thread>& threads() const noexcept { return threads_; }
     [[nodiscard]] const std::map<std::int32_t, Semaphore>& semaphores() const noexcept { return semas_; }
@@ -205,11 +222,21 @@ private:
     SyscallResult scSetOsdConfigParam(ee::EEState&, bool);
     SyscallResult scGetCop0(ee::EEState&, bool);
     SyscallResult scDeci2Call(ee::EEState&, bool);
+    SyscallResult scAddDmacHandler(ee::EEState&, bool);
+    SyscallResult scRemoveDmacHandler(ee::EEState&, bool);
+    SyscallResult scEnableDmac(ee::EEState&, bool);
+    SyscallResult scDisableDmac(ee::EEState&, bool);
+    SyscallResult scSetHandlerEnabled(ee::EEState&, bool);
+    SyscallResult scSif(ee::EEState&, bool);
+    SyscallResult runHandlers(ee::EEState& live, std::vector<InterruptHandler>& list, unsigned cause, const char* kind);
     SyscallResult callCustom(ee::EEState& s, std::uint32_t address, std::int32_t number);
 
     runtime::GuestMemory& memory_;
     KernelConfig config_;
     std::shared_ptr<Intc> intc_;
+    std::shared_ptr<dma::Dmac> dmac_;
+    SifBackend* sif_ = nullptr;
+    std::vector<InterruptHandler> dmacHandlers_;
     std::map<std::int32_t, Handler> table_;
     std::map<std::int32_t, std::uint64_t> counts_;
 

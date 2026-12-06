@@ -14,6 +14,7 @@
 #include "p3fes/ee/ee_state.hpp"
 #include "p3fes/elf/elf32.hpp"
 #include "p3fes/interp/interpreter.hpp"
+#include "p3fes/iop/sif.hpp"
 #include "p3fes/json/json_writer.hpp"
 #include "p3fes/kernel/kernel.hpp"
 #include "p3fes/kernel/syscall_names.hpp"
@@ -99,6 +100,7 @@ private:
     std::size_t ringPos_ = 0;
     const ee::EEState* executing_ = nullptr;
     std::unique_ptr<kernel::Kernel> kernel_;
+    std::unique_ptr<iop::Sif> sif_;
     ee::EEState cpu_{};
     std::uint64_t nextVblankStart_ = 0;
     std::uint64_t nextVblankEnd_ = 0;
@@ -201,6 +203,11 @@ int Harness::run()
     };
     kernel_ = std::make_unique<kernel::Kernel>(memory_, kc);
     kernel_->install();
+    iop::SifConfig sc;
+    sc.log = [this](const std::string& l) { log("sif: " + l); };
+    sif_ = std::make_unique<iop::Sif>(memory_, kernel_->dmac(), sc);
+    sif_->install();
+    kernel_->setSif(sif_.get());
 
     // The state the EE kernel leaves for a program started by ExecPS2: kernel mode, COP0-2 usable,
     // INTC/DMAC lines unmasked, interrupts off until the program's own `ei`. Assumed, see
@@ -221,6 +228,12 @@ int Harness::run()
 
     while (cpu_.retired < opt_.maxInstructions) {
         raiseTimedInterrupts(cpu_.retired);
+        sif_->pump();
+        if (sif_->blocked()) {
+            stopReason = "iop";
+            stopDetail = *sif_->blocked();
+            break;
+        }
         if (idle || kernel_->interruptPending(cpu_)) {
             const auto r = kernel_->deliverInterrupts(cpu_);
             if (r.action == kernel::Action::Unimplemented) {

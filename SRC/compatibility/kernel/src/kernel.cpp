@@ -24,7 +24,7 @@ std::string hex(std::uint32_t v)
 } // namespace
 
 Kernel::Kernel(runtime::GuestMemory& memory, KernelConfig config)
-    : memory_(memory), config_(std::move(config)), intc_(std::make_shared<Intc>())
+    : memory_(memory), config_(std::move(config)), intc_(std::make_shared<Intc>()), dmac_(std::make_shared<dma::Dmac>())
 {
     table_ = {
         {0x02, &Kernel::scSetGsCrt},
@@ -83,6 +83,28 @@ Kernel::Kernel(runtime::GuestMemory& memory, KernelConfig config)
         {0x63, &Kernel::scGetCop0},
         {-0x67, &Kernel::scGetCop0},
         {0x7C, &Kernel::scDeci2Call},
+        {0x12, &Kernel::scAddDmacHandler},
+        {0x13, &Kernel::scRemoveDmacHandler},
+        {0x16, &Kernel::scEnableDmac},
+        {-0x1C, &Kernel::scEnableDmac},
+        {0x17, &Kernel::scDisableDmac},
+        {-0x1D, &Kernel::scDisableDmac},
+        {0x5C, &Kernel::scSetHandlerEnabled},
+        {-0x5C, &Kernel::scSetHandlerEnabled},
+        {0x5D, &Kernel::scSetHandlerEnabled},
+        {-0x5D, &Kernel::scSetHandlerEnabled},
+        {0x5E, &Kernel::scSetHandlerEnabled},
+        {-0x5E, &Kernel::scSetHandlerEnabled},
+        {0x5F, &Kernel::scSetHandlerEnabled},
+        {-0x5F, &Kernel::scSetHandlerEnabled},
+        {0x76, &Kernel::scSif},
+        {-0x76, &Kernel::scSif},
+        {0x77, &Kernel::scSif},
+        {-0x77, &Kernel::scSif},
+        {0x78, &Kernel::scSif},
+        {-0x78, &Kernel::scSif},
+        {0x79, &Kernel::scSif},
+        {0x7A, &Kernel::scSif},
     };
 }
 
@@ -92,6 +114,7 @@ void Kernel::install()
     memory_.store32(kThreadExit, 0x24030023u);
     memory_.store32(kThreadExit + 4, 0x0000000Cu);
     memory_.mapMmio(kIntcStat, kIntcRegionSize, intc_);
+    memory_.mapMmio(dma::kDmacBase, dma::kDmacRegionSize, dmac_);
 }
 
 std::uint64_t Kernel::syscallCount(std::int32_t number) const
@@ -237,44 +260,52 @@ bool Kernel::resumeFromIdle(ee::EEState& live)
 
 bool Kernel::interruptPending(const ee::EEState& live) const noexcept
 {
-    if (intc_->pending() == 0) return false;
+    const bool intc = intc_->pending() != 0;
+    const bool dmac = dmac_->pending() != 0;
+    if (!intc && !dmac) return false;
     if (current_ == 0) return true; // idle: the kernel's idle loop runs with interrupts enabled
     const std::uint32_t st = live.cop0[ee::Cop0Reg::Status];
-    const bool enabled = (st & ee::status::IE) && (st & ee::status::EIE) && !(st & ee::status::EXL) &&
-                         !(st & ee::status::ERL) && (st & ee::status::IM2);
-    return enabled;
+    if (!(st & ee::status::IE) || !(st & ee::status::EIE) || (st & ee::status::EXL) || (st & ee::status::ERL)) return false;
+    return (intc && (st & ee::status::IM2)) || (dmac && (st & ee::status::IM3));
+}
+
+SyscallResult Kernel::runHandlers(ee::EEState& live, std::vector<InterruptHandler>& list, unsigned cause, const char* kind)
+{
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        const InterruptHandler h = list[i];
+        if (!h.enabled || h.cause != cause) continue;
+        ee::EEState is = live;
+        is.cop0[ee::Cop0Reg::Status] |= ee::status::EXL; // handlers run at exception level
+        is.r(kA0).setU64(0, cause);
+        is.r(kA0 + 1).setU64(0, static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(h.arg))));
+        is.r(kA0 + 2).setU64(0, 0);
+        is.r(kGp).setU64(0, static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(h.gp))));
+        is.r(kSp).setU64(0, kInterruptStackTop - 0x10u);
+        is.r(kRa).setU64(0, kCallbackReturn);
+        is.pc = h.address;
+        is.nextPc = h.address + 4;
+        is.inDelaySlot = 0;
+        if (!caller_(is, kCallbackReturn)) {
+            return {Action::Unimplemented, 0, std::string(kind) + " handler " + hex(h.address) + " for " + std::to_string(cause) + " did not return"};
+        }
+        live.retired = is.retired;
+        if (is.r(kV0).s32(0) < 0) break; // a negative return ends the handler chain
+    }
+    return {};
 }
 
 SyscallResult Kernel::deliverInterrupts(ee::EEState& live)
 {
-    SyscallResult r{Action::Continue, 0, {}};
     if (!caller_) return {Action::Unimplemented, 0, "no guest caller installed"};
-    const auto& caller = caller_;
     for (unsigned cause = 0; cause < 15; ++cause) {
         if ((intc_->pending() & (1u << cause)) == 0) continue;
         intc_->acknowledge(cause);
-        for (std::size_t i = 0; i < intcHandlers_.size(); ++i) {
-            const InterruptHandler h = intcHandlers_[i];
-            if (!h.enabled || h.cause != cause) continue;
-            ee::EEState is = live;
-            is.cop0[ee::Cop0Reg::Status] |= ee::status::EXL; // handlers run at exception level
-            is.r(kA0).setU64(0, cause);
-            is.r(kA0 + 1).setU64(0, static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(h.arg))));
-            is.r(kA0 + 2).setU64(0, 0);
-            is.r(kGp).setU64(0, static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(h.gp))));
-            is.r(kSp).setU64(0, kInterruptStackTop - 0x10u);
-            is.r(kRa).setU64(0, kCallbackReturn);
-            is.pc = h.address;
-            is.nextPc = h.address + 4;
-            is.inDelaySlot = 0;
-            if (!caller(is, kCallbackReturn)) {
-                r.action = Action::Unimplemented;
-                r.detail = "INTC handler " + hex(h.address) + " for cause " + std::to_string(cause) + " did not return";
-                return r;
-            }
-            live.retired = is.retired;
-            if (is.r(kV0).s32(0) < 0) break; // a negative return ends the handler chain
-        }
+        if (auto r = runHandlers(live, intcHandlers_, cause, "INTC"); r.action != Action::Continue) return r;
+    }
+    for (unsigned ch = 0; ch < 10; ++ch) {
+        if ((dmac_->pending() & (1u << ch)) == 0) continue;
+        dmac_->acknowledge(ch);
+        if (auto r = runHandlers(live, dmacHandlers_, ch, "DMAC"); r.action != Action::Continue) return r;
     }
     if (current_ == 0) {
         return resumeFromIdle(live) ? SyscallResult{Action::Switched, 0, {}} : SyscallResult{Action::Idle, 0, {}};
@@ -930,6 +961,85 @@ SyscallResult Kernel::scDeci2Call(ee::EEState& s, bool)
     default:
         return {Action::Unimplemented, 0, "Deci2Call function " + hex(function)};
     }
+}
+
+SyscallResult Kernel::scAddDmacHandler(ee::EEState& s, bool)
+{
+    InterruptHandler h;
+    h.id = nextHandlerId_++;
+    h.cause = arg(s, 0);
+    h.address = arg(s, 1);
+    const auto next = static_cast<std::int32_t>(arg(s, 2));
+    h.arg = arg(s, 3);
+    h.gp = s.r(kGp).u32(0);
+    if (next == 0) {
+        dmacHandlers_.insert(dmacHandlers_.begin(), h);
+    } else if (next == -1) {
+        dmacHandlers_.push_back(h);
+    } else {
+        auto it = std::find_if(dmacHandlers_.begin(), dmacHandlers_.end(), [&](const auto& x) { return x.id == next; });
+        dmacHandlers_.insert(it, h);
+    }
+    log("AddDmacHandler(channel=" + std::to_string(h.cause) + ", " + hex(h.address) + ", arg=" + hex(h.arg) + ") -> " + std::to_string(h.id));
+    setReturn(s, h.id);
+    return {};
+}
+
+SyscallResult Kernel::scRemoveDmacHandler(ee::EEState& s, bool)
+{
+    const auto id = static_cast<std::int32_t>(arg(s, 1));
+    std::erase_if(dmacHandlers_, [&](const auto& h) { return h.id == id; });
+    setReturn(s, 0);
+    return {};
+}
+
+SyscallResult Kernel::scEnableDmac(ee::EEState& s, bool)
+{
+    const unsigned ch = arg(s, 0) & 15u;
+    const bool change = !dmac_->maskEnabled(ch);
+    if (change) dmac_->toggleMask(ch);
+    log("EnableDmac(" + std::to_string(ch) + ")");
+    setReturn(s, change ? 1 : 0);
+    return {};
+}
+
+SyscallResult Kernel::scDisableDmac(ee::EEState& s, bool)
+{
+    const unsigned ch = arg(s, 0) & 15u;
+    const bool change = dmac_->maskEnabled(ch);
+    if (change) dmac_->toggleMask(ch);
+    setReturn(s, change ? 1 : 0);
+    return {};
+}
+
+SyscallResult Kernel::scSetHandlerEnabled(ee::EEState& s, bool)
+{
+    // 0x5C/0x5D: Enable/DisableIntcHandler(cause, id); 0x5E/0x5F: the DMAC equivalents.
+    const auto number = s.r(kV1).s32(0);
+    const auto n = number < 0 ? -number : number;
+    auto& list = (n == 0x5C || n == 0x5D) ? intcHandlers_ : dmacHandlers_;
+    const bool enable = n == 0x5C || n == 0x5E;
+    const auto id = static_cast<std::int32_t>(arg(s, 1));
+    for (auto& h : list) {
+        if (h.id == id) h.enabled = enable;
+    }
+    setReturn(s, 0);
+    return {};
+}
+
+SyscallResult Kernel::scSif(ee::EEState& s, bool inInterrupt)
+{
+    const auto number = s.r(kV1).s32(0);
+    if (sif_ == nullptr) return {Action::Unimplemented, 0, "SIF call without a SIF backend"};
+    switch (number < 0 ? -number : number) {
+    case 0x76: setReturn(s, sif_->dmaStat(arg(s, 0))); break;
+    case 0x77: setReturn(s, static_cast<std::int32_t>(sif_->setDma(arg(s, 0), arg(s, 1)))); break;
+    case 0x78: sif_->setDChain(inInterrupt || number < 0); break;
+    case 0x79: sif_->setReg(arg(s, 0), arg(s, 1)); setReturn(s, 0); break;
+    case 0x7A: setReturn(s, static_cast<std::int32_t>(sif_->getReg(arg(s, 0)))); break;
+    default: return {Action::Unimplemented, 0, "unknown SIF call"};
+    }
+    return {};
 }
 
 } // namespace p3fes::kernel

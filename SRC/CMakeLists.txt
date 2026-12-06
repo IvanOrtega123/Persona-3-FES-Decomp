@@ -57,4 +57,6 @@ add_subdirectory(runtime/memory)
 add_subdirectory(runtime/interpreter)
 
 # EE kernel high-level emulation: syscall names, kernel services (docs/kernel-hle.md).
+add_subdirectory(compatibility/dma)
 add_subdirectory(compatibility/kernel)
+add_subdirectory(compatibility/iop)
