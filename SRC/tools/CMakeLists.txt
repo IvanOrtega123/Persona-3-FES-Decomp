@@ -4,7 +4,8 @@
 add_library(p3fes_tools_common STATIC
     common/src/byte_source.cpp
     common/src/sha256.cpp
-    common/src/json_writer.cpp)
+    common/src/json_writer.cpp
+    common/src/symbol_file.cpp)
 target_include_directories(p3fes_tools_common PUBLIC common/include)
 target_link_libraries(p3fes_tools_common PRIVATE p3fes_warnings)
 
@@ -43,3 +44,7 @@ target_link_libraries(p3fes-disasm PRIVATE p3fes_mips p3fes_elf p3fes_warnings)
 
 add_executable(p3fes-funcscan function-scanner/src/main.cpp)
 target_link_libraries(p3fes-funcscan PRIVATE p3fes_funcanalysis p3fes_mips p3fes_elf p3fes_warnings)
+
+# --- p3fes-syscalls: EE kernel call census (docs/kernel-hle.md) ---
+add_executable(p3fes-syscalls syscall-census/src/main.cpp)
+target_link_libraries(p3fes-syscalls PRIVATE p3fes_funcanalysis p3fes_mips p3fes_elf p3fes_ee_kernel p3fes_warnings)

@@ -35,7 +35,7 @@ else()
 endif()
 
 if(P3FES_ENABLE_JIT)
-    find_package(LLVM 22 CONFIG REQUIRED)
+    find_package(LLVM 23.1 CONFIG REQUIRED) # pinned 23.1.7, docs/build-instructions.md
     message(STATUS "LLVM ${LLVM_PACKAGE_VERSION} from ${LLVM_DIR}")
 endif()
 
@@ -55,3 +55,6 @@ add_subdirectory(runtime/memory)
 
 # Reference interpreter for the EE core: the oracle for the JIT (docs/interpreter.md).
 add_subdirectory(runtime/interpreter)
+
+# EE kernel high-level emulation: syscall names, kernel services (docs/kernel-hle.md).
+add_subdirectory(compatibility/kernel)

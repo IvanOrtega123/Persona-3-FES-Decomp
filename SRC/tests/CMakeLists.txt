@@ -23,6 +23,7 @@ add_test(NAME analysis.unit COMMAND p3fes_analysis_tests)
 add_executable(p3fes_compiler_tests
     extraction/test_main.cpp
     compiler/test_r5900_decoder.cpp
-    compiler/test_function_discovery.cpp)
+    compiler/test_function_discovery.cpp
+    compiler/test_syscall_census.cpp)
 target_link_libraries(p3fes_compiler_tests PRIVATE p3fes_funcanalysis p3fes_mips p3fes_warnings)
 add_test(NAME compiler.unit COMMAND p3fes_compiler_tests)

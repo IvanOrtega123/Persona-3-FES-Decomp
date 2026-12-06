@@ -5,6 +5,8 @@ add_library(p3fes_mips STATIC
 target_include_directories(p3fes_mips PUBLIC mips-decoder/include)
 target_link_libraries(p3fes_mips PRIVATE p3fes_warnings)
 
-add_library(p3fes_funcanalysis STATIC function-analysis/src/function_discovery.cpp)
+add_library(p3fes_funcanalysis STATIC
+    function-analysis/src/function_discovery.cpp
+    function-analysis/src/syscall_census.cpp)
 target_include_directories(p3fes_funcanalysis PUBLIC function-analysis/include)
 target_link_libraries(p3fes_funcanalysis PUBLIC p3fes_mips PRIVATE p3fes_warnings)
