@@ -20,6 +20,7 @@
 #include "p3fes/iop/virtual_disc.hpp"
 #include "p3fes/json/json_writer.hpp"
 #include "p3fes/kernel/kernel.hpp"
+#include "p3fes/kernel/timers.hpp"
 #include "p3fes/kernel/syscall_names.hpp"
 #include "p3fes/runtime/elf_loader.hpp"
 #include "p3fes/runtime/guest_memory.hpp"
@@ -105,6 +106,7 @@ private:
     const ee::EEState* executing_ = nullptr;
     std::unique_ptr<kernel::Kernel> kernel_;
     std::unique_ptr<iop::Sif> sif_;
+    std::shared_ptr<kernel::Timers> timers_;
     iop::VirtualDisc disc_;
     // HLE IOP memory for iopheap allocations: an HLE choice, see docs/iop-hle.md.
     iop::IopHeap iopHeap_{0x00100000u, 0x001F0000u};
@@ -130,6 +132,7 @@ void Harness::notePc(const ee::EEState& s)
 
 void Harness::raiseTimedInterrupts(std::uint64_t now)
 {
+    timers_->advance(now);
     while (now >= nextVblankStart_) {
         kernel_->intc().raise(kernel::IntcVblankStart);
         if (pad_) pad_->vblank(memory_); // the IOP pad manager refreshes the pad areas once per frame
@@ -213,6 +216,8 @@ int Harness::run()
     };
     kernel_ = std::make_unique<kernel::Kernel>(memory_, kc);
     kernel_->install();
+    timers_ = std::make_shared<kernel::Timers>(kernel_->intc(), [this] { return executing_->retired; });
+    memory_.mapMmio(kernel::kTimerBase, kernel::kTimerRegionSize, timers_);
     iop::SifConfig sc;
     sc.log = [this](const std::string& l) { log("sif: " + l); };
     sif_ = std::make_unique<iop::Sif>(memory_, kernel_->dmac(), sc);
@@ -251,6 +256,11 @@ int Harness::run()
     while (cpu_.retired < opt_.maxInstructions) {
         raiseTimedInterrupts(cpu_.retired);
         sif_->pump();
+        if (timers_->unsupported()) {
+            stopReason = "timers";
+            stopDetail = *timers_->unsupported();
+            break;
+        }
         if (sif_->blocked()) {
             stopReason = "iop";
             stopDetail = *sif_->blocked();
@@ -266,7 +276,8 @@ int Harness::run()
             idle = r.action == kernel::Action::Idle;
             if (idle) {
                 // Nothing runs until the next timed interrupt: skip the time.
-                const std::uint64_t next = nextVblankEnd_ != 0 ? std::min(nextVblankStart_, nextVblankEnd_) : nextVblankStart_;
+                std::uint64_t next = nextVblankEnd_ != 0 ? std::min(nextVblankStart_, nextVblankEnd_) : nextVblankStart_;
+                if (const auto t = timers_->nextInterrupt(cpu_.retired)) next = std::min(next, *t);
                 cpu_.retired = std::max(cpu_.retired, next);
                 ++idleSkips_;
                 if (idleSkips_ > 100'000) {

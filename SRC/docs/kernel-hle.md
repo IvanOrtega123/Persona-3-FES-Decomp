@@ -63,9 +63,13 @@ run this way; the game prints its build tag (`jpx235`) through it.
 
 ## 4. Open items
 
-* EE timers 0x10000000/0x800/0x1000/0x1800 and their INTC causes (W3b). **Observed:** the game
-  programs timer 2 and reads timer 3; the alarm patch installs a timer-3 handler. Not modelled yet:
-  timer registers read as 0.
+* EE timers: done in `timers.hpp/.cpp` (W3b). COUNT/MODE/COMP/HOLD for timers 0–3, BUSCLK =
+  EE / 2 with /16 and /256 prescalers, H-BLANK clock at a rounded PAL rate (18 874 EE cycles,
+  placeholder), compare/overflow flags (write-1-clear) raising INTC causes 9–12 once per flag,
+  ZRET wrapping as in PCSX2. Counts are computed from the cycle clock when read; `p3fes-run`
+  produces events each step and skips idle time to the next timer interrupt. Gate mode and ZRET
+  with COMP = 0 stop the run as unsupported. **Observed:** the game programs timer 2
+  (MODE 0xF82: H-BLANK clock, ZRET, CUE, CMPE, COMP 0xFFFF) and reads timer 3.
 * VBLANK timing is a placeholder (see boot-harness.md).
 * Event flags, alarms (beyond the patch), `iWakeupThread` timing edge cases: implement when the
   boot reaches them, each with a test.
