@@ -16,7 +16,8 @@ Status: [x] done, [~] in progress, [ ] not started.
 - [x] P0-2 Repository skeleton, CMake + presets, warnings-as-errors, build script.
 - [x] P0-3 Repository status report, dependency plan, extraction design, format inventory, ELF
       known/unknowns, JIT plan (`docs/`).
-- [ ] P0-4 Put `SRC` under git and choose a license for the project's own code (owner decision).
+- [~] P0-4 Git repository at the project root with game data ignored (done 2026-12-06, local only, no
+      remote). Still open: license for the project's own code (owner decision).
 - [ ] P0-5 CI: build + unit tests on a Windows runner (no game data needed).
 - [ ] P0-6 Fill the remaining required docs from AGENTS.md section 15 as each subsystem starts.
 
@@ -58,6 +59,11 @@ Status: [x] done, [~] in progress, [ ] not started.
 
 - [ ] P3-1 Pin and build LLVM; `LLJIT` smoke test behind `P3FES_ENABLE_JIT`.
 - [ ] P3-2 to P3-7 as listed in `docs/jit-design.md` section 8.
+
+## Continuation
+
+The detailed plan for the next phases (ELF split, boot harness, kernel/IOP HLE, DMA/GS, VU, JIT,
+verification) is `docs/continuation-plan.md`.
 
 ## Later phases
 

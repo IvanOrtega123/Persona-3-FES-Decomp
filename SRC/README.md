@@ -38,4 +38,5 @@ This repository contains no game data. You need your own legally obtained disc i
 | [docs/jit-design.md](docs/jit-design.md) | R5900 dynamic recompiler plan |
 | [docs/testing.md](docs/testing.md) | Test suite and next tests |
 | [docs/development-plan.md](docs/development-plan.md) | Prioritized task list |
+| [docs/continuation-plan.md](docs/continuation-plan.md) | Next phases: ELF split, boot harness, kernel/IOP HLE, GS/VU, JIT, verification |
 | [docs/reverse-engineering-notes.md](docs/reverse-engineering-notes.md) | Facts, observations, hypotheses, unknowns |
