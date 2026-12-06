@@ -1,0 +1,45 @@
+# Offline tools (Phase 1). These never run inside the game runtime.
+
+# --- p3fes_tools_common: byte sources, SHA-256, JSON writer ---
+add_library(p3fes_tools_common STATIC
+    common/src/byte_source.cpp
+    common/src/sha256.cpp
+    common/src/json_writer.cpp)
+target_include_directories(p3fes_tools_common PUBLIC common/include)
+target_link_libraries(p3fes_tools_common PRIVATE p3fes_warnings)
+
+# --- p3fes_disc: ISO 9660, CVM, SYSTEM.CNF, extraction pipeline ---
+add_library(p3fes_disc STATIC
+    iso-extractor/src/iso9660.cpp
+    iso-extractor/src/cvm.cpp
+    iso-extractor/src/system_cnf.cpp
+    iso-extractor/src/extractor.cpp)
+target_include_directories(p3fes_disc PUBLIC iso-extractor/include)
+target_link_libraries(p3fes_disc PUBLIC p3fes_tools_common PRIVATE p3fes_warnings)
+
+# --- p3fes-extract command-line tool ---
+add_executable(p3fes-extract iso-extractor/src/main.cpp)
+target_link_libraries(p3fes-extract PRIVATE p3fes_disc p3fes_warnings)
+
+# --- p3fes_elf: ELF32 parser + p3fes-elf tool ---
+add_library(p3fes_elf STATIC elf-analyzer/src/elf32.cpp)
+target_include_directories(p3fes_elf PUBLIC elf-analyzer/include)
+target_link_libraries(p3fes_elf PUBLIC p3fes_tools_common PRIVATE p3fes_warnings)
+
+add_executable(p3fes-elf elf-analyzer/src/main.cpp)
+target_link_libraries(p3fes-elf PRIVATE p3fes_elf p3fes_warnings)
+
+# --- p3fes_funcmap: reference-build -> target-build function mapping ---
+add_library(p3fes_funcmap STATIC function-mapper/src/function_map.cpp)
+target_include_directories(p3fes_funcmap PUBLIC function-mapper/include)
+target_link_libraries(p3fes_funcmap PUBLIC p3fes_tools_common PRIVATE p3fes_warnings)
+
+add_executable(p3fes-funcmap function-mapper/src/main.cpp)
+target_link_libraries(p3fes-funcmap PRIVATE p3fes_funcmap p3fes_funcanalysis p3fes_elf p3fes_warnings)
+
+# --- p3fes-disasm / p3fes-funcscan: R5900 disassembly and function discovery of an ELF ---
+add_executable(p3fes-disasm disassembler/src/main.cpp)
+target_link_libraries(p3fes-disasm PRIVATE p3fes_mips p3fes_elf p3fes_warnings)
+
+add_executable(p3fes-funcscan function-scanner/src/main.cpp)
+target_link_libraries(p3fes-funcscan PRIVATE p3fes_funcanalysis p3fes_mips p3fes_elf p3fes_warnings)

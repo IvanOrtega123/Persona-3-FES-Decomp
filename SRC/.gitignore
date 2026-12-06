@@ -1,0 +1,26 @@
+# Build output
+/build/
+/out/
+.vs/
+*.user
+compile_commands.json
+
+# Never commit game data: disc images, executables, IOP modules, extracted assets.
+*.iso
+*.ISO
+*.bin.cue
+*.cso
+*.chd
+*.elf
+*.ELF
+*.irx
+*.IRX
+*.cvm
+*.CVM
+SLUS_*
+SLES_*
+SLPM_*
+SLPS_*
+/extracted/
+/P3FES-Extracted/
+*.partial

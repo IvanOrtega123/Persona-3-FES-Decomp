@@ -1,0 +1,266 @@
+[
+  {
+    "reference_start": "0x00100218",
+    "reference_end": "0x00104420",
+    "delta": "+0x0",
+    "functions": 71
+  },
+  {
+    "reference_start": "0x00106730",
+    "reference_end": "0x0010a770",
+    "delta": "+0x70",
+    "functions": 51
+  },
+  {
+    "reference_start": "0x0010bc20",
+    "reference_end": "0x0010ec50",
+    "delta": "+0x1b0",
+    "functions": 33
+  },
+  {
+    "reference_start": "0x001103e0",
+    "reference_end": "0x00112740",
+    "delta": "+0x200",
+    "functions": 44
+  },
+  {
+    "reference_start": "0x00115350",
+    "reference_end": "0x00116f50",
+    "delta": "+0x15a0",
+    "functions": 22
+  },
+  {
+    "reference_start": "0x00119960",
+    "reference_end": "0x0011c880",
+    "delta": "+0x15e0",
+    "functions": 30
+  },
+  {
+    "reference_start": "0x0011cc80",
+    "reference_end": "0x00124090",
+    "delta": "+0x15f0",
+    "functions": 56
+  },
+  {
+    "reference_start": "0x00126710",
+    "reference_end": "0x0012a560",
+    "delta": "+0x1630",
+    "functions": 21
+  },
+  {
+    "reference_start": "0x0012b860",
+    "reference_end": "0x0012ddc0",
+    "delta": "+0x1660",
+    "functions": 7
+  },
+  {
+    "reference_start": "0x0012f6d0",
+    "reference_end": "0x00133e10",
+    "delta": "+0x1690",
+    "functions": 21
+  },
+  {
+    "reference_start": "0x001344b0",
+    "reference_end": "0x00137580",
+    "delta": "+0x16a0",
+    "functions": 15
+  },
+  {
+    "reference_start": "0x0013be50",
+    "reference_end": "0x00154970",
+    "delta": "+0x16d0",
+    "functions": 41
+  },
+  {
+    "reference_start": "0x00159900",
+    "reference_end": "0x00163330",
+    "delta": "+0x1720",
+    "functions": 21
+  },
+  {
+    "reference_start": "0x00166a50",
+    "reference_end": "0x001870e0",
+    "delta": "+0x1730",
+    "functions": 437
+  },
+  {
+    "reference_start": "0x00188640",
+    "reference_end": "0x0018c780",
+    "delta": "+0x1740",
+    "functions": 37
+  },
+  {
+    "reference_start": "0x0018d320",
+    "reference_end": "0x00199100",
+    "delta": "+0x1760",
+    "functions": 145
+  },
+  {
+    "reference_start": "0x0019beb0",
+    "reference_end": "0x001d4460",
+    "delta": "+0x1770",
+    "functions": 486
+  },
+  {
+    "reference_start": "0x001d4560",
+    "reference_end": "0x0020c320",
+    "delta": "+0x1780",
+    "functions": 500
+  },
+  {
+    "reference_start": "0x0020c500",
+    "reference_end": "0x0021d890",
+    "delta": "+0x17a0",
+    "functions": 160
+  },
+  {
+    "reference_start": "0x0021e380",
+    "reference_end": "0x0025da30",
+    "delta": "+0x1840",
+    "functions": 439
+  },
+  {
+    "reference_start": "0x0025f570",
+    "reference_end": "0x00261480",
+    "delta": "+0x1830",
+    "functions": 18
+  },
+  {
+    "reference_start": "0x002626e0",
+    "reference_end": "0x00265bb0",
+    "delta": "+0x1820",
+    "functions": 12
+  },
+  {
+    "reference_start": "0x00265f80",
+    "reference_end": "0x0026a2c0",
+    "delta": "+0x1880",
+    "functions": 52
+  },
+  {
+    "reference_start": "0x0026c710",
+    "reference_end": "0x0026dd10",
+    "delta": "+0x1890",
+    "functions": 11
+  },
+  {
+    "reference_start": "0x0026ebf0",
+    "reference_end": "0x0026ee80",
+    "delta": "+0x1990",
+    "functions": 8
+  },
+  {
+    "reference_start": "0x00271c10",
+    "reference_end": "0x002bc9c0",
+    "delta": "+0x1b30",
+    "functions": 617
+  },
+  {
+    "reference_start": "0x002bccd0",
+    "reference_end": "0x002d20a0",
+    "delta": "+0x1b40",
+    "functions": 100
+  },
+  {
+    "reference_start": "0x002d21e0",
+    "reference_end": "0x00388000",
+    "delta": "+0x1b50",
+    "functions": 1505
+  },
+  {
+    "reference_start": "0x00388df0",
+    "reference_end": "0x003a8710",
+    "delta": "+0x1b80",
+    "functions": 291
+  },
+  {
+    "reference_start": "0x003a8b00",
+    "reference_end": "0x003a96b0",
+    "delta": "+0x1ba0",
+    "functions": 11
+  },
+  {
+    "reference_start": "0x003af360",
+    "reference_end": "0x003b1360",
+    "delta": "+0x1c90",
+    "functions": 38
+  },
+  {
+    "reference_start": "0x003b1710",
+    "reference_end": "0x003b4b40",
+    "delta": "+0x1cb0",
+    "functions": 48
+  },
+  {
+    "reference_start": "0x003b4ec0",
+    "reference_end": "0x003c9000",
+    "delta": "+0x1cc0",
+    "functions": 268
+  },
+  {
+    "reference_start": "0x003c91b0",
+    "reference_end": "0x0040e710",
+    "delta": "+0x1cd0",
+    "functions": 530
+  },
+  {
+    "reference_start": "0x00417160",
+    "reference_end": "0x004222d0",
+    "delta": "+0x1cf0",
+    "functions": 98
+  },
+  {
+    "reference_start": "0x004229d0",
+    "reference_end": "0x00423cd0",
+    "delta": "+0x1d00",
+    "functions": 12
+  },
+  {
+    "reference_start": "0x00425c60",
+    "reference_end": "0x004264d0",
+    "delta": "+0x1d20",
+    "functions": 11
+  },
+  {
+    "reference_start": "0x00427670",
+    "reference_end": "0x00427e70",
+    "delta": "+0x1de0",
+    "functions": 8
+  },
+  {
+    "reference_start": "0x00429d40",
+    "reference_end": "0x0042ba50",
+    "delta": "+0x1e20",
+    "functions": 19
+  },
+  {
+    "reference_start": "0x00431110",
+    "reference_end": "0x00449ed0",
+    "delta": "+0x2000",
+    "functions": 72
+  },
+  {
+    "reference_start": "0x0044a240",
+    "reference_end": "0x004561f0",
+    "delta": "+0x21e0",
+    "functions": 59
+  },
+  {
+    "reference_start": "0x004563b0",
+    "reference_end": "0x0045a490",
+    "delta": "+0x21f0",
+    "functions": 52
+  },
+  {
+    "reference_start": "0x0045af40",
+    "reference_end": "0x0045b620",
+    "delta": "+0x2230",
+    "functions": 9
+  },
+  {
+    "reference_start": "0x0045b830",
+    "reference_end": "0x005a1b58",
+    "delta": "+0x2240",
+    "functions": 4986
+  }
+]

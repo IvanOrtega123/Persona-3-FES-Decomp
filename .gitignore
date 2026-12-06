@@ -1,0 +1,88 @@
+# P3FES Native — repository-wide ignore rules.
+# SRC/.gitignore adds source-tree rules (build dirs etc.).
+#
+# HARD RULE (AGENTS.md §2, §10): no copyrighted game data in git.
+# That means the disc image, the game ELF, IOP modules, CVM contents and
+# anything derived from them that carries game bytes.
+
+# --- Local game data folders (never commit) -------------------------------
+/GAME/
+/P3FES-Extracted/
+**/extracted/
+**/P3FES-Extracted/
+
+# --- Disc images ------------------------------------------------------------
+*.iso
+*.ISO
+*.cso
+*.chd
+*.cue
+*.img
+*.mdf
+*.nrg
+
+# --- Executables / modules from the disc ------------------------------------
+*.elf
+*.ELF
+*.irx
+*.IRX
+SLES_*
+SLUS_*
+SLPM_*
+SLPS_*
+main.elf
+LIB31/
+
+# --- Archives and asset formats from the game -------------------------------
+*.cvm
+*.CVM
+*.afs
+*.AFS
+*.adx
+*.ADX
+*.pss
+*.PSS
+*.tmx
+*.TMX
+*.tm2
+*.TM2
+*.rmd
+*.RMD
+*.bmd
+*.BMD
+*.bf
+*.BF
+*.pak
+*.PAK
+*.vag
+*.VAG
+
+# --- Dumps derived from running the game ------------------------------------
+*.ram
+*.dump
+*.p2s
+*.mcd
+*.ps2
+*.psu
+*.sav
+*_dump.bin
+*.partial
+
+# --- Build output / tooling --------------------------------------------------
+build/
+out/
+.vs/
+.vscode/
+*.user
+compile_commands.json
+*.obj
+*.pdb
+*.ilk
+*.exe
+*.dll
+*.lib
+
+# --- OS noise ----------------------------------------------------------------
+Thumbs.db
+Desktop.ini
+.DS_Store
