@@ -108,6 +108,8 @@ public:
     virtual void setDChain(bool inInterrupt) = 0;
     virtual std::uint32_t getReg(std::uint32_t reg) = 0;
     virtual void setReg(std::uint32_t reg, std::uint32_t value) = 0;
+    // sceSifStopDma: stop the EE's SIF DMA before an IOP reset.
+    virtual void stopDma() = 0;
 };
 
 // Runs a guest function on `state` until it returns to `returnAddress` (the kernel sets $ra to it).

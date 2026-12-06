@@ -115,8 +115,9 @@ std::uint32_t Sif::getReg(std::uint32_t reg)
     case 2: return smcom;
     case 3: return msflg;
     case 4: return smflg;
-    case 0x80000000u: return 0;  // SIF_SYSREG_SUBADDR: where an IOP reset request is sent (address 0)
-    case 0x80000002u: return 1;  // SIF_SYSREG_RPCINIT (value as returned by the Play! HLE)
+    case 0x80000000u:
+    case 0x80000001u:
+    case 0x80000002u: return sysreg_[reg - 0x80000000u];
     default:
         log("SifGetReg(" + hex(reg) + "): unknown register, returning 0");
         return 0;
@@ -131,9 +132,16 @@ void Sif::setReg(std::uint32_t reg, std::uint32_t value)
     case 4: smflg &= ~value; break;
     case 0x80000000u:
     case 0x80000001u:
-    case 0x80000002u: break; // kernel-side bookkeeping of the EE SIF libraries; no IOP effect
+    case 0x80000002u: sysreg_[reg - 0x80000000u] = value; break; // EE-side bookkeeping, no IOP effect
     default: log("SifSetReg(" + hex(reg) + ", " + hex(value) + "): unknown register ignored"); break;
     }
+}
+
+void Sif::stopDma()
+{
+    // SIF1 transfers complete inside setDma in this HLE, so none is ever in flight. Packets the
+    // IOP side already queued for the EE stay queued, as they would in IOP memory.
+    log("SifStopDma");
 }
 
 void Sif::receive(std::uint32_t eeSrc, std::uint32_t iopDst, std::uint32_t size)
@@ -147,15 +155,10 @@ void Sif::receive(std::uint32_t eeSrc, std::uint32_t iopDst, std::uint32_t size)
         return;
     }
     if (iopDst == 0) {
-        // IOP reset request (SIF_CMD_RESET sent to the reset address).
+        // IOP reset request sent before the IOP command buffer address is known (SUBADDR 0).
         const std::uint32_t cid = memory_.load32(eeSrc + 8);
         if (cid == kCmdReset) {
-            const std::uint32_t len = std::min<std::uint32_t>(memory_.load32(eeSrc + 0x10), 79);
-            std::string path;
-            for (std::uint32_t i = 0; i < len; ++i) path.push_back(static_cast<char>(memory_.load8(eeSrc + 0x18 + i)));
-            log("IOP reset requested: \"" + path + "\" (mode " + std::to_string(memory_.load32(eeSrc + 0x14)) + ")");
-            if (config_.onIopReset) config_.onIopReset(path);
-            smflg |= 0x60000u; // CMDINIT | BOOTEND: the (HLE) IOP is up again immediately
+            reset(eeSrc);
             return;
         }
         block("SIF1 transfer to IOP address 0 that is not a reset request (command " + hex(cid) + ")");
@@ -170,10 +173,24 @@ void Sif::receive(std::uint32_t eeSrc, std::uint32_t iopDst, std::uint32_t size)
     memory_.readBytes(eeSrc, std::span<std::uint8_t>(iopRam_.data() + dst, size));
 }
 
+void Sif::reset(std::uint32_t a)
+{
+    // SIF_CMD_RESET (ps2sdk SifCmdResetData): header, int size, int mode, char arg[80].
+    const std::uint32_t len = std::min<std::uint32_t>(memory_.load32(a + 0x10), 79);
+    std::string path;
+    for (std::uint32_t i = 0; i < len; ++i) path.push_back(static_cast<char>(memory_.load8(a + 0x18 + i)));
+    log("IOP reset requested: \"" + path + "\" (mode " + std::to_string(memory_.load32(a + 0x14)) + ")");
+    if (config_.onIopReset) config_.onIopReset(path);
+    // The EE clears CMDINIT/BOOTEND after sending the request and then polls for them; the HLE
+    // IOP sets them again once its (modelled) reboot time has passed.
+    rebootCountdown_ = kIopRebootPumps;
+}
+
 void Sif::command(std::uint32_t a, std::uint32_t size)
 {
     const std::uint32_t cid = memory_.load32(a + 8);
     switch (cid) {
+    case kCmdReset: reset(a); return;
     case kCmdInit: {
         const std::uint32_t optional = memory_.load32(a + 12);
         if (optional == 0) {
@@ -282,6 +299,10 @@ void Sif::sendPacket(std::vector<std::uint8_t> packet)
 
 void Sif::pump()
 {
+    if (rebootCountdown_ > 0 && --rebootCountdown_ == 0) {
+        smflg |= kSmflgCmdInit | kSmflgBootEnd;
+        log("IOP reboot complete (SMFLG CMDINIT | BOOTEND)");
+    }
     if (!eeReady_ || queue_.empty() || eeRecvAddr_ == 0) return;
     const auto& p = queue_.front();
     memory_.writeBytes(eeRecvAddr_, p);

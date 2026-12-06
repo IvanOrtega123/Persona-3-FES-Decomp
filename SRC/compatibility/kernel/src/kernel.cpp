@@ -105,6 +105,7 @@ Kernel::Kernel(runtime::GuestMemory& memory, KernelConfig config)
         {-0x78, &Kernel::scSif},
         {0x79, &Kernel::scSif},
         {0x7A, &Kernel::scSif},
+        {0x6B, &Kernel::scSif},
     };
 }
 
@@ -1037,6 +1038,7 @@ SyscallResult Kernel::scSif(ee::EEState& s, bool inInterrupt)
     case 0x78: sif_->setDChain(inInterrupt || number < 0); break;
     case 0x79: sif_->setReg(arg(s, 0), arg(s, 1)); setReturn(s, 0); break;
     case 0x7A: setReturn(s, static_cast<std::int32_t>(sif_->getReg(arg(s, 0)))); break;
+    case 0x6B: sif_->stopDma(); setReturn(s, 0); break;
     default: return {Action::Unimplemented, 0, "unknown SIF call"};
     }
     return {};

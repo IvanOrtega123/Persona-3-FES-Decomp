@@ -51,6 +51,14 @@ inline constexpr std::uint32_t kIopCmdBuffer = 0x0001F000u;   // SUBADDR: where 
 inline constexpr std::uint32_t kRpcArgsAddr = 0xDEADBEF0u;    // bind reply "buffer": call arguments
 inline constexpr std::uint32_t kServerIdXor = 0xACACACACu;    // bind reply "server" = sid ^ this
 
+// SMFLG bits set by the IOP side (ps2sdk sifcmd.h): CMDINIT = SIFCMD ready, BOOTEND = boot done.
+inline constexpr std::uint32_t kSmflgCmdInit = 0x20000u;
+inline constexpr std::uint32_t kSmflgBootEnd = 0x40000u;
+// How many pump() calls (one per executed EE instruction in p3fes-run) an IOP reboot takes before
+// the IOP side reports CMDINIT | BOOTEND again. Arbitrary placeholder: the real duration depends
+// on the modules in the IOPRP image and is not modelled.
+inline constexpr std::uint32_t kIopRebootPumps = 100000u;
+
 // One RPC call as seen by a server. Addresses are EE addresses (the data stays in EE memory).
 struct RpcCall {
     std::uint32_t serverId = 0;
@@ -97,6 +105,8 @@ public:
     void pump();
     [[nodiscard]] bool hasPendingPackets() const noexcept { return !queue_.empty(); }
     [[nodiscard]] const std::optional<std::string>& blocked() const noexcept { return blocked_; }
+    // The HLE IOP's RAM: data the EE sends to plain IOP addresses lands here (servers may use it).
+    [[nodiscard]] std::vector<std::uint8_t>& iopRam() noexcept { return iopRam_; }
 
     // Statistics for reports.
     struct ServerStats {
@@ -111,6 +121,7 @@ public:
     void setDChain(bool inInterrupt) override;
     std::uint32_t getReg(std::uint32_t reg) override;
     void setReg(std::uint32_t reg, std::uint32_t value) override;
+    void stopDma() override;
 
     // Register access used by the MMIO device.
     std::uint32_t mscom = 0, smcom = kIopCmdBuffer, msflg = 0, smflg = 0x60000u, ctrl = 0, bd6 = 0;
@@ -120,6 +131,7 @@ private:
     void block(const std::string& why);
     void receive(std::uint32_t eeSrc, std::uint32_t iopDst, std::uint32_t size);
     void command(std::uint32_t eeAddr, std::uint32_t size);
+    void reset(std::uint32_t eeAddr);
     void sendPacket(std::vector<std::uint8_t> packet);
     void sendRpcEnd(std::uint32_t eeAddr, std::uint32_t commandId, std::uint32_t serverData, std::uint32_t buffer,
                     std::uint32_t cbuffer);
@@ -135,6 +147,10 @@ private:
     std::uint32_t eeRecvAddr_ = 0; // EE buffer for packets (from INIT), 0 until known
     std::uint32_t argsAddr_ = 0;   // EE address of the last RPC argument block
     std::uint32_t nextDmaId_ = 1;
+    std::uint32_t rebootCountdown_ = 0; // > 0 while the HLE IOP is "rebooting"
+    // Kernel-held SIF system registers 0x80000000.. (SUBADDR, MAINADDR, RPCINIT). The reset
+    // value of RPCINIT follows the Play! HLE (1); the others start at 0.
+    std::uint32_t sysreg_[3] = {0, 0, 1};
     std::optional<std::string> blocked_;
 };
 

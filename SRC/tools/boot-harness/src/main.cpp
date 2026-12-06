@@ -2,7 +2,7 @@
 // kernel HLE, and records what the code needs (docs/boot-harness.md).
 //
 //   p3fes-run <elf> [--symbols <symbol_addrs.txt>] [--max <instructions>] [--out <dir>]
-//             [--cycles-per-vblank <n>] [--argv0 <path>] [--quiet]
+//             [--cycles-per-vblank <n>] [--argv0 <path>] [--disc <extracted disc dir>] [--quiet]
 //
 // This is a research instrument, not the game runtime: timing is "one retired instruction = one
 // cycle", VBLANK is the only interrupt source, and every hardware register access goes to the
@@ -14,7 +14,9 @@
 #include "p3fes/ee/ee_state.hpp"
 #include "p3fes/elf/elf32.hpp"
 #include "p3fes/interp/interpreter.hpp"
+#include "p3fes/iop/servers.hpp"
 #include "p3fes/iop/sif.hpp"
+#include "p3fes/iop/virtual_disc.hpp"
 #include "p3fes/json/json_writer.hpp"
 #include "p3fes/kernel/kernel.hpp"
 #include "p3fes/kernel/syscall_names.hpp"
@@ -48,6 +50,7 @@ std::string hex32(std::uint32_t v)
 struct Options {
     std::filesystem::path elf;
     std::filesystem::path symbols;
+    std::filesystem::path disc; // extracted disc tree (P3FES-Extracted/disc); empty: no disc
     std::filesystem::path out = ".";
     std::uint64_t maxInstructions = 200'000'000;
     // PAL field rate 50 Hz at the EE clock of 294.912 MHz (EE User's Manual): 5,898,240 cycles.
@@ -101,6 +104,10 @@ private:
     const ee::EEState* executing_ = nullptr;
     std::unique_ptr<kernel::Kernel> kernel_;
     std::unique_ptr<iop::Sif> sif_;
+    iop::VirtualDisc disc_;
+    // HLE IOP memory for iopheap allocations: an HLE choice, see docs/iop-hle.md.
+    iop::IopHeap iopHeap_{0x00100000u, 0x001F0000u};
+    std::shared_ptr<iop::LoadFileServer> loadfile_;
     ee::EEState cpu_{};
     std::uint64_t nextVblankStart_ = 0;
     std::uint64_t nextVblankEnd_ = 0;
@@ -208,6 +215,13 @@ int Harness::run()
     sif_ = std::make_unique<iop::Sif>(memory_, kernel_->dmac(), sc);
     sif_->install();
     kernel_->setSif(sif_.get());
+    if (!opt_.disc.empty()) disc_ = iop::VirtualDisc(opt_.disc);
+    sif_->registerServer(iop::kServerIopHeap, std::make_shared<iop::IopHeapServer>(iopHeap_, sif_->iopRam(), disc_));
+    loadfile_ = std::make_shared<iop::LoadFileServer>(sif_->iopRam(), disc_, [this](const std::string& l) { log("sif: " + l); });
+    sif_->registerServer(iop::kServerLoadFile, loadfile_);
+    for (const auto id : {iop::kServerCdInit, iop::kServerCdDiskReady})
+        sif_->registerServer(id, std::make_shared<iop::CdvdStatusServer>(id));
+    sif_->registerServer(iop::kServerCdSCmd, std::make_shared<iop::CdvdSCmdServer>());
 
     // The state the EE kernel leaves for a program started by ExecPS2: kernel mode, COP0-2 usable,
     // INTC/DMAC lines unmasked, interrupts off until the program's own `ei`. Assumed, see
@@ -335,6 +349,26 @@ void Harness::writeReport(const std::string& stopReason, const std::string& stop
         w.endObject();
     }
     w.endArray();
+    w.key("iop_modules").beginArray();
+    for (const auto& m : loadfile_->modules()) {
+        w.beginObject();
+        w.key("id").value(m.id);
+        w.key("source").value(m.source);
+        w.key("found").value(m.found);
+        w.endObject();
+    }
+    w.endArray();
+    w.key("rpc_servers").beginArray();
+    for (const auto& [sid, st] : sif_->stats()) {
+        w.beginObject();
+        w.key("server").value(hex32(sid));
+        w.key("binds").value(st.binds);
+        w.key("calls").beginObject();
+        for (const auto& [fn, n] : st.calls) w.key(std::to_string(fn)).value(n);
+        w.endObject();
+        w.endObject();
+    }
+    w.endArray();
     w.key("mmio").beginArray();
     for (const auto& [k, st] : mmio_) {
         w.beginObject();
@@ -380,6 +414,7 @@ int main(int argc, char** argv)
             else if (a == "--out") o.out = next();
             else if (a == "--cycles-per-vblank") o.cyclesPerVblank = std::stoull(next());
             else if (a == "--argv0") o.argv0 = next();
+            else if (a == "--disc") o.disc = next();
             else if (a == "--quiet") o.quiet = true;
             else throw std::invalid_argument("unknown option " + a);
         }
