@@ -1,0 +1,380 @@
+// p3fes-run: runs an EE executable from its entry point on the reference interpreter with the
+// kernel HLE, and records what the code needs (docs/boot-harness.md).
+//
+//   p3fes-run <elf> [--symbols <symbol_addrs.txt>] [--max <instructions>] [--out <dir>]
+//             [--cycles-per-vblank <n>] [--argv0 <path>] [--quiet]
+//
+// This is a research instrument, not the game runtime: timing is "one retired instruction = one
+// cycle", VBLANK is the only interrupt source, and every hardware register access goes to the
+// logging MMIO stub unless a device claims it. It never claims success for anything it does not
+// implement: the run stops at the first unimplemented kernel call or instruction and says why.
+//
+// Outputs in --out (default: current directory): boot-run.json (summary) and boot-run.log.
+
+#include "p3fes/ee/ee_state.hpp"
+#include "p3fes/elf/elf32.hpp"
+#include "p3fes/interp/interpreter.hpp"
+#include "p3fes/json/json_writer.hpp"
+#include "p3fes/kernel/kernel.hpp"
+#include "p3fes/kernel/syscall_names.hpp"
+#include "p3fes/runtime/elf_loader.hpp"
+#include "p3fes/runtime/guest_memory.hpp"
+#include "p3fes/symbols/symbol_file.hpp"
+
+#include <array>
+#include <chrono>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <string>
+#include <tuple>
+#include <unordered_set>
+#include <vector>
+
+using namespace p3fes;
+
+namespace {
+
+std::string hex32(std::uint32_t v)
+{
+    char b[16];
+    std::snprintf(b, sizeof b, "0x%08X", v);
+    return b;
+}
+
+struct Options {
+    std::filesystem::path elf;
+    std::filesystem::path symbols;
+    std::filesystem::path out = ".";
+    std::uint64_t maxInstructions = 200'000'000;
+    // PAL field rate 50 Hz at the EE clock of 294.912 MHz (EE User's Manual): 5,898,240 cycles.
+    std::uint64_t cyclesPerVblank = 5'898'240;
+    std::string argv0 = "cdrom0:\\SLES_553.54;1";
+    bool quiet = false;
+};
+
+struct MmioKey {
+    std::uint32_t paddr;
+    std::uint8_t size;
+    bool write;
+    bool operator<(const MmioKey& o) const { return std::tie(paddr, size, write) < std::tie(o.paddr, o.size, o.write); }
+};
+struct MmioStat {
+    std::uint64_t count = 0;
+    std::uint32_t firstPc = 0;
+    std::uint64_t firstInstruction = 0;
+    std::uint64_t lastValue = 0;
+    std::string device;
+};
+
+class Harness {
+public:
+    explicit Harness(Options o) : opt_(std::move(o)) {}
+
+    int run();
+
+private:
+    void log(const std::string& line)
+    {
+        logFile_ << line << '\n';
+        if (!opt_.quiet) std::cout << line << '\n';
+    }
+    std::string where(std::uint32_t pc) const { return hex32(pc) + " " + symbols_.describe(pc); }
+    void notePc(const ee::EEState& s);
+    bool runNested(ee::EEState& state, std::uint32_t returnAddress);
+    void raiseTimedInterrupts(std::uint64_t now);
+    void writeReport(const std::string& stopReason, const std::string& stopDetail);
+
+    Options opt_;
+    std::ofstream logFile_;
+    runtime::GuestMemory memory_;
+    symbols::SymbolTable symbols_;
+    std::unordered_set<std::uint32_t> functionStarts_;
+    std::unordered_set<std::uint32_t> entered_;
+    std::vector<std::pair<std::uint32_t, std::uint64_t>> firstEntries_;
+    std::map<MmioKey, MmioStat> mmio_;
+    std::array<std::uint32_t, 64> ring_{};
+    std::size_t ringPos_ = 0;
+    const ee::EEState* executing_ = nullptr;
+    std::unique_ptr<kernel::Kernel> kernel_;
+    ee::EEState cpu_{};
+    std::uint64_t nextVblankStart_ = 0;
+    std::uint64_t nextVblankEnd_ = 0;
+    std::uint64_t vblanks_ = 0;
+    std::uint64_t idleSkips_ = 0;
+    std::uint32_t entry_ = 0;
+    std::string ttyLine_;
+};
+
+void Harness::notePc(const ee::EEState& s)
+{
+    ring_[ringPos_++ % ring_.size()] = s.pc;
+    if (functionStarts_.count(s.pc) != 0 && entered_.insert(s.pc).second) {
+        firstEntries_.emplace_back(s.pc, s.retired);
+        logFile_ << "enter " << where(s.pc) << " @" << s.retired << '\n';
+    }
+}
+
+void Harness::raiseTimedInterrupts(std::uint64_t now)
+{
+    while (now >= nextVblankStart_) {
+        kernel_->intc().raise(kernel::IntcVblankStart);
+        nextVblankEnd_ = nextVblankStart_ + opt_.cyclesPerVblank / 13; // placeholder blanking length
+        nextVblankStart_ += opt_.cyclesPerVblank;
+        ++vblanks_;
+    }
+    if (nextVblankEnd_ != 0 && now >= nextVblankEnd_) {
+        kernel_->intc().raise(kernel::IntcVblankEnd);
+        nextVblankEnd_ = 0;
+    }
+}
+
+bool Harness::runNested(ee::EEState& state, std::uint32_t returnAddress)
+{
+    const ee::EEState* saved = executing_;
+    executing_ = &state;
+    interp::Interpreter in(state, memory_);
+    constexpr std::uint64_t kLimit = 50'000'000;
+    const std::uint64_t start = state.retired;
+    bool ok = false;
+    while (state.retired - start < kLimit) {
+        if (state.pc == returnAddress && state.inDelaySlot == 0) {
+            ok = true;
+            break;
+        }
+        notePc(state);
+        const auto r = in.step();
+        if (r.ok()) continue;
+        if (r.reason == interp::StopReason::Exception && r.exception == ee::ExcCode::Sys) {
+            const auto k = kernel_->syscall(state, true);
+            if (k.action == kernel::Action::Continue) continue;
+            log("interrupt handler: kernel call stopped: " + k.detail + " at " + where(r.pc));
+            break;
+        }
+        log(std::string("interrupt handler stopped: ") + r.detail + " at " + where(r.pc) + ", address " + hex32(r.badVAddr));
+        break;
+    }
+    executing_ = saved;
+    return ok;
+}
+
+int Harness::run()
+{
+    std::filesystem::create_directories(opt_.out);
+    logFile_.open(opt_.out / "boot-run.log", std::ios::trunc);
+    if (!logFile_) throw std::runtime_error("cannot write " + (opt_.out / "boot-run.log").string());
+
+    if (!opt_.symbols.empty()) {
+        symbols_ = symbols::SymbolTable::load(opt_.symbols);
+        for (const auto& [a, n] : symbols_.all()) functionStarts_.insert(a);
+    }
+
+    const auto loaded = runtime::loadElfFile(memory_, opt_.elf);
+    entry_ = loaded.entry;
+    log("loaded " + opt_.elf.string() + ", entry " + hex32(entry_));
+
+    // MMIO nobody claims: count every distinct (address, size, direction), remember the first PC.
+    memory_.defaultMmio().setSink([this](const runtime::MmioEvent& e) {
+        auto& st = mmio_[{e.where.paddr, e.where.size, e.access == runtime::AccessType::Write}];
+        if (st.count++ == 0 && executing_ != nullptr) {
+            st.firstPc = executing_->pc;
+            st.firstInstruction = executing_->retired;
+            st.device = e.device;
+            logFile_ << (e.access == runtime::AccessType::Write ? "mmio W " : "mmio R ") << hex32(e.where.paddr) << "/"
+                     << int(e.where.size) << " = " << hex32(static_cast<std::uint32_t>(e.value.lo)) << " first at "
+                     << where(executing_->pc) << '\n';
+        }
+        st.lastValue = e.value.lo;
+    });
+
+    kernel::KernelConfig kc;
+    kc.arguments = {opt_.argv0};
+    kc.log = [this](const std::string& l) { log("kernel: " + l); };
+    kc.tty = [this](const std::string& t) {
+        ttyLine_ += t;
+        for (auto nl = ttyLine_.find('\n'); nl != std::string::npos; nl = ttyLine_.find('\n')) {
+            log("tty: " + ttyLine_.substr(0, nl));
+            ttyLine_.erase(0, nl + 1);
+        }
+    };
+    kernel_ = std::make_unique<kernel::Kernel>(memory_, kc);
+    kernel_->install();
+
+    // The state the EE kernel leaves for a program started by ExecPS2: kernel mode, COP0-2 usable,
+    // INTC/DMAC lines unmasked, interrupts off until the program's own `ei`. Assumed, see
+    // docs/boot-harness.md.
+    ee::resetPowerOn(cpu_, entry_);
+    cpu_.cop0[ee::Cop0Reg::Status] =
+        ee::status::CU0 | ee::status::CU1 | ee::status::CU2 | ee::status::IM2 | ee::status::IM3 | ee::status::IE;
+
+    nextVblankStart_ = opt_.cyclesPerVblank;
+    executing_ = &cpu_;
+    interp::Interpreter in(cpu_, memory_);
+    kernel_->setGuestCaller([this](ee::EEState& s, std::uint32_t ret) { return runNested(s, ret); });
+
+    std::string stopReason = "instruction limit";
+    std::string stopDetail;
+    const auto t0 = std::chrono::steady_clock::now();
+    bool idle = false;
+
+    while (cpu_.retired < opt_.maxInstructions) {
+        raiseTimedInterrupts(cpu_.retired);
+        if (idle || kernel_->interruptPending(cpu_)) {
+            const auto r = kernel_->deliverInterrupts(cpu_);
+            if (r.action == kernel::Action::Unimplemented) {
+                stopReason = "interrupt";
+                stopDetail = r.detail;
+                break;
+            }
+            idle = r.action == kernel::Action::Idle;
+            if (idle) {
+                // Nothing runs until the next timed interrupt: skip the time.
+                const std::uint64_t next = nextVblankEnd_ != 0 ? std::min(nextVblankStart_, nextVblankEnd_) : nextVblankStart_;
+                cpu_.retired = std::max(cpu_.retired, next);
+                ++idleSkips_;
+                if (idleSkips_ > 100'000) {
+                    stopReason = "deadlock";
+                    stopDetail = "no thread became ready after 100000 idle periods";
+                    break;
+                }
+                continue;
+            }
+        }
+        if (cpu_.pc == kernel::Kernel::kCallbackReturn) {
+            stopReason = "unexpected return";
+            stopDetail = "execution reached the kernel callback return address outside a callback";
+            break;
+        }
+        notePc(cpu_);
+        const auto r = in.step();
+        if (r.ok()) continue;
+        if (r.reason == interp::StopReason::Exception && r.exception == ee::ExcCode::Sys) {
+            const auto k = kernel_->syscall(cpu_, false);
+            if (k.action == kernel::Action::Continue || k.action == kernel::Action::Switched) continue;
+            if (k.action == kernel::Action::Idle) {
+                idle = true;
+                continue;
+            }
+            stopReason = k.action == kernel::Action::Exit ? "exit" : "kernel call";
+            stopDetail = k.detail + " at " + where(r.pc);
+            break;
+        }
+        stopReason = r.reason == interp::StopReason::Exception ? "exception" : "interpreter";
+        stopDetail = std::string(r.detail) + " (code " + std::to_string(static_cast<int>(r.exception)) + ") at " +
+                     where(r.pc) + (r.badVAddr ? ", address " + hex32(r.badVAddr) : "");
+        break;
+    }
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+
+    log("stop: " + stopReason + (stopDetail.empty() ? "" : ": " + stopDetail));
+    log("retired " + std::to_string(cpu_.retired) + " instructions in " + std::to_string(seconds) + " s, " +
+        std::to_string(vblanks_) + " vblanks, " + std::to_string(entered_.size()) + " functions entered, " +
+        std::to_string(mmio_.size()) + " distinct MMIO accesses");
+    log("last instructions:");
+    for (std::size_t i = 0; i < ring_.size(); ++i) {
+        const auto pc = ring_[(ringPos_ + i) % ring_.size()];
+        if (pc != 0) logFile_ << "  " << where(pc) << '\n';
+    }
+    log(ee::formatState(cpu_));
+    writeReport(stopReason, stopDetail);
+    return 0;
+}
+
+void Harness::writeReport(const std::string& stopReason, const std::string& stopDetail)
+{
+    std::ofstream o(opt_.out / "boot-run.json", std::ios::binary | std::ios::trunc);
+    json::JsonWriter w(o);
+    w.beginObject();
+    w.key("schema").value("p3fes.boot-run/1");
+    w.key("elf").value(opt_.elf.filename().string());
+    w.key("entry").value(hex32(entry_));
+    w.key("stop").beginObject();
+    w.key("reason").value(stopReason);
+    w.key("detail").value(stopDetail);
+    w.key("pc").value(hex32(cpu_.pc));
+    w.key("function").value(symbols_.describe(cpu_.pc));
+    w.endObject();
+    w.key("retired_instructions").value(cpu_.retired);
+    w.key("cycles_per_vblank").value(opt_.cyclesPerVblank);
+    w.key("vblanks").value(vblanks_);
+    w.key("current_thread").value(static_cast<std::int64_t>(kernel_->currentThread()));
+    w.key("syscalls").beginArray();
+    for (const auto& [n, c] : kernel_->syscallCounts()) {
+        w.beginObject();
+        w.key("number").value(static_cast<std::int64_t>(n));
+        const auto name = kernel::syscallName(n);
+        w.key("name").value(name ? *name : std::string_view("?"));
+        w.key("count").value(c);
+        w.endObject();
+    }
+    w.endArray();
+    w.key("threads").beginArray();
+    for (const auto& [id, t] : kernel_->threads()) {
+        w.beginObject();
+        w.key("id").value(static_cast<std::int64_t>(id));
+        w.key("entry").value(hex32(t.entry));
+        w.key("function").value(symbols_.describe(t.entry));
+        w.key("priority").value(t.priority);
+        w.key("status").value(static_cast<std::uint32_t>(t.status));
+        w.key("pc").value(hex32(id == kernel_->currentThread() ? cpu_.pc : t.context.pc));
+        w.endObject();
+    }
+    w.endArray();
+    w.key("mmio").beginArray();
+    for (const auto& [k, st] : mmio_) {
+        w.beginObject();
+        w.key("address").value(hex32(k.paddr));
+        w.key("size").value(static_cast<std::uint32_t>(k.size));
+        w.key("access").value(k.write ? "write" : "read");
+        w.key("count").value(st.count);
+        w.key("first_pc").value(hex32(st.firstPc));
+        w.key("first_function").value(symbols_.describe(st.firstPc));
+        w.key("last_value").value(hex32(static_cast<std::uint32_t>(st.lastValue)));
+        w.endObject();
+    }
+    w.endArray();
+    w.key("functions_entered_in_order").beginArray();
+    for (const auto& [pc, at] : firstEntries_) {
+        w.beginObject();
+        w.key("address").value(hex32(pc));
+        w.key("name").value(symbols_.describe(pc));
+        w.key("at_instruction").value(at);
+        w.endObject();
+    }
+    w.endArray();
+    w.endObject();
+    w.finish();
+}
+
+} // namespace
+
+int main(int argc, char** argv)
+{
+    Options o;
+    try {
+        if (argc < 2) throw std::invalid_argument("missing <elf>");
+        o.elf = argv[1];
+        for (int i = 2; i < argc; ++i) {
+            const std::string a = argv[i];
+            auto next = [&]() -> std::string {
+                if (i + 1 >= argc) throw std::invalid_argument("missing value for " + a);
+                return argv[++i];
+            };
+            if (a == "--symbols") o.symbols = next();
+            else if (a == "--max") o.maxInstructions = std::stoull(next());
+            else if (a == "--out") o.out = next();
+            else if (a == "--cycles-per-vblank") o.cyclesPerVblank = std::stoull(next());
+            else if (a == "--argv0") o.argv0 = next();
+            else if (a == "--quiet") o.quiet = true;
+            else throw std::invalid_argument("unknown option " + a);
+        }
+        Harness h(o);
+        return h.run();
+    } catch (const std::exception& e) {
+        std::cerr << "error: " << e.what() << "\nusage: p3fes-run <elf> [--symbols <file>] [--max <n>] [--out <dir>] "
+                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--quiet]\n";
+        return 1;
+    }
+}
