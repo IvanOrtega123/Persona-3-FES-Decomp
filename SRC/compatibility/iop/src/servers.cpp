@@ -262,9 +262,27 @@ RpcResult CdvdSCmdServer::call(runtime::GuestMemory& ee, const RpcCall& c)
 
 RpcResult DbcmanServer::call(runtime::GuestMemory& ee, const RpcCall& c)
 {
+    if (id_ != kServerDbcman) return {RpcStatus::Unimplemented, "no call to this DBCMAN server is understood yet"};
     switch (c.function) {
+    case 0x80001304u: // SetWorkAddr
+        workAddr_ = ee.load32(c.sendAddr + 4) & 0x01FFFFFFu;
+        if (workAddr_ != 0) ee.writeBytes(workAddr_, common_);
+        reply(ee, c, {1u});
+        return {};
     case 0x80001363u: reply(ee, c, {0x320u}); return {};
-    default: return {RpcStatus::Unimplemented, "DBCMAN function not reverse-engineered yet"};
+    case 0x80001301u: case 0x80001302u: case 0x80001303u: case 0x80001315u: case 0x80001316u:
+    case 0x80001317u: case 0x80001318u: case 0x80001319u: case 0x8000131Au: case 0x8000131Du:
+        return {RpcStatus::Unimplemented, "DBCMAN function not reverse-engineered yet"};
+    default: {
+        // No table entry: DBCMAN returns the buffer as it received it.
+        const std::uint32_t n = std::min(c.sendSize, c.recvSize);
+        if (c.recvAddr != 0 && n != 0 && c.recvAddr != c.sendAddr) {
+            std::vector<std::uint8_t> tmp(n);
+            ee.readBytes(c.sendAddr, tmp);
+            ee.writeBytes(c.recvAddr, tmp);
+        }
+        return {};
+    }
     }
 }
 

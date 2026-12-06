@@ -10,6 +10,7 @@
 #include "p3fes/iop/sif.hpp"
 #include "p3fes/iop/virtual_disc.hpp"
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -116,18 +117,31 @@ private:
 };
 
 // 0x80001300 DBCMAN (Sony device bus controller manager, used by libmc2/libpad2 through
-// SIO2D). Not in ps2sdk: the protocol is read from the game's own EE client (libdbc, strings
-// "sceDbc*" near 0x7C0960 in SLES-55354). Implemented so far:
-//   0x80001363 GetVersion: { version } in a 0x90-byte buffer. libdbc accepts any value whose
-//              bits 4..15 are 0x32 (code at 0x0051E6B4) and prints itself as 3.20, so the HLE
-//              answers 0x320.
+// SIO2D). Not in ps2sdk: the protocol is read from the game's DBCMAN.IRX (disc LIB31, 0x22A0
+// bytes of code; addresses below are offsets in its .text) and its EE client libdbc.
+// The server dispatches fno - 0x80001301 through a 0x63-entry table at .rodata 0x2560; numbers
+// without an entry return the buffer unchanged (0x1C88), which the HLE reproduces. Implemented:
+//   0x80001304 SetWorkAddr(addr): stores the EE work address, DMAs the module's 0x80-byte
+//              common status block (bss 0x2778) there and answers { 1 } (0x08D0, 0x00A4).
+//   0x80001363 GetVersion: { 0x320 }, the u16 at .data 0x2714 (0x08F8).
+// sceDbcInit (0x0051E5F8) binds 0x80001300, then 0x8000131C, 0x8000131E and 0x8000131F; the
+// three extra servers are bound before any call is made to them, and their roles are unknown.
 // Everything else is Unimplemented until its EE-side contract has been read.
 inline constexpr std::uint32_t kServerDbcman = 0x80001300u;
+inline constexpr std::uint32_t kServerDbcmanExtra[] = {0x8000131Cu, 0x8000131Eu, 0x8000131Fu};
 
 class DbcmanServer final : public RpcServer {
 public:
-    [[nodiscard]] const char* name() const noexcept override { return "dbcman"; }
+    explicit DbcmanServer(std::uint32_t serverId = kServerDbcman) : id_(serverId) {}
+    [[nodiscard]] const char* name() const noexcept override { return id_ == kServerDbcman ? "dbcman" : "dbcman-extra"; }
     RpcResult call(runtime::GuestMemory& ee, const RpcCall& c) override;
+
+private:
+    std::uint32_t id_;
+    std::uint32_t workAddr_ = 0;
+    // The common status block. All zero until device connections are modelled (no event that
+    // writes it has been implemented yet; on hardware SIO2D reports connected devices into it).
+    std::array<std::uint8_t, 0x80> common_{};
 };
 
 } // namespace p3fes::iop

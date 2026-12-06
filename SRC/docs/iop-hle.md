@@ -73,7 +73,8 @@ LIBSD, CRI_ADXI, SDRDRV, MODHSYN, MODMSIN, MODSESQ, SKSOUND, SKHSYNTH (twice), S
 | 0x80000593 | CDVD S-commands | 1 ReadClock, 3 GetDiskType, 4 GetError, 5 TrayReq, 12 Status, 34 Mmode | ps2sdk `scmd.c` |
 | 0x8000059A | CDVD disk ready | 0 → 2 (SCECdComplete) | ps2sdk `libcdvd.c` |
 | 0x80000100/101 | padman | 0x01 open, 0x06 set main mode, 0x09/0x0A button mask/info, 0x0C/0x0D port/slot max, 0x0E close, 0x0F end, 0x10 init, 0x12 module version | ps2sdk `libpad.c`, Play! `Iop_PadMan` |
-| 0x80001300 | DBCMAN | 0x80001363 GetVersion → 0x320 | the game's own libdbc (see below) |
+| 0x80001300 | DBCMAN | 0x80001304 SetWorkAddr, 0x80001363 GetVersion → 0x320, unlisted numbers echo the buffer | DBCMAN.IRX code (see below) |
+| 0x8000131C/1E/1F | DBCMAN extra | bind only | DBCMAN.IRX registers them (0x1E2C...) |
 
 Values that are not known from the game and were taken from elsewhere (open items):
 
@@ -83,8 +84,19 @@ Values that are not known from the game and were taken from elsewhere (open item
 * CDVD Status 0x0A (SCECdStatPause, spun up and idle): **Hypothesis**.
 * ReadClock uses the host clock in JST (UTC+9): **Fact** that the console RTC holds JST.
 * padman module version 0x400 (Play! value): **Unknown** for the game's PADMAN.IRX.
-* DBCMAN version 0x320: **Fact** from game code; libdbc (around 0x0051E6B4) accepts any value
-  whose bits 4–15 are 0x32 and prints its own version as 3.20.
+* DBCMAN version 0x320: **Fact**, the u16 at DBCMAN.IRX .data 0x2714; libdbc (0x0051E6B4)
+  accepts any value whose bits 4–15 are 0x32.
+
+### DBCMAN (read from DBCMAN.IRX)
+
+**Fact** (disassembly of the module on the game disc; addresses are .text offsets): the RPC handler
+at 0x1C88 dispatches `fno - 0x80001301` through a 0x63-entry table at .rodata 0x2560. Entries:
+0x1301 CreateSocket (0x1940 → 0x054C: allocate one of 16 socket slots at bss 0x27C0 and, if the
+socket is linked to a device in the link table at bss 0x2D40, mark it in the 0x80-byte common block
+and DMA that block to the EE work address), 0x1302/0x1303 (0x05A4, 0x05F4, socket id argument),
+0x1304 SetWorkAddr, 0x1315–0x131A, 0x131D, 0x1363 GetVersion. Numbers without an entry return the
+buffer unchanged. Devices enter the link table when a device driver (PADMAN, MC2_S1 through SIO2D)
+reports a connection ("dbcman: Connect DepNo.=%d"); that side is not read yet.
 
 ### Pad
 
@@ -108,7 +120,8 @@ reads those sectors. Serving them needs the extractor to preserve the non-file s
 
 ## 6. Where the boot stops now
 
-**Observed** (`p3fes-run`, 1.31 M instructions): bind to 0x8000131C right after DBCMAN.
-**Hypothesis:** another server of the same Sony family (0x800013xx), used by libmc2 through
-SIO2D/MC2_S1. Its protocol is Sony-only (not in ps2sdk) and has to
-be read from the game's EE client code (`sceDbc*`, `sceMc2*`) before it can be served.
+**Observed** (`p3fes-run`, 1.31 M instructions): the call to DBCMAN 0x80001301 (CreateSocket),
+made by a thread the game starts at 0x00516838. Serving it faithfully means reproducing DBCMAN's
+socket and link tables, which are filled by device connections reported by PADMAN/MC2_S1/SIO2D,
+which are Sony-only modules as well. How to provide these proprietary modules (native rewrite,
+IOP interpreter running the original IRX, or HLE of the EE libraries) is an open decision.
