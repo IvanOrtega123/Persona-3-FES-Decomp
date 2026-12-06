@@ -17,7 +17,7 @@ Status: [x] done, [~] in progress, [ ] not started.
 - [x] P0-3 Repository status report, dependency plan, extraction design, format inventory, ELF
       known/unknowns, JIT plan (`docs/`).
 - [~] P0-4 Git repository at the project root with game data ignored (done 2026-12-06, local only, no
-      remote). Still open: license for the project's own code (owner decision).
+      remote). License: open source, MIT (owner asked for open source, 2026-12-06).
 - [ ] P0-5 CI: build + unit tests on a Windows runner (no game data needed).
 - [ ] P0-6 Fill the remaining required docs from AGENTS.md section 15 as each subsystem starts.
 
@@ -57,7 +57,8 @@ Status: [x] done, [~] in progress, [ ] not started.
 
 ## Phase 3: first dynamic JIT
 
-- [ ] P3-1 Pin and build LLVM; `LLJIT` smoke test behind `P3FES_ENABLE_JIT`.
+- [ ] P3-1 LLVM pinned to 23.1.7 (decided 2026-12-06); fetch/verify it, `LLJIT` smoke test behind
+      `P3FES_ENABLE_JIT`.
 - [ ] P3-2 to P3-7 as listed in `docs/jit-design.md` section 8.
 
 ## Continuation

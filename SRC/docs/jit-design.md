@@ -136,8 +136,9 @@ compilation threads, ARM64 host (LLVM AArch64 target) for macOS/Android.
 
 ## 9. Open questions
 
-* LLVM version to pin (22.x or 23.x) and whether to build it locally or use a prebuilt package with
-  ORC headers and static libs for MSVC `/MD`.
+* ~~LLVM version to pin~~ **Decided 2026-12-06: LLVM 23.1.7** (latest stable), official prebuilt
+  Windows package first, local build of the same tag as fallback (`docs/build-instructions.md`).
+  Still to check: the package ships ORC headers and static libs usable with MSVC `/MD`.
 * Compile latency budget per block; whether a fast tier (interpreter or a simple template JIT) is
   needed while LLVM compiles in the background.
 * How much of the EE timing model the game depends on (VSync waits, timers, DMA completion).

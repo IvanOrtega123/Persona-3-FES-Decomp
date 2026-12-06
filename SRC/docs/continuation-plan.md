@@ -155,7 +155,7 @@ loads/stores, HI/LO, exceptions, controlled test ELF identical under interpreter
 the JIT into `p3fes-run` behind a switch, with the **lockstep** mode (each block run both ways) on the
 real boot path as the strongest differential test available.
 
-Needs one owner decision first: LLVM version and how it is obtained (`jit-design.md` §9).
+LLVM is pinned to 23.1.7 (owner decision 2026-12-06, `build-instructions.md`).
 
 ## 4. Verification strategy
 
@@ -206,8 +206,9 @@ M2–M4 run on the interpreter; M5 is the first point where AGENTS.md's JIT clai
 
 ## 7. Decisions needed from the owner
 
-* License for the project's own code (P0-4).
-* LLVM version and source (prebuilt vs local build) for W7.
+* ~~License~~ **Decided 2026-12-06: open source, MIT** (`LICENSE`).
+* ~~LLVM version~~ **Decided 2026-12-06: latest stable, LLVM 23.1.7**, official prebuilt package
+  first (`build-instructions.md`).
 * Whether a USA executable or the Metrowerks toolchain is available for §4.2; otherwise verification
   stays structural.
 * Confirm the two proposed decisions above: no matching-decomp track (§2), SIF-RPC-level IOP HLE (W4).
