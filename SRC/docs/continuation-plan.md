@@ -110,8 +110,9 @@ otherwise; that would be recorded as a decision.
 
 Services, in expected boot order:
 
-1. Module loading (`sceSifLoadModule`): record which IRX are requested; succeed only for modules
-   that have an HLE replacement, log the rest.
+1. Module loading (`sceSifLoadModule`): record which IRX are requested. **Changed (done):** loads
+   succeed for every module present on the disc and the run stops at the first bind to a server
+   with no HLE, because a failed load makes the game retry forever (docs/iop-hle.md §3).
 2. **CD/DVD** (`cdvdfsv`): the game reads files and raw sectors. **Hypothesis:** CRI CVFS/ROFS
    (strings `CVFS 2.39`, `ROFS 1.77`) read CVM archives by sector. Since the runtime must not use the
    ISO, the HLE serves sector reads from a **virtual disc** built from the extracted files plus the

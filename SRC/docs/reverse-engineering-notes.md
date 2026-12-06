@@ -41,6 +41,22 @@ the local disc, not yet under test), **Hypothesis**, **Unknown**, **Decision**.
 * Unknown: the content of the inserted code; the data layout difference; which `gap` functions are
   live (called through run-time pointers) and which are dead code.
 
+## Boot sequence (p3fes-run, docs/boot-harness.md)
+
+* Observed: crt0 clears 0x007D0200-0x009AF000 before `main`, confirming the BSS hypothesis above.
+* Observed: the SDK `_InitSys` installs kernel patches through SetSyscall/Copy/GetEntryAddress/
+  FindAddress (alarm patch, TLB patch) and creates thread 2 (entry 0x005060A0). `docs/kernel-hle.md`.
+* Observed: the game prints `jpx235` through Deci2 before SIF init.
+* Observed IOP order: sceSifInitRpc, iopheap, sceCdInit, CDVD S-commands, IOP reset with
+  `rom0:UDNL cdrom0:\LIB31\IOPRP310.IMG;1`, then 14 module loads from `cdrom0:\LIB31\`, libpad
+  (new protocol, 0x80000100), libdbc (0x80001300), then server 0x8000131C. `docs/iop-hle.md`.
+* Fact (game code): libdbc requires a DBCMAN version with bits 4-15 = 0x32 (check at 0x0051E6B4) and
+  prints itself as 3.20; the RPC function number for the version is 0x80001363 (0x0051E5A0).
+* Hypothesis: 0x8000131C belongs to the same Sony DBC family, used by libmc2 (strings `libmc2`,
+  `MC2SOCKET`, `sceDbc*` at 0x7C0800-0x7C0C00).
+* Unknown: the protocol of every DBCMAN/MC2 RPC function beyond the version call, the sound driver
+  RPCs (SDRDRV, SKSOUND, CRI ADXI), and whether CRI CVFS reads CVM directory sectors directly.
+
 ## Community research (reported, USA disc, not yet verified here)
 
 * fes-pc-recomp `docs/formats.md`: container (PAC/BIN/CPK) layout, TMX, BMD (MSG1), AFS, ADX, RMD

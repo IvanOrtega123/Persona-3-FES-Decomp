@@ -258,4 +258,14 @@ RpcResult CdvdSCmdServer::call(runtime::GuestMemory& ee, const RpcCall& c)
     }
 }
 
+// --- DBCMAN --------------------------------------------------------------------------------
+
+RpcResult DbcmanServer::call(runtime::GuestMemory& ee, const RpcCall& c)
+{
+    switch (c.function) {
+    case 0x80001363u: reply(ee, c, {0x320u}); return {};
+    default: return {RpcStatus::Unimplemented, "DBCMAN function not reverse-engineered yet"};
+    }
+}
+
 } // namespace p3fes::iop

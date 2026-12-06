@@ -228,6 +228,7 @@ int Harness::run()
     pad_ = std::make_shared<iop::PadManager>(iop::kServerPad1);
     sif_->registerServer(iop::kServerPad1, pad_);
     sif_->registerServer(iop::kServerPad2, std::make_shared<iop::PadManager>(iop::kServerPad2));
+    sif_->registerServer(iop::kServerDbcman, std::make_shared<iop::DbcmanServer>());
 
     // The state the EE kernel leaves for a program started by ExecPS2: kernel mode, COP0-2 usable,
     // INTC/DMAC lines unmasked, interrupts off until the program's own `ei`. Assumed, see

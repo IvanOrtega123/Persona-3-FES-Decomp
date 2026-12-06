@@ -115,4 +115,19 @@ private:
     std::function<std::int64_t()> now_;
 };
 
+// 0x80001300 DBCMAN (Sony device bus controller manager, used by libmc2/libpad2 through
+// SIO2D). Not in ps2sdk: the protocol is read from the game's own EE client (libdbc, strings
+// "sceDbc*" near 0x7C0960 in SLES-55354). Implemented so far:
+//   0x80001363 GetVersion: { version } in a 0x90-byte buffer. libdbc accepts any value whose
+//              bits 4..15 are 0x32 (code at 0x0051E6B4) and prints itself as 3.20, so the HLE
+//              answers 0x320.
+// Everything else is Unimplemented until its EE-side contract has been read.
+inline constexpr std::uint32_t kServerDbcman = 0x80001300u;
+
+class DbcmanServer final : public RpcServer {
+public:
+    [[nodiscard]] const char* name() const noexcept override { return "dbcman"; }
+    RpcResult call(runtime::GuestMemory& ee, const RpcCall& c) override;
+};
+
 } // namespace p3fes::iop
