@@ -118,6 +118,29 @@ TEST_CASE("iop: SIF INIT, BIND and CALL reach the iopheap server and reply throu
     CHECK(sif.blocked().has_value());
 }
 
+TEST_CASE("iop: AllocSysMemory (iopheap function 4) allocates low and frees through function 2")
+{
+    runtime::GuestMemory mem;
+    std::vector<std::uint8_t> ram(iop::kIopRamSize);
+    iop::VirtualDisc disc;
+    iop::IopHeap heap(0x80000, 0x100000);
+    iop::IopHeapServer server(heap, ram, disc);
+    put(mem, 0x4000, {{0, 0x1000}, {4, 0}, {8, 0}}); // {size, mode 0 (low), addr}
+    const iop::RpcCall alloc{iop::kServerIopHeap, 4, 0x4000, 12, 0x5000, 4, 0};
+    CHECK(server.call(mem, alloc).status == iop::RpcStatus::Done);
+    CHECK_EQ(mem.load32(0x5000), 0x80000u);
+    CHECK(server.call(mem, alloc).status == iop::RpcStatus::Done);
+    CHECK_EQ(mem.load32(0x5000), 0x81000u);
+    mem.store32(0x4100, 0x80000);
+    const iop::RpcCall release{iop::kServerIopHeap, 2, 0x4100, 4, 0x5000, 4, 0};
+    CHECK(server.call(mem, release).status == iop::RpcStatus::Done);
+    CHECK_EQ(mem.load32(0x5000), 0u);
+    CHECK(server.call(mem, alloc).status == iop::RpcStatus::Done);
+    CHECK_EQ(mem.load32(0x5000), 0x80000u); // lowest free block again
+    mem.store32(0x4004, 1);                  // mode 1 (high) is not modelled: stop
+    CHECK(server.call(mem, alloc).status == iop::RpcStatus::Unimplemented);
+}
+
 TEST_CASE("iop: LOADFILE records modules and answers KE_NOFILE for missing disc files")
 {
     runtime::GuestMemory mem;

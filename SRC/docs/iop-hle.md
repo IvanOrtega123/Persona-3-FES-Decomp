@@ -74,7 +74,7 @@ LIBSD, CRI_ADXI, SDRDRV, MODHSYN, MODMSIN, MODSESQ, SKSOUND, SKHSYNTH (twice), S
 
 | Id | Name | Implemented | Basis |
 |---|---|---|---|
-| 0x80000003 | iopheap | 1 alloc, 2 free, 3 load file into IOP memory | ps2sdk `iopheap.c` |
+| 0x80000003 | iopheap | 1 alloc, 2 free, 3 load file into IOP memory, 4 `sceSifAllocSysMemory` mode 0 (lowest address; modes 1/2 stop) | ps2sdk `iopheap.c`; 4 is not in ps2sdk: layout {size, mode, addr} read from the game's call 0x0050D8D0 (sound code, `h_sndcom.c`), freed with 2 |
 | 0x80000006 | LOADFILE | 0 MOD_LOAD, 2 SET_ADDR, 3 GET_ADDR, 6 MOD_BUF_LOAD, 0xFF GET_VERSION | ps2sdk `loadfile-common.h`, Play! `Iop_Loadcore` |
 | 0x80000592 | CDVD init | 0 sceCdInit → {1, 0, 0, 0} | ps2sdk `libcdvd.c` |
 | 0x80000593 | CDVD S-commands | 1 ReadClock, 3 GetDiskType, 4 GetError, 5 TrayReq, 12 Status, 34 Mmode | ps2sdk `scmd.c` |

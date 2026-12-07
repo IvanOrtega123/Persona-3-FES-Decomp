@@ -95,6 +95,15 @@ RpcResult IopHeapServer::call(runtime::GuestMemory& ee, const RpcCall& c)
         reply(ee, c, {heap_.release(ee.load32(c.sendAddr)) ? 0u : static_cast<std::uint32_t>(kKeError)});
         return {};
     }
+    case 4: { // sceSifAllocSysMemory(mode, size, addr): { size, mode, addr } -> address (0 on failure)
+        // Not in ps2sdk; layout read from the game's call (SLES-55354 0x0050D8D0). IOP sysmem modes:
+        // 0 lowest free address (first fit, what IopHeap::allocate does), 1 highest, 2 at addr.
+        const std::uint32_t size = ee.load32(c.sendAddr), mode = ee.load32(c.sendAddr + 4);
+        if (mode != 0)
+            return {RpcStatus::Unimplemented, "AllocSysMemory mode " + std::to_string(mode) + " (only mode 0, lowest address)"};
+        reply(ee, c, {heap_.allocate(size)});
+        return {};
+    }
     case 3: { // SifLoadIopHeap(path, addr): { addr/result; char path[] } (ps2sdk iopheap.c)
         const std::uint32_t addr = ee.load32(c.sendAddr);
         const std::string path = readString(ee, c.sendAddr + 4, c.sendSize > 4 ? c.sendSize - 4 : 0);

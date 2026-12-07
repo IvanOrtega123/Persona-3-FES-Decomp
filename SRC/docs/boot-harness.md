@@ -71,3 +71,9 @@ sectors each); `sound/v450001.afs` is read one sector per CRI server tick throug
 buffer; then the message manager starts and the game loads `field/table/enemy.bin`,
 `field/table/comutbl.bin`, `field/script/npccomu.bf`. No stop: the run ends at the instruction
 limit.
+
+**Observed (2.03 G instructions):** after the message managers and `gcm initialize`, the game's
+sound code allocates IOP memory with iopheap function 4 (`sceSifAllocSysMemory`, now served). Next
+stop at 2.08 G instructions, 352 VBLANKs, 96 CD reads: the libsdr remote call for the Standard Kit
+voice transfer into sound memory (called from 0x0051FE00), a stop the native sound replacement
+already declares (docs/sound-replacement.md). Serving it needs a model of SPU2 sound memory.
