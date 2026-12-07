@@ -238,9 +238,12 @@ SyscallResult Kernel::reschedule(ee::EEState& live)
         current_ = 0;
         return {Action::Idle, 0, {}};
     }
+    // COP0 and time (the retired-instruction count) are CPU-global, not per thread.
     const auto cop0 = live.cop0;
+    const auto retired = live.retired;
     live = threads_.at(*next).context;
     live.cop0 = cop0;
+    live.retired = retired;
     log("switch thread " + std::to_string(current_) + " -> " + std::to_string(*next));
     current_ = *next;
     return {Action::Switched, 0, {}};
@@ -252,8 +255,10 @@ bool Kernel::resumeFromIdle(ee::EEState& live)
     const auto next = pickNext();
     if (!next) return false;
     const auto cop0 = live.cop0;
+    const auto retired = live.retired;
     live = threads_.at(*next).context;
     live.cop0 = cop0;
+    live.retired = retired;
     current_ = *next;
     log("resume thread " + std::to_string(current_) + " from idle");
     return true;

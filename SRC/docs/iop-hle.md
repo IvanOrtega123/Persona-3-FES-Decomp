@@ -29,7 +29,14 @@ the EE reads from SMCOM.
   address handed out at bind time (`kRpcArgsAddr`) marks the argument block of the next CALL; any
   other destination is copied into a 2 MiB HLE IOP RAM.
 * Commands handled: INIT (EE receive buffer, RPC init → SETSREG 0 = 1), RPC BIND, RPC CALL,
-  RPC OTHERDATA, RESET. Anything else stops the run (`blocked()`).
+  RPC OTHERDATA, RESET, and 0x80000004 (below). Anything else stops the run (`blocked()`).
+* 0x80000004: **Fact** (SLES-55354 0x005082C8 → 0x00508200, packet at .data 0x007BFFC0): once
+  SIF commands are initialised (0x00781728 set by the command-layer init at 0x00508390), the
+  game's SIF DMA wrapper appends a 16-byte header-only command 0x80000004 (attr 0x44) to every
+  transfer list. **Unknown:** what the IOP does with it. **Observed:** the Play! emulator ignores it
+  ("no clue what this is used for"). **Decision:** accepted without effect (counted in
+  `dmaNotifies()`): the native IOP side reacts to data when it lands (`setDataListener`). A
+  0x80000004 packet with a payload stops the run.
 * Replies are SIF0 packets queued and written to the EE receive buffer one at a time; each
   completes DMA channel 5, which raises the EE's DMAC interrupt. The next packet waits until the
   EE's SIF0 handler re-arms the channel with `isceSifSetDChain` (**Fact**, hardware flow).

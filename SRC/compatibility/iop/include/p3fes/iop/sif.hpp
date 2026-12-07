@@ -41,6 +41,10 @@ inline constexpr std::uint32_t kCmdSetEeRecvAddr = 0x80000000u;
 inline constexpr std::uint32_t kCmdSetSreg = 0x80000001u;
 inline constexpr std::uint32_t kCmdInit = 0x80000002u;
 inline constexpr std::uint32_t kCmdReset = 0x80000003u;
+// Header-only system command the game's EE SIF DMA wrapper (SLES-55354 0x005082C8 -> 0x00508200)
+// appends to every DMA once SIF commands are initialised (docs/iop-hle.md). Its IOP-side effect is
+// unknown.
+inline constexpr std::uint32_t kCmdDmaNotify = 0x80000004u;
 inline constexpr std::uint32_t kCmdRpcEnd = 0x80000008u;
 inline constexpr std::uint32_t kCmdRpcBind = 0x80000009u;
 inline constexpr std::uint32_t kCmdRpcCall = 0x8000000Au;
@@ -112,6 +116,8 @@ public:
     // the IOP side, or nothing. One listener; a new one replaces it.
     using DataListener = std::function<std::optional<std::string>(std::uint32_t iopDst, std::uint32_t size)>;
     void setDataListener(DataListener listener) { dataListener_ = std::move(listener); }
+    // Count of kCmdDmaNotify commands received (accepted without effect).
+    [[nodiscard]] std::uint64_t dmaNotifies() const noexcept { return dmaNotifies_; }
 
     // Statistics for reports.
     struct ServerStats {
@@ -144,6 +150,7 @@ private:
     runtime::GuestMemory& memory_;
     dma::Dmac& dmac_;
     DataListener dataListener_;
+    std::uint64_t dmaNotifies_ = 0;
     SifConfig config_;
     std::vector<std::uint8_t> iopRam_;
     std::map<std::uint32_t, std::shared_ptr<RpcServer>> servers_;

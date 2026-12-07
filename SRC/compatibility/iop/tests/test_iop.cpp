@@ -246,3 +246,17 @@ TEST_CASE("iop: DiskReady answers complete on both server ids the game's libcdvd
         CHECK_EQ(std::string(s.name()), std::string("cdvd-diskready"));
     }
 }
+
+TEST_CASE("iop: the header-only command 0x80000004 is accepted without effect; with a payload it blocks")
+{
+    runtime::GuestMemory mem;
+    dma::Dmac dmac;
+    iop::Sif sif(mem, dmac);
+    put(mem, 0x1000, {{0, 0x10}, {8, iop::kCmdDmaNotify}, {12, 0}});
+    sifDma(sif, mem, 0x1000, iop::kIopCmdBuffer, 0x10);
+    CHECK(!sif.blocked().has_value());
+    CHECK_EQ(sif.dmaNotifies(), 1u);
+    put(mem, 0x1000, {{0, 0x14}, {8, iop::kCmdDmaNotify}, {12, 0}, {16, 1}});
+    sifDma(sif, mem, 0x1000, iop::kIopCmdBuffer, 0x14);
+    CHECK(sif.blocked().has_value());
+}

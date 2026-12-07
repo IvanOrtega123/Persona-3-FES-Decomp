@@ -181,19 +181,70 @@ TEST_CASE("cri sjrmt: the exchange hands lane chunks to the EE and puts returned
 TEST_CASE("cri ps2rna: engine init returns the output mode; mode 0xB accepts 0-2")
 {
     Rig r;
-    cri::Ps2rnaIop rna(r.dtx);
+    cri::StreamJoints joints;
+    cri::Ps2rnaIop rna(r.dtx, joints);
     CHECK(done(r.rpc(0x40C, {48000})));
     CHECK_EQ(r.mem.load32(kRecv), 0u);
     CHECK_EQ(rna.baseFrequency(), 48000u);
     CHECK(!done(r.rpc(0x40B, {2}, 0))); // restart of a running engine: not replaced
     Rig q;
-    cri::Ps2rnaIop rna2(q.dtx);
+    cri::Ps2rnaIop rna2(q.dtx, joints);
     CHECK(done(q.rpc(0x40B, {7}, 0)));
     CHECK_EQ(rna2.outputMode(), 0u);
     Rig p;
-    cri::Ps2rnaIop rna3(p.dtx);
+    cri::Ps2rnaIop rna3(p.dtx, joints);
     CHECK(done(p.rpc(0x40B, {2}, 0)));
     CHECK(done(p.rpc(0x40C, {44100})));
     CHECK_EQ(p.mem.load32(kRecv), 2u);
-    CHECK(!done(p.rpc(0x40A, {1, 2, 3})));
+    CHECK(!done(p.rpc(0x40D, {})));
+}
+
+TEST_CASE("cri ps2rna: players, settings commands on channel 1 and the vblank discard")
+{
+    Rig r;
+    cri::StreamJoints joints;
+    cri::Ps2rnaIop rna(r.dtx, joints);
+    CHECK(done(r.rpc(0x40C, {48000})));
+    CHECK(!done(r.rpc(0x40A, {16, 0, 0}, 0))); // channel 1 does not exist yet
+    r.rpc(2, {1, kEeBuf, kIopBuf, 0x880});
+    CHECK(done(r.rpc(0x40A, {16, 0x100, 0x200}, 0)));
+    CHECK(rna.engineSetUp());
+    const auto j0 = joints.createUnified(1, 0x100), j1 = joints.createUnified(1, 0x100);
+    CHECK(!done(r.rpc(0x408, {2, 2, j0, j1}))); // core 2: PSM_Create refuses
+    CHECK(done(r.rpc(0x408, {2, 0, j0, j1})));
+    const auto h = r.mem.load32(kRecv);
+    CHECK_EQ(h, cri::Ps2rnaIop::kHandleBase);
+    CHECK_EQ(rna.players()[0].frequency, 48000u);
+    // Commands: 4 frequency, 5 volume, 8 discard, 20 skipped.
+    auto cmd = [&](unsigned i, std::uint32_t c, std::uint32_t a, std::uint32_t b) {
+        r.mem.store32(kEeBuf + 0x10 + i * 0x10, c);
+        r.mem.store32(kEeBuf + 0x14 + i * 0x10, h);
+        r.mem.store32(kEeBuf + 0x18 + i * 0x10, a);
+        r.mem.store32(kEeBuf + 0x1C + i * 0x10, b);
+    };
+    r.mem.store32(kEeBuf, 4);
+    cmd(0, 4, 44100, 0);
+    cmd(1, 5, 0, 0x7F);
+    cmd(2, 8, 1, 0);
+    cmd(3, 20, 0, 0);
+    r.eeSend(0x880, 1);
+    CHECK(!r.sif.blocked().has_value());
+    CHECK_EQ(rna.players()[0].frequency, 44100u);
+    CHECK_EQ(rna.players()[0].channelVolume[1], 0x7Fu);
+    CHECK_EQ(r.mem.load32(kEeBuf), 0u); // the IOP reports no entries
+    joints.find(j0)->putChunk(1, {0x90000, 0x800});
+    joints.find(j1)->putChunk(1, {0xA0000, 0x800});
+    CHECK(!rna.vblank().has_value());
+    std::int32_t n = 0;
+    joints.find(j1)->numData(1, n);
+    CHECK_EQ(n, 0);
+    joints.find(j1)->numData(0, n);
+    CHECK_EQ(n, 0x800);
+    // Start is not replaced.
+    r.mem.store32(kEeBuf, 1);
+    cmd(0, 0, 0, 0);
+    r.eeSend(0x880, 3);
+    CHECK(r.sif.blocked().has_value());
+    CHECK(done(r.rpc(0x409, {h}, 0)));
+    CHECK(!rna.players()[0].used);
 }

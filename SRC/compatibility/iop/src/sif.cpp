@@ -194,6 +194,15 @@ void Sif::command(std::uint32_t a, std::uint32_t size)
     const std::uint32_t cid = memory_.load32(a + 8);
     switch (cid) {
     case kCmdReset: reset(a); return;
+    case kCmdDmaNotify:
+        // Decision (docs/iop-hle.md): no effect. The native IOP side reacts to the data itself
+        // (setDataListener) when the transfer lands, so there is nothing left to notify.
+        if (size != 16) {
+            block("SIF command 0x80000004 with a payload (" + std::to_string(size) + " bytes), not understood");
+            return;
+        }
+        ++dmaNotifies_;
+        return;
     case kCmdInit: {
         const std::uint32_t optional = memory_.load32(a + 12);
         if (optional == 0) {

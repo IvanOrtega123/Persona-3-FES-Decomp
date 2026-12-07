@@ -108,24 +108,56 @@ run (the original would fail at the next exchange).
   engine (0x1FAC, reference-counted), returns the output mode (.data 0xD410, initially 0).
 - 0xB (0x1494): sets the output mode (0x1798 accepts 0, 1, 2 only), then shuts the engine down and
   initialises it again.
-- 0xA (0x1408): engine set-up (0x1C70 with three arguments), then binds DTX channel 1 with receive
-  0xEA0 (a command list, opcodes 0-0xD through the table at .data 0xC390) and send 0x10F8 (writes
-  count 0). Not replaced yet.
-- 8 (0x12B8): creates one of 16 players (0x1C bytes at .bss 0xE770): +0 channel count, +8.. one
-  stream joint per channel. Not replaced yet.
+- 0xA (0x1408): engine set-up (0x1C70: three words kept at .sbss 0xD800/0xD804/0xD810, then
+  PSM re-creation for existing players), then binds DTX channel 1 (0x990(1); without it, prints
+  E0100902 and hangs) with receive 0xEA0 and send 0x10F8 (always writes count 0).
+- 8 (0x12B8): creates one of 16 players (0x1C bytes at .bss 0xE770): +0 channel count, +4 PSM core
+  (PSM_Create 0x2350 refuses core ≥ 2 and negative counts; IOPRNA then hangs), +8.. one stream
+  joint per channel, stored from player +0x10. After PSM_Create: channel count and the base
+  frequency are applied. Returns the player or 0. 9 (0x13D0) destroys it.
+- Channel 1 commands (0xEA0, table .data 0xC390): +0 count, 16-byte entries from +0x10
+  {s16 command, player +4, arguments +8, +0xC}:
 
-**PLACEHOLDER:** the engine initialisation sets up nothing (no SPU2 voices, no sound memory, no
-audio). A restart (0xB with the engine running) stops the run.
+| Command | Effect |
+|---|---|
+| 0 | PSM start (0x265C): stop, start every slot, playing |
+| 1 | PSM stop (0x26DC) |
+| 2 | argument 1 → start, else stop |
+| 3 | channel count (player +8, 0x2DC4) |
+| 4 | sampling frequency (0x2768) |
+| 5 | volume: player +0x18 = second argument, 0x2998 for every channel |
+| 6, 7, ≥ 14 | nothing |
+| 8 | discard (player +1): the vblank tick moves all lane 1 data back to lane 0 |
+| 9 | 0x2A24 with both arguments (**Unknown** meaning) |
+| 10 | player +2; 1 → 0x2C38(0), else 0x2C38(1) and the volume again, always for channel 0 (the loop clears the channel argument in a delay slot) |
+| 11 | global byte .sdata 0xD308, then 0x21C8 (**Unknown**) |
+| 12 | player +3 and 0x2C38(argument) (**Unknown** meaning of 0x2C38) |
+| 13 | 0x2ACC (**Unknown**) |
+
+- The IOP main thread (entry loop at 0xDC) runs the tick 0x1234 then `WaitVblankEnd` (vblank
+  export 5), so once per vblank: players with discard = 1 get their data moved back to free space
+  (0x1140), then DTX servers run (0x912C).
+
+**Fact:** the EE learns nothing from the IOP about playback except through stream joints: channel
+1 replies are always empty. So what the game can observe of the PSM is how fast data leaves lane 1
+and free space comes back on lane 0.
+
+**Decision:** the native tick runs at each vblank end in the harness; DTX exchanges are handled when
+the EE's data lands rather than at the next tick (the EE polls for the reply either way).
+
+**PLACEHOLDER:** the PSM mixer is not modelled: no SPU2 voices, no sound memory, nothing consumes
+PCM, no audio. Command 0 (and 2 with 1), which would start consuming, stops the run. A restart
+(0xB with the engine running), set-up with players present, more than 2 channels and functions
+0xD-0x11 stop the run too.
 
 ## Current boot result
 
-The boot gets through DTX init, SJRMT attach, PS2RNA engine init and 16 SJUNI + SJRMT pairs (one
-per PCM channel buffer) and stops at PS2RNA function 0xA (6.63 M instructions). Next: the PS2RNA
-engine set-up and players, which consume PCM from lane 1 at the playback rate; this is where
-native audio output starts.
+The boot gets through DTX init, SJRMT attach, PS2RNA engine init and set-up, 16 SJUNI + SJRMT pairs
+and the ADX threads, then CRI's file system asks for `\DATA.CVM;1` and binds the CD search-file
+server 0x80000597 (6.80 M instructions; docs/iop-hle.md). No player has been started yet.
 
 ## Tests
 
 `compatibility.cri`: DTX create validation, user functions, the ping-pong exchange (stale sequence
-ignored), SJUNI split/merge/node pool/modes, SJX functions over DTX, SJRMT exchange both ways and
-the PS2RNA output mode. Synthetic data only.
+ignored), SJUNI split/merge/node pool/modes, SJX functions over DTX, SJRMT exchange both ways, the
+PS2RNA output mode, players, channel 1 commands and the vblank discard. Synthetic data only.

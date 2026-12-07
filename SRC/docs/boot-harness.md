@@ -51,5 +51,6 @@ FBRST, GS privileged registers at 0x12000000–0x120000E0 written, tty `--->came
 CDVD init, S-commands and DiskReady (0x8000059C) → CRI file system messages (`### hdd fs get file
 object`) → game sound init: native libsdr (remote init, callback init, master volumes and mixer
 settings) → Standard Kit settings (effect, depth, master volume) → CRI DTX init, SJRMT attach,
-PS2RNA engine init, 16 IOP stream joints with their remote mirrors → stop at PS2RNA IOP function
-0xA, the engine set-up (docs/cri-adx-replacement.md). 6.63 M instructions. The report lists the libsdr commands under `libsdr_commands`.
+PS2RNA engine init and set-up, 16 IOP stream joints with their remote mirrors, the ADX threads
+(docs/cri-adx-replacement.md) → CRI's file system looks for `\DATA.CVM;1` → stop at the bind to the
+CD search-file server 0x80000597. 6.80 M instructions. The report lists the libsdr commands under `libsdr_commands`.

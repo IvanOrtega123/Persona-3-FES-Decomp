@@ -139,6 +139,7 @@ private:
     std::unique_ptr<cri::Ps2rnaIop> criRna_;
     cri::StreamJoints criJoints_;
     std::unique_ptr<cri::SjxIop> criSjx_;
+    std::optional<std::string> iopError_;
     ee::EEState cpu_{};
     std::uint64_t nextVblankStart_ = 0;
     std::uint64_t nextVblankEnd_ = 0;
@@ -170,6 +171,8 @@ void Harness::raiseTimedInterrupts(std::uint64_t now)
     if (nextVblankEnd_ != 0 && now >= nextVblankEnd_) {
         kernel_->intc().raise(kernel::IntcVblankEnd);
         nextVblankEnd_ = 0;
+        // CRI's IOP main thread ticks once per vblank end (docs/cri-adx-replacement.md).
+        if (criRna_ && !iopError_) iopError_ = criRna_->vblank();
     }
 }
 
@@ -274,7 +277,7 @@ int Harness::run()
     criDtx_ = std::make_shared<cri::DtxServer>(*sif_, memory_, [this](const std::string& l) { log(l); });
     sif_->registerServer(cri::kServerDtx, criDtx_);
     criSjrmt_ = std::make_unique<cri::Sjrmt>(*criDtx_, criJoints_, [this](const std::string& l) { log(l); });
-    criRna_ = std::make_unique<cri::Ps2rnaIop>(*criDtx_, [this](const std::string& l) { log(l); });
+    criRna_ = std::make_unique<cri::Ps2rnaIop>(*criDtx_, criJoints_, [this](const std::string& l) { log(l); });
     criSjx_ = std::make_unique<cri::SjxIop>(*criDtx_, criJoints_, [this](const std::string& l) { log(l); });
     sif_->setDataListener([this](std::uint32_t dst, std::uint32_t size) { return criDtx_->onIopData(dst, size); });
 
@@ -327,6 +330,11 @@ int Harness::run()
         if (sif_->blocked()) {
             stopReason = "iop";
             stopDetail = *sif_->blocked();
+            break;
+        }
+        if (iopError_) {
+            stopReason = "iop";
+            stopDetail = *iopError_;
             break;
         }
         if (idle || kernel_->interruptPending(cpu_)) {
