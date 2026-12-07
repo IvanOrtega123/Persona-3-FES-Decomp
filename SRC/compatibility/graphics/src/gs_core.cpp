@@ -2,6 +2,7 @@
 
 #include "p3fes/graphics/gs_privileged.hpp"
 
+#include <algorithm>
 #include <cstdio>
 
 namespace p3fes::graphics {
@@ -204,6 +205,20 @@ void GsCore::startTransfer(std::uint32_t xdir)
         xfer_.y0 = bits(pos, 48, 11);
         xfer_.w = w;
         xfer_.h = h;
+        const std::uint64_t key = (std::uint64_t{xfer_.bp} << 16) | (std::uint64_t{xfer_.bw} << 8) |
+                                  static_cast<std::uint8_t>(*psm);
+        auto [it, fresh] = uploads_.try_emplace(key);
+        auto& t = it->second;
+        const std::uint32_t x1 = xfer_.x0 + w, y1 = xfer_.y0 + h;
+        if (fresh) {
+            t = UploadTarget{xfer_.bp, xfer_.bw, *psm, xfer_.x0, xfer_.y0, x1, y1, 0};
+        } else {
+            t.x0 = std::min(t.x0, xfer_.x0);
+            t.y0 = std::min(t.y0, xfer_.y0);
+            t.x1 = std::max(t.x1, x1);
+            t.y1 = std::max(t.y1, y1);
+        }
+        ++t.transfers;
     } else if (xdir == 1) {
         localToHost();
     } else {

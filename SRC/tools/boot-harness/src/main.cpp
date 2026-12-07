@@ -6,6 +6,9 @@
 //             [--bindings sles55354] [--memcard <folder>] [--peek <addr>:<bytes>]... [--quiet]
 //
 // --peek (repeatable) writes the guest memory range as 32-bit words to the run log at the stop.
+// --gs-dump <instructions> (repeatable) writes <out>/gs-<n>/: gsmem.bin (4 MB GS local memory),
+// a BMP per buffer the game uploaded colour pixels into, and the displayed framebuffers
+// (docs/graphics-compatibility.md).
 //
 // This is a research instrument, not the game runtime: timing is "one retired instruction = one
 // cycle", VBLANK is the only interrupt source, and every hardware register access goes to the
@@ -26,6 +29,7 @@
 #include "p3fes/json/json_writer.hpp"
 #include "p3fes/dma/channels.hpp"
 #include "p3fes/graphics/gs_core.hpp"
+#include "p3fes/graphics/gs_image.hpp"
 #include "p3fes/graphics/gs_privileged.hpp"
 #include "p3fes/graphics/vif.hpp"
 #include "p3fes/kernel/kernel.hpp"
@@ -43,6 +47,7 @@
 #include "p3fes/symbols/symbol_file.hpp"
 #include "p3fes/vu/vu_control.hpp"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdio>
@@ -145,6 +150,7 @@ struct Options {
     std::filesystem::path memcard;  // folder of the memory card in slot 1; empty: no card
     bool quiet = false;
     std::vector<std::pair<std::uint32_t, std::uint32_t>> peeks; // --peek address, byte count
+    std::vector<std::uint64_t> gsDumps;                           // --gs-dump instruction counts
 };
 
 struct MmioKey {
@@ -199,6 +205,8 @@ private:
     std::unique_ptr<kernel::Kernel> kernel_;
     std::unique_ptr<iop::Sif> sif_;
     std::shared_ptr<kernel::Timers> timers_;
+    std::size_t nextGsDump_ = 0;
+    void dumpGs();
     std::shared_ptr<graphics::GsPrivileged> gs_;
     // GS drawing core, GIF and VIF1 fed by DMA channels 1/2 and the scratchpad channels 8/9
     // (docs/graphics-compatibility.md, docs/dma.md).
@@ -452,6 +460,10 @@ int Harness::run()
 
     while (cpu_.retired < opt_.maxInstructions) {
         raiseTimedInterrupts(cpu_.retired);
+        while (nextGsDump_ < opt_.gsDumps.size() && cpu_.retired >= opt_.gsDumps[nextGsDump_]) {
+            dumpGs();
+            ++nextGsDump_;
+        }
         sif_->pump();
         if (timers_->unsupported()) {
             stopReason = "timers";
@@ -558,6 +570,47 @@ int Harness::run()
     log(ee::formatState(cpu_));
     writeReport(stopReason, stopDetail);
     return 0;
+}
+
+void Harness::dumpGs()
+{
+    const auto dir = opt_.out / ("gs-" + std::to_string(cpu_.retired));
+    std::filesystem::create_directories(dir);
+    const auto& words = gsCore_->memory().words();
+    std::ofstream(dir / "gsmem.bin", std::ios::binary)
+        .write(reinterpret_cast<const char*>(words.data()), static_cast<std::streamsize>(words.size() * 4u));
+    auto save = [&](const std::string& file, const graphics::RgbaImage& img) {
+        const auto bmp = graphics::encodeBmp(img);
+        std::ofstream(dir / file, std::ios::binary)
+            .write(reinterpret_cast<const char*>(bmp.data()), static_cast<std::streamsize>(bmp.size()));
+    };
+    std::string list;
+    for (const auto& [key, t] : gsCore_->uploadTargets()) {
+        const std::uint32_t w = t.x1 - t.x0, h = t.y1 - t.y0;
+        if (graphics::transferBits(t.psm) < 16 || w < 16 || h < 16 || w > 2048 || h > 2048) continue;
+        char name[96];
+        std::snprintf(name, sizeof name, "upload_bp%04X_bw%u_%s_%ux%u.bmp", t.bp, t.bw, graphics::psmName(t.psm), w, h);
+        save(name, graphics::readRgba(gsCore_->memory(), t.psm, t.bp, t.bw, t.x0, t.y0, w, h));
+        list += std::string(" ") + name;
+    }
+    // Displayed read circuits (PMODE EN1/EN2; DISPFBn, DISPLAYn), unscaled, without merging.
+    const std::uint64_t pmode = gs_->display(0);
+    for (unsigned c = 0; c < 2; ++c) {
+        if (((pmode >> c) & 1u) == 0) continue;
+        const std::uint64_t fb = gs_->display(7 + c * 2), disp = gs_->display(8 + c * 2);
+        const auto psm = graphics::psmFromField(static_cast<std::uint32_t>((fb >> 15) & 0x1F));
+        const auto magh = static_cast<std::uint32_t>((disp >> 23) & 0xF) + 1u;
+        const auto w = (static_cast<std::uint32_t>((disp >> 32) & 0xFFF) + 1u) / magh;
+        const auto h = static_cast<std::uint32_t>((disp >> 44) & 0x7FF) + 1u;
+        if (!psm || w == 0 || w > 2048 || h > 2048) continue;
+        const std::string name = "display" + std::to_string(c + 1) + ".bmp";
+        save(name, graphics::readRgba(gsCore_->memory(), *psm, static_cast<std::uint32_t>(fb & 0x1FF) * 32u,
+                                      static_cast<std::uint32_t>((fb >> 9) & 0x3F),
+                                      static_cast<std::uint32_t>((fb >> 32) & 0x7FF),
+                                      static_cast<std::uint32_t>((fb >> 43) & 0x7FF), w, h));
+        list += " " + name;
+    }
+    log("gs dump at " + std::to_string(cpu_.retired) + ": " + dir.string() + ":" + list);
 }
 
 void Harness::writeReport(const std::string& stopReason, const std::string& stopDetail)
@@ -717,6 +770,10 @@ int main(int argc, char** argv)
             else if (a == "--bindings") o.bindings = next();
             else if (a == "--memcard") o.memcard = next();
             else if (a == "--quiet") o.quiet = true;
+            else if (a == "--gs-dump") {
+                o.gsDumps.push_back(std::stoull(next()));
+                std::sort(o.gsDumps.begin(), o.gsDumps.end());
+            }
             else if (a == "--peek") {
                 const std::string v = next();
                 const auto colon = v.find(':');
@@ -730,7 +787,7 @@ int main(int argc, char** argv)
         return h.run();
     } catch (const std::exception& e) {
         std::cerr << "error: " << e.what() << "\nusage: p3fes-run <elf> [--symbols <file>] [--max <n>] [--out <dir>] "
-                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--peek <addr>:<bytes>] [--quiet]\n";
+                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--peek <addr>:<bytes>] [--gs-dump <instructions>] [--quiet]\n";
         return 1;
     }
 }

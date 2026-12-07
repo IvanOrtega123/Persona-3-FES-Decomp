@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -95,6 +96,16 @@ public:
 
     [[nodiscard]] bool hostWriteActive() const noexcept { return xfer_.active; }
 
+    // Every buffer that host -> local transfers wrote to, keyed by (DBP, DBW, DPSM), with the
+    // bounding rectangle of the transfers (diagnostics: finding uploaded textures).
+    struct UploadTarget {
+        std::uint32_t bp = 0, bw = 0;
+        Psm psm = Psm::Ct32;
+        std::uint32_t x0 = 0, y0 = 0, x1 = 0, y1 = 0; // [x0, x1) x [y0, y1)
+        std::uint64_t transfers = 0;
+    };
+    [[nodiscard]] const std::map<std::uint64_t, UploadTarget>& uploadTargets() const noexcept { return uploads_; }
+
 private:
     struct Transfer {
         bool active = false;
@@ -124,6 +135,7 @@ private:
     std::uint64_t primitives_ = 0;
     std::function<void(const GsPrimitive&)> primitiveListener_;
     std::optional<std::string> unsupported_;
+    std::map<std::uint64_t, UploadTarget> uploads_;
 };
 
 } // namespace p3fes::graphics

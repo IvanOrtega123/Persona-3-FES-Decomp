@@ -146,3 +146,19 @@ chain** (channel 1, CHCR 0x105, TADR 0x007B7300); it writes GIF_CTRL (0x10003000
 and VIF1_ERR, and 16-byte stores to the VIF1 FIFO (0x10005000). It also runs ~80 scratchpad DMA
 transfers each way (channels 8/9). Since the channel transfers were added these all move data;
 see `boot-run.json` → `graphics` for what a run fed through.
+
+## GS dumps (`p3fes-run --gs-dump <instructions>`, `gs_image.hpp`)
+
+Research instrument. At each given instruction count `p3fes-run` writes `<out>/gs-<n>/gsmem.bin`
+(the 4 MB local memory, little-endian words), one BMP per buffer that host → local transfers
+wrote colour pixels into (`GsCore::uploadTargets()`: bounding rectangle per DBP/DBW/DPSM), and
+`displayN.bmp` for each read circuit PMODE enables (DISPFB/DISPLAY, unscaled, no merge). Indexed
+buffers are skipped (no CLUT lookup yet). The images come from the user's own disc: they stay
+in the gitignored output folder.
+
+**Verified (2026-12-07, boot to 4.5G instructions):** the native movie player's frames uploaded by
+the game itself (func_00193620, BITBLT of 16-pixel PSMCT32 columns) land in a 640×448 PSMCT32
+buffer at BP 0x2E80, BW 10; the dumps at 3.2G and 3.8G show the Koei logo animation correctly
+de-swizzled, which also confirms the PSMCT32 layout and host → local path on real data. The
+displayed framebuffer is still empty: the game draws the movie texture onto it as a sprite, and
+there is no rasteriser yet.

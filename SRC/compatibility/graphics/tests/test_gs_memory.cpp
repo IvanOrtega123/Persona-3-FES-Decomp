@@ -101,3 +101,24 @@ TEST_CASE("gs memory: PSM field values")
     CHECK_EQ(graphics::transferBits(Psm::Ct24), 24u);
     CHECK_EQ(graphics::transferBits(Psm::T4HH), 4u);
 }
+
+#include "p3fes/graphics/gs_image.hpp"
+
+TEST_CASE("gs image: RGBA readout of CT32/CT16 and a BMP header")
+{
+    GsLocalMemory m;
+    m.writePixel(Psm::Ct32, 0, 1, 1, 0, 0x80112233u);
+    m.writePixel(Psm::Ct16, 64, 1, 0, 1, 0x801Fu); // red 31, alpha bit
+    const auto a = graphics::readRgba(m, Psm::Ct32, 0, 1, 0, 0, 2, 1);
+    CHECK_EQ(a.rgba[4], 0x33u);
+    CHECK_EQ(a.rgba[6], 0x11u);
+    CHECK_EQ(a.rgba[7], 0x80u);
+    const auto b = graphics::readRgba(m, Psm::Ct16, 64, 1, 0, 0, 1, 2);
+    CHECK_EQ(b.rgba[4], 0xF8u);
+    CHECK_EQ(b.rgba[7], 0x80u);
+    const auto bmp = graphics::encodeBmp(a);
+    CHECK_EQ(bmp.size(), 54u + 8u); // 2 px * 3 bytes padded to 8
+    CHECK_EQ(bmp[0], 'B');
+    CHECK_EQ(bmp[54 + 3], 0x11u); // second pixel in BGR order: blue 0x11 first
+    CHECK_EQ(bmp[54 + 5], 0x33u);
+}
