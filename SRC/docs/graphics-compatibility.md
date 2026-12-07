@@ -234,9 +234,65 @@ letterboxed, no vsync so the emulation is not paced by the display). At every vb
 `p3fes-run` composes both read circuits (`composeDisplay`) from the software GS's local memory
 and presents it; closing the window stops the run ("window closed").
 
-This is a presenter, not yet the native renderer AGENTS.md §7.3 asks for: all drawing still
-happens in the software reference rasteriser. The next step is translating GS primitives into
-Direct3D 11 draws behind a renderer interface, with the rasteriser as the oracle to compare.
+With `--gpu` or `--gpu-only` the window shows the GPU renderer's picture (next section).
 
 **Measured (2026-12-07, boot to 3.5G):** 592 frames presented for 593 vblanks in 158 s, the same
 time as without the window (about 3.7 frames per second: the EE interpreter is the bottleneck).
+
+## GPU renderer (`p3fes-run --gpu`, `--gpu-only`)
+
+`graphics::GsGpu` (compatibility/graphics/gs_gpu.hpp, no platform code) is the interface: GsCore
+hands it, in GIF order, every primitive with the drawing registers in effect (`GsDrawState`),
+every CLUT load the TEX0 CLD rules decide on, host -> local pixels (also partial transfers, before
+any draw that follows them) and local -> local copies. `buildGpuVertices` normalises a primitive
+the way gs_raster.cpp reads it: sprites become two triangles, flat shading takes the last vertex's
+colour, lines are stepped into single pixels and points sit on `ceil` of their position.
+
+The Direct3D 11 backend (`platform::openD3d11Gs`, platform/windows/graphics/d3d11_gs.cpp):
+
+- **Memory.** The 4 MB local memory is one raw buffer on the GPU with the same word layout as
+  `GsLocalMemory`, followed by the 512-entry CLUT. Nothing is converted to Direct3D textures or
+  render targets, so every PSM, aliasing between buffers and the PCRTC readout keep their meaning.
+- **Drawing.** Direct3D rasterises the triangles into no render target (viewport 2048x2048,
+  positions + 0.5 so its pixel-centre samples fall on the GS's integer coordinates). The pixel
+  shader is a port of `drawFragment`/`sampleTexture` (TFX, TEXA, CLUT, TEX1 LOD and bilinear,
+  alpha/destination-alpha/depth tests, blending, PABE, COLCLAMP, FBA, FBMSK, 16-bit packing) and
+  of the gs_memory.cpp swizzle, reading and writing the buffer through a rasterizer-ordered view,
+  so overlapping primitives of one draw call land in submission order. Consecutive primitives with
+  the same drawing state go into one draw call.
+- **Exactness (Decision).** Triangles and sprites do not use Direct3D's attribute interpolation:
+  each Direct3D triangle has a record with its GS vertices, and the shader computes edge weights,
+  colours, Z (in double), STQ and UV per pixel with the same float operations, in the same order,
+  as `rasterise()` (`precise`, no fused multiply-add). Divisions go through double precision when
+  the device has extended double instructions, because GPU float division is not correctly
+  rounded. Points use their vertex values unchanged.
+- **Other work.** Uploads, CLUT loads and local -> local copies are compute shaders on the same
+  buffer (copies gather into a temporary buffer, then scatter: equal to a copy in the right DIR
+  order). Direct3D 11 orders UAV accesses between draws and dispatches.
+- **Readback.** `download()` copies the memory back for local -> host transfers (with
+  `--gpu-only`), the window and `--gs-dump`.
+
+`--gpu` runs the GPU next to the software rasteriser; every `--gs-dump` reads the GPU memory back,
+counts the 32-bit words that differ from the software memory (log line, `boot-run.json`
+`gpu_renderer.differing_words_last_dump`) and writes `gpu-frame.bmp`. `--gpu-only` turns the
+software rasteriser off and dumps the GPU's memory instead.
+
+**Tested:** `p3fes_platform_graphics_tests` feeds the same register writes to a software GsCore and
+a GPU-only GsCore (uploads in CT32/CT16/T8/T4, T8 and T4 CLUTs with CSA, gouraud strips with Z24
+GEQUAL, a bilinear CLUT sprite, an STQ-textured blended triangle, region-repeat clamping with an
+alpha test, lines, points, a local -> local copy, a CT16 frame with FBMSK) and requires the 4 MB
+memories to be identical: 0 differing words on WARP and on an NVIDIA RTX 4060 (2026-12-07).
+
+**Measured (2026-12-07, boot to 14G, RTX 4060, fast interpreter):** `--gpu` compared the GPU and
+software memories at 3.5G, 6.0G, 10.5G and 13.9G (Atlus logo and opening movie): 0 differing
+words at every dump, 6,330 draw calls. The same boot took 127 s with the software rasteriser and
+26 s with `--gpu-only`, and the displayed frame at 13.9G was byte-identical.
+
+**Observed:** with chained conditional expressions selecting the page/block shifts, optimised
+shaders put every odd page one page to the right (WARP; unoptimised shaders were right). The
+shifts are now constants per layout; a regression test uploads pixels across pages.
+
+**Unknown / limits:** devices without rasterizer-ordered views fall back to one draw call per
+primitive (correct, slow); without extended doubles the results may differ by an ulp at edges and
+texel boundaries (reported in the log). Fog, dithering, anti-aliasing, mipmap levels and CSM2 are
+missing here exactly as in the software rasteriser.

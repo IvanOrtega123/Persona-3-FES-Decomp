@@ -14,6 +14,7 @@
 // anti-aliasing, SCANMSK and CSM2 (TEXCLUT) are not applied; FBMSK on 16-bit frames is applied in
 // 32-bit colour space before conversion. Unsupported cases are reported through unsupported().
 #include "p3fes/graphics/gs_core.hpp"
+#include "p3fes/graphics/gs_gpu.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -89,6 +90,7 @@ void GsCore::loadClut(std::uint64_t tex0)
     }
     const bool t8 = *tpsm == Psm::T8 || *tpsm == Psm::T8H;
     const std::uint32_t csa = bits(tex0, 56, 5);
+    if (gpu_) gpu_->loadClut(*cpsm, cbp, t8, csa);
     const std::uint32_t entries = t8 ? 256u : 16u;
     for (std::uint32_t i = 0; i < entries; ++i) {
         std::uint32_t x, y;

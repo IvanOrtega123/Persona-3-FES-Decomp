@@ -1,4 +1,5 @@
 #include "p3fes/graphics/gs_core.hpp"
+#include "p3fes/graphics/gs_gpu.hpp"
 
 #include "p3fes/graphics/gs_privileged.hpp"
 
@@ -195,6 +196,10 @@ void GsCore::queueVertex(std::uint64_t xyz, bool fog, bool kick)
         ++primitives_;
         const std::uint64_t before = pixels_;
         if (rasterise_) rasterise(p);
+        if (gpu_) {
+            flushGpuUpload(); // pixels of a transfer still in progress come first
+            gpuDraw(p);
+        }
         noteDraw(p, pixels_ - before);
         if (primitiveListener_) primitiveListener_(p);
     }
@@ -218,7 +223,9 @@ void GsCore::queueVertex(std::uint64_t xyz, bool fog, bool kick)
 
 void GsCore::startTransfer(std::uint32_t xdir)
 {
+    flushGpuUpload(); // an interrupted transfer keeps the pixels it received
     xfer_ = Transfer{};
+    xferFirst_ = 0;
     const std::uint64_t blt = regs_[gsreg::BitBltBuf], pos = regs_[gsreg::TrxPos], size = regs_[gsreg::TrxReg];
     const std::uint32_t w = bits(size, 0, 12), h = bits(size, 32, 12);
     if (xdir == 3 || w == 0 || h == 0) return;
@@ -267,6 +274,7 @@ void GsCore::hostWrite(std::uint64_t data)
         if (xfer_.pendingBits < bpp) continue;
         memory_.writePixel(xfer_.psm, xfer_.bp, xfer_.bw, xfer_.x0 + xfer_.x, xfer_.y0 + xfer_.y,
                            static_cast<std::uint32_t>(xfer_.pending));
+        if (gpu_) xferPixels_.push_back(static_cast<std::uint32_t>(xfer_.pending));
         xfer_.pending = 0;
         xfer_.pendingBits = 0;
         if (++xfer_.x == xfer_.w) {
@@ -274,6 +282,7 @@ void GsCore::hostWrite(std::uint64_t data)
             if (++xfer_.y == xfer_.h) xfer_.active = false; // the rest of this word is dropped
         }
     }
+    if (!xfer_.active) flushGpuUpload();
 }
 
 void GsCore::localToHost()
@@ -288,6 +297,7 @@ void GsCore::localToHost()
     const std::uint32_t sx = bits(pos, 0, 11), sy = bits(pos, 16, 11);
     const std::uint32_t w = bits(size, 0, 12), h = bits(size, 32, 12);
     const unsigned bpp = transferBits(*psm);
+    if (gpu_ && !rasterise_) gpu_->download(memory_); // the backend holds the drawn pixels
     std::uint64_t word = 0;
     unsigned filled = 0;
     for (std::uint32_t y = 0; y < h; ++y) {
@@ -336,6 +346,7 @@ void GsCore::localToLocal()
     const std::uint32_t dx = bits(pos, 32, 11), dy = bits(pos, 48, 11);
     const std::uint32_t dir = bits(pos, 59, 2);
     const std::uint32_t w = bits(size, 0, 12), h = bits(size, 32, 12);
+    if (gpu_) gpu_->copy(blt, pos, size);
     // DIR: bit 0 runs bottom to top, bit 1 right to left (matters only when the areas overlap).
     for (std::uint32_t j = 0; j < h; ++j) {
         const std::uint32_t y = (dir & 1u) ? h - 1u - j : j;

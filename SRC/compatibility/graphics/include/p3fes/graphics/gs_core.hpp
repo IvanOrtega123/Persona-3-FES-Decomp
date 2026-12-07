@@ -68,6 +68,8 @@ struct GsPrimitive {
     unsigned vertexCount = 0;
 };
 
+class GsGpu;
+
 class GsCore {
 public:
     explicit GsCore(GsPrivileged* privileged = nullptr) : privileged_(privileged) {}
@@ -88,6 +90,9 @@ public:
     [[nodiscard]] std::uint64_t pixelsWritten() const noexcept { return pixels_; }
     // Turns the software rasteriser off (primitives are then only handed to the listener).
     void setRasterise(bool on) noexcept { rasterise_ = on; }
+    // Hands every draw, CLUT load, upload and local -> local copy to a GPU backend as well
+    // (gs_gpu.hpp). With the software rasteriser off, local -> host reads come from the backend.
+    void setGpu(GsGpu* gpu) noexcept { gpu_ = gpu; }
 
     // First behaviour met that is not implemented (unknown register, reserved PRIM, mixed-depth
     // local -> local copy, ...). The harness reports it; the core keeps going without the effect.
@@ -139,6 +144,9 @@ private:
     void queueVertex(std::uint64_t xyz, bool fog, bool kick);
     void note(std::string what);
     void noteDraw(const GsPrimitive& p, std::uint64_t pixels);
+    // gs_gpu.cpp
+    void gpuDraw(const GsPrimitive& p);
+    void flushGpuUpload();
     [[nodiscard]] std::uint16_t attributes() const noexcept;
     // gs_raster.cpp
     void loadClut(std::uint64_t tex0);
@@ -165,6 +173,9 @@ private:
     std::optional<std::string> unsupported_;
     std::map<std::uint64_t, UploadTarget> uploads_;
     std::map<std::uint64_t, DrawGroup> draws_;
+    GsGpu* gpu_ = nullptr;
+    std::vector<std::uint32_t> xferPixels_; // host -> local pixels not yet handed to gpu_
+    std::uint32_t xferFirst_ = 0;           // transfer index of xferPixels_[0]
 };
 
 } // namespace p3fes::graphics
