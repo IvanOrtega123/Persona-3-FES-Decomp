@@ -11,7 +11,8 @@ rasterisation, PATH arbitration, VIF1 UNPACK, VU1, the display read-out, and the
 |---|---|---|
 | Privileged registers (CSR, IMR, SIGLBLID, display regs) | `gs_privileged.hpp` | modelled, mapped by `p3fes-run` |
 | Local memory, every PSM layout | `gs_memory.hpp` | modelled, tested |
-| General registers, transfers, primitive assembly | `gs_core.hpp` | modelled, tested; **no rasteriser** |
+| General registers, transfers, primitive assembly | `gs_core.hpp` | modelled, tested |
+| Software rasteriser (reference) | `gs_raster.cpp` | sprites, triangles, lines, points; see below |
 | GIFtag / PACKED / REGLIST / IMAGE | `gif.hpp` | modelled, tested |
 | GIF registers, PATH1-3 (`GifUnit`) | `gif_unit.hpp` | each PATH processed on arrival, no arbitration |
 | VIF1 command stream, MPG, DIRECT/DIRECTHL | `vif.hpp` | modelled, tested; UNPACK/MSCAL* skipped and counted |
@@ -83,7 +84,7 @@ register is reported through `unsupported()` and has no effect.
 | Vertex queue: XYZ2/XYZF2 queue and kick, XYZ3/XYZF3 queue only, PRIM empties the queue | modelled |
 | Point / line / line strip / triangle / strip / fan / sprite assembly, attributes from PRIM or PRMODE (PRMODECONT.AC) | modelled, handed to a listener |
 | Reserved primitive type 7 | reported, vertex dropped |
-| Rasterisation (drawing into local memory) | **not implemented** |
+| Rasterisation (drawing into local memory) | `gs_raster.cpp`, see "Rasteriser" |
 | Host → local (TRXDIR 0, data through HWREG / GIF IMAGE), all PSMs incl. 24-bit packing | modelled |
 | Local → host (TRXDIR 1): pixels queued packed as 64-bit words (`popHostRead`) | modelled; not yet readable by the guest (needs the VIF1/GIF FIFO and BUSDIR) |
 | Local → local (TRXDIR 2), DIR order | modelled for equal pixel sizes; different sizes reported |
@@ -162,3 +163,24 @@ buffer at BP 0x2E80, BW 10; the dumps at 3.2G and 3.8G show the Koei logo animat
 de-swizzled, which also confirms the PSMCT32 layout and host → local path on real data. The
 displayed framebuffer is still empty: the game draws the movie texture onto it as a sprite, and
 there is no rasteriser yet.
+
+## Rasteriser (`gs_raster.cpp`)
+
+Software reference drawing into `GsLocalMemory`, run for every primitive GsCore assembles
+(`setRasterise(false)` turns it off). It is the oracle the future D3D11 renderer is compared with,
+not the renderer.
+
+| Feature | Status |
+|---|---|
+| Sprites, triangles (list/strip/fan), lines, points | drawn; flat (last vertex) or Gouraud (IIP) colour |
+| XYOFFSET, SCISSOR, context 1/2 (PRIM.CTXT) | applied |
+| Frame PSMCT32/24/16/16S, FBMSK, FBA, COLCLAMP | applied (FBMSK on 16-bit frames in 32-bit space: **Decision**) |
+| Z32/24/16/16S, ZTST, ZMSK; ZTE = 0 means no test and no Z write | applied (**Decision** for ZTE = 0, as PCSX2) |
+| Alpha test (ATST, AREF, AFAIL), destination alpha test (DATE/DATM) | applied |
+| Blending ((A-B)*C>>7)+D with ABE, PABE | applied |
+| Textures CT32/24/16/16S, T8/T4 (+8H/4HL/4HH) with CSM1 CLUT (CLD 0-5), TEXA, CLAMP modes, TFX, TCC, FST/STQ | applied, **point sampling** |
+| Bilinear filtering, mipmaps/LOD (TEX1, MIPTBP), CSM2 (TEXCLUT), fog, dithering, AA1, SCANMSK | not applied (CSM2 reported) |
+| Coverage | integer sample positions, top-left rule (**Decision**; not yet compared with hardware/PCSX2 output) |
+
+Tests (`tests/test_raster.cpp`): sprite coverage and scissor, DECAL texturing, alpha blend, two
+triangles sharing an edge with no gap or overlap, Z GEQUAL, T8 through a CSM1 CLUT.

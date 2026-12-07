@@ -11,8 +11,8 @@
 // * SIGNAL: SIGLBLID.SIGID = (SIGID & ~IDMSK) | (ID & IDMSK) and CSR.SIGNAL is set. FINISH sets
 //   CSR.FINISH when drawing is complete. LABEL updates SIGLBLID.LBLID the same way.
 //
-// Not done here (stated): rasterisation. Primitives are assembled and handed to a listener with
-// their vertices and resolved attributes; nothing is drawn into local memory yet. A second SIGNAL
+// Primitives are drawn into local memory by the software rasteriser (gs_raster.cpp, see
+// docs/graphics-compatibility.md for what it covers) and also handed to a listener. A second SIGNAL
 // while CSR.SIGNAL is still set stalls the real GS until the CPU clears it; that stall is not
 // modelled (the write is applied).
 #pragma once
@@ -85,6 +85,9 @@ public:
     // Primitives the core assembled (the future rasteriser and the renderer consume them).
     void setPrimitiveListener(std::function<void(const GsPrimitive&)> l) { primitiveListener_ = std::move(l); }
     [[nodiscard]] std::uint64_t primitivesAssembled() const noexcept { return primitives_; }
+    [[nodiscard]] std::uint64_t pixelsWritten() const noexcept { return pixels_; }
+    // Turns the software rasteriser off (primitives are then only handed to the listener).
+    void setRasterise(bool on) noexcept { rasterise_ = on; }
 
     // First behaviour met that is not implemented (unknown register, reserved PRIM, mixed-depth
     // local -> local copy, ...). The harness reports it; the core keeps going without the effect.
@@ -124,10 +127,22 @@ private:
     void queueVertex(std::uint64_t xyz, bool fog, bool kick);
     void note(std::string what);
     [[nodiscard]] std::uint16_t attributes() const noexcept;
+    // gs_raster.cpp
+    void loadClut(std::uint64_t tex0);
+    void rasterise(const GsPrimitive& p);
+    struct Fragment;
+    struct DrawState;
+    void drawFragment(const DrawState& st, const Fragment& f);
+    [[nodiscard]] std::uint32_t sampleTexture(const DrawState& st, std::int32_t u, std::int32_t v) const;
 
     GsPrivileged* privileged_;
     GsLocalMemory memory_;
     std::array<std::uint64_t, gsreg::kCount> regs_{};
+    // CLUT buffer (entries as stored in memory: 32-bit or 16-bit values) and CBP0/CBP1.
+    std::array<std::uint32_t, 512> clut_{};
+    std::uint32_t cbp0_ = 0, cbp1_ = 0;
+    bool rasterise_ = true;
+    std::uint64_t pixels_ = 0;
     Transfer xfer_;
     std::deque<std::uint64_t> hostOut_;
     std::array<GsVertex, 3> queue_{};

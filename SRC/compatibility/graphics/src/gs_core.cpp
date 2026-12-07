@@ -127,6 +127,8 @@ void GsCore::writeRegister(std::uint8_t a, std::uint64_t v)
     case gsreg::Xyz3: queueVertex(v, false, false); break;
     case gsreg::Xyzf3: queueVertex(v, true, false); break;
     case gsreg::TrxDir: startTransfer(bits(v, 0, 2)); break;
+    case gsreg::Tex0_1:
+    case gsreg::Tex0_2: loadClut(v); break;
     case gsreg::Signal:
         if (privileged_) privileged_->signal(bits(v, 0, 32), bits(v, 32, 32));
         break;
@@ -165,6 +167,7 @@ void GsCore::queueVertex(std::uint64_t xyz, bool fog, bool kick)
         p.vertices = queue_;
         p.vertexCount = need;
         ++primitives_;
+        if (rasterise_) rasterise(p);
         if (primitiveListener_) primitiveListener_(p);
     }
     switch (type) {
