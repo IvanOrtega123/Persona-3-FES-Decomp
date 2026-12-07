@@ -27,6 +27,10 @@
 #include "p3fes/kernel/syscall_names.hpp"
 #include "p3fes/libmc2/libmc2.hpp"
 #include "p3fes/libsdr/libsdr.hpp"
+#include "p3fes/cri/dtx.hpp"
+#include "p3fes/cri/sjrmt.hpp"
+#include "p3fes/cri/ps2rna.hpp"
+#include "p3fes/cri/sjx.hpp"
 #include "p3fes/runtime/elf_loader.hpp"
 #include "p3fes/runtime/guest_memory.hpp"
 #include "p3fes/symbols/symbol_file.hpp"
@@ -130,6 +134,11 @@ private:
     std::unique_ptr<libmc2::Libmc2> libmc2_;
     std::unique_ptr<libsdr::Libsdr> libsdr_;
     std::unique_ptr<sk::SoundFoundation> skFoundation_;
+    std::shared_ptr<cri::DtxServer> criDtx_;
+    std::unique_ptr<cri::Sjrmt> criSjrmt_;
+    std::unique_ptr<cri::Ps2rnaIop> criRna_;
+    cri::StreamJoints criJoints_;
+    std::unique_ptr<cri::SjxIop> criSjx_;
     ee::EEState cpu_{};
     std::uint64_t nextVblankStart_ = 0;
     std::uint64_t nextVblankEnd_ = 0;
@@ -261,6 +270,13 @@ int Harness::run()
     sif_->registerServer(iop::kServerPad2, std::make_shared<iop::PadManager>(iop::kServerPad2));
     sif_->registerServer(iop::kServerDbcman, std::make_shared<iop::DbcmanServer>());
     for (const auto id : iop::kServerDbcmanExtra) sif_->registerServer(id, std::make_shared<iop::DbcmanServer>(id));
+    // CRI_ADXI.IRX's transfer server (docs/cri-adx-replacement.md).
+    criDtx_ = std::make_shared<cri::DtxServer>(*sif_, memory_, [this](const std::string& l) { log(l); });
+    sif_->registerServer(cri::kServerDtx, criDtx_);
+    criSjrmt_ = std::make_unique<cri::Sjrmt>(*criDtx_, criJoints_, [this](const std::string& l) { log(l); });
+    criRna_ = std::make_unique<cri::Ps2rnaIop>(*criDtx_, [this](const std::string& l) { log(l); });
+    criSjx_ = std::make_unique<cri::SjxIop>(*criDtx_, criJoints_, [this](const std::string& l) { log(l); });
+    sif_->setDataListener([this](std::uint32_t dst, std::uint32_t size) { return criDtx_->onIopData(dst, size); });
 
     // Native replacements of EE libraries linked into the executable (docs/function-replacement.md).
     if (opt_.bindings == "sles55354") {

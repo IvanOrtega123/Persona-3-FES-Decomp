@@ -112,7 +112,7 @@ otherwise; that would be recorded as a decision.
 DBCMAN/MC2_S1, sound), replace the **EE libraries** linked into the game at their entry points
 (`compatibility/hle`, docs/function-replacement.md), not the IRX modules. Done for libmc2
 (docs/libmc2-replacement.md); libsdr and the Standard Kit settings are replaced too
-(docs/sound-replacement.md); CRI ADX (DTX) is next.
+(docs/sound-replacement.md); the CRI ADX IOP half is being replaced (docs/cri-adx-replacement.md): DTX, stream joints, SJX and SJRMT are done, PS2RNA playback is next.
 
 Services, in expected boot order:
 

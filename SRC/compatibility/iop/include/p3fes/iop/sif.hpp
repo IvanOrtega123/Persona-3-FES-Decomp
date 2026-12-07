@@ -107,6 +107,11 @@ public:
     [[nodiscard]] const std::optional<std::string>& blocked() const noexcept { return blocked_; }
     // The HLE IOP's RAM: data the EE sends to plain IOP addresses lands here (servers may use it).
     [[nodiscard]] std::vector<std::uint8_t>& iopRam() noexcept { return iopRam_; }
+    // Called after plain data from the EE has landed in the HLE IOP RAM (iopDst masked to IOP RAM),
+    // so an HLE IOP service can react to it as its IOP code would. Returns an error text to block
+    // the IOP side, or nothing. One listener; a new one replaces it.
+    using DataListener = std::function<std::optional<std::string>(std::uint32_t iopDst, std::uint32_t size)>;
+    void setDataListener(DataListener listener) { dataListener_ = std::move(listener); }
 
     // Statistics for reports.
     struct ServerStats {
@@ -138,6 +143,7 @@ private:
 
     runtime::GuestMemory& memory_;
     dma::Dmac& dmac_;
+    DataListener dataListener_;
     SifConfig config_;
     std::vector<std::uint8_t> iopRam_;
     std::map<std::uint32_t, std::shared_ptr<RpcServer>> servers_;

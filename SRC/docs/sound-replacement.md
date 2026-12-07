@@ -13,7 +13,7 @@ emulated nor rewritten. Labels follow AGENTS.md §15.
 | libsdr (`PsIIlibsdr  3100`, 0x00514AA8-0x00515328) | SDRDRV.IRX → LIBSD.IRX | SIF RPC 0x80000701, callbacks on 0x80000704 |
 | spu2mem (`PsIIspu2mem 3100`, from 0x0051F7F0) | none: an EE-side allocator of sound memory | stays original code |
 | Standard Kit command layer (0x0051FD40-0x00520330) | SKSOUND, SKHSYNTH, SKSESQ.IRX over MODHSYN, MODSESQ, MODMSIN | libsdr user command 0x90F0 |
-| CRI ADX (ADXT 9.44, ADXF 7.30, PS2RNA, DTX 1.10) | CRI_ADXI.IRX | DTX RPC (not reached yet) |
+| CRI ADX (ADXT 9.44, ADXF 7.30, PS2RNA, DTX 1.10) | CRI_ADXI.IRX | DTX RPC 0x90000200: IOP half replaced natively (docs/cri-adx-replacement.md) |
 
 Sound data named in the executable: `sound/spu/comse.hd/.bd/.sq`, `sound/spu/bse.*` (Sony HD/BD
 banks and SQ sequences for the Standard Kit), `sound/v%03d%03d.afs` and `.adx` voice files (CRI).
@@ -100,12 +100,10 @@ Tick count, voice transfer and modules other than 0 (SKHSYNTH, SKSESQ; the game 
 **Observed boot use:** S/PDIF mode 0; effect mode 0x105 (hall, clear work area), delay 0x3C,
 feedback 0; effect depth 0x3C/0x3C; effect enable 1; master volume 0x7F/0x7F.
 
-## CRI ADX (next)
+## CRI ADX
 
-**Observed:** after the sound settings, 0x0055BCE8 binds the RPC server held at 0x007A33C4
-(0x90000200, CRI_ADXI.IRX) and loops forever on failure with the error `E0092101: DTX_Init bind
-errr`. This is CRI's DTX transfer layer (DTX 1.10), used by PS2RNA and SJX; the replacement is the
-next step.
+The IOP half (DTX, stream joints, SJX, SJRMT, PS2RNA) is replaced natively; see
+docs/cri-adx-replacement.md.
 
 ## Tests
 

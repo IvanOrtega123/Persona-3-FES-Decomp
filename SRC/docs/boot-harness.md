@@ -50,5 +50,6 @@ libmc2 init and port registration → graphics initialisation (VIF/GIF resets, V
 FBRST, GS privileged registers at 0x12000000–0x120000E0 written, tty `--->camera raster depth`) →
 CDVD init, S-commands and DiskReady (0x8000059C) → CRI file system messages (`### hdd fs get file
 object`) → game sound init: native libsdr (remote init, callback init, master volumes and mixer
-settings) → Standard Kit settings (effect, depth, master volume) → stop at the bind to 0x90000200,
-CRI's DTX server on CRI_ADXI.IRX (docs/sound-replacement.md). 6.53 M instructions. The report lists the libsdr commands under `libsdr_commands`.
+settings) → Standard Kit settings (effect, depth, master volume) → CRI DTX init, SJRMT attach,
+PS2RNA engine init, 16 IOP stream joints with their remote mirrors → stop at PS2RNA IOP function
+0xA, the engine set-up (docs/cri-adx-replacement.md). 6.63 M instructions. The report lists the libsdr commands under `libsdr_commands`.

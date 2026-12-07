@@ -171,6 +171,9 @@ void Sif::receive(std::uint32_t eeSrc, std::uint32_t iopDst, std::uint32_t size)
         return;
     }
     memory_.readBytes(eeSrc, std::span<std::uint8_t>(iopRam_.data() + dst, size));
+    if (dataListener_) {
+        if (auto err = dataListener_(dst, size)) block(*err);
+    }
 }
 
 void Sif::reset(std::uint32_t a)
