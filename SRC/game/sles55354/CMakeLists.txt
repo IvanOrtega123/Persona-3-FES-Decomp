@@ -2,4 +2,4 @@
 # libraries, never the other way round.
 add_library(p3fes_game_sles55354 STATIC src/sles55354_hle.cpp)
 target_include_directories(p3fes_game_sles55354 PUBLIC include PRIVATE src)
-target_link_libraries(p3fes_game_sles55354 PUBLIC p3fes_hle p3fes_libmc2 p3fes_libsdr PRIVATE p3fes_warnings)
+target_link_libraries(p3fes_game_sles55354 PUBLIC p3fes_hle p3fes_libmc2 p3fes_libsdr p3fes_sk PRIVATE p3fes_warnings)

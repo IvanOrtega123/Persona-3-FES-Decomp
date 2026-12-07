@@ -129,6 +129,7 @@ private:
     hle::FunctionHooks hooks_;
     std::unique_ptr<libmc2::Libmc2> libmc2_;
     std::unique_ptr<libsdr::Libsdr> libsdr_;
+    std::unique_ptr<sk::SoundFoundation> skFoundation_;
     ee::EEState cpu_{};
     std::uint64_t nextVblankStart_ = 0;
     std::uint64_t nextVblankEnd_ = 0;
@@ -275,6 +276,8 @@ int Harness::run()
         sdr.log = [this](const std::string& l) { log(l); };
         libsdr_ = std::make_unique<libsdr::Libsdr>(std::move(sdr));
         game::sles55354::bindLibsdr(hooks_, *libsdr_);
+        skFoundation_ = std::make_unique<sk::SoundFoundation>(libsdr_->libsd(), [this](const std::string& l) { log(l); });
+        game::sles55354::bindStandardKit(*libsdr_, *skFoundation_);
         log("bound " + std::to_string(hooks_.all().size()) + " native replacements for SLES-55354");
     } else if (!opt_.bindings.empty()) {
         throw std::invalid_argument("unknown bindings " + opt_.bindings);

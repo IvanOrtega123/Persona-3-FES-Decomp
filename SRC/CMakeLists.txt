@@ -70,6 +70,7 @@ add_subdirectory(compatibility/hle)
 add_subdirectory(compatibility/libmc2)
 add_subdirectory(compatibility/audio)
 add_subdirectory(compatibility/libsdr)
+add_subdirectory(compatibility/sk)
 
 # Executable-specific bindings (game layer).
 add_subdirectory(game/sles55354)

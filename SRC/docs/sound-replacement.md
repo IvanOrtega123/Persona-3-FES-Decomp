@@ -46,7 +46,7 @@ Remote call, native behaviour:
   one returned, as the original does on the EE. **Nothing calls the handlers yet**: there are no
   transfers or interrupts.
 - 0x9000-0x90F0: user commands, handed to a registered native handler; none is registered yet, so
-  the Standard Kit's 0x90F0 stops the run (next step).
+  the Standard Kit's 0x90F0 goes to `sk::SoundFoundation` (below).
 - A no-wait call (a0 = 0) and every other command stop the run.
 
 Callback thread init returns -1 when called twice, like the original; otherwise
@@ -60,14 +60,55 @@ plays. Voice synthesis, effects and sound memory transfers are later work.
 with priority 0x20, MVOLL/MVOLR of core 0 = 0x3FFF and of core 1 = 0, MMIX core 0 = 0x0FC0,
 core 1 = 0x0FCC, then Standard Kit commands.
 
-## Standard Kit commands (not replaced yet)
+## Standard Kit commands (`compatibility/sk`)
 
 **Observed:** functions 0x0051FD40, 0x0051FE00, 0x0051FEB0, 0x0051FF88, 0x00520030, 0x005200F0,
-0x00520198, 0x00520268 clear a 0x40-byte buffer at 0x00784E00, fill it (+0 = 0, +4 = a kind
-number, then the arguments) and send it with remote call (1, 0x90F0, buffer, 0x40). The meaning of
-the kinds and their arguments has to come from SKSOUND.IRX's user command handler.
+0x00520198, 0x00520268 clear a 0x40-byte buffer (0x00784E00, 0x00784E40, 0x00784E80), fill it and
+send it with remote call (1, 0x90F0, buffer, 0x40). They only build buffers; the behaviour is in the
+IOP modules.
+
+**Decision:** the commands are served at the user-command boundary (libsdr user command 15, routed
+by `game::sles55354::bindStandardKit`), from behaviour read out of SKSOUND.IRX. This is the same
+level as the other IOP services (docs/iop-hle.md); the IRX code is not run.
+
+**Fact** (SKSOUND.IRX, offsets in its `.text`; imports resolved against the public libsd export
+table: 4 Init, 5 SetParam, 9 SetAddr, 11 SetCoreAttr, 17 VoiceTrans, 19 VoiceTransStatus,
+23 SetEffectAttr):
+
+- 0x0D8C registers 0x0D30 for user command 0x90F0 (sdrdrv export 5). 0x0D30 takes the module number
+  from byte 3 of the buffer (& 0x7F) and calls the handler registered for it (table of 16 at .bss
+  0x1750, registration 0x0DEC accepts 0-6); no handler: -0x136.
+- Module 0 (0x0E20, registered by SKSOUND itself): kind at +4, arguments from +8. Kinds 0, 1 return
+  0; 2 = settings (0x0A64); 3 = tick count when +0xC is 0 (0x0D08); 10 = voice transfer (0x0A00:
+  VoiceTrans channel, write, IOP address, SPU address, size, then wait); others -0x136.
+- Settings (subcommand at +0xC, arguments from +0x10):
+
+| Sub | libsd calls | Native |
+|---|---|---|
+| 0x80 | SetParam MVOLL/MVOLR of core 1 = v * 0x81 & 0x7FFF | yes |
+| 0x81 | SetCoreAttr mute, cores 0 and 1 | yes |
+| 0x82 | SetCoreAttr effect enable, cores 0 and 1 | yes |
+| 0x83 | SetEffectAttr core 0, then core 1 if it succeeded: mode, depth 0/0, delay, feedback; returns libsd's result | yes (stored only, PLACEHOLDER) |
+| 0x84 | SetParam EVOLL/EVOLR of both cores = v * 0x7FFF / 127 | yes |
+| 0x8F | SetCoreAttr S/PDIF mode | yes |
+| 1, 2 | functions on SKSOUND's track table (0x12B4, 0x1308), purpose unknown | stop |
+| other | -0x136 | yes |
+
+Tick count, voice transfer and modules other than 0 (SKHSYNTH, SKSESQ; the game uses modules 1 and
+4) stop the run.
+
+**Observed boot use:** S/PDIF mode 0; effect mode 0x105 (hall, clear work area), delay 0x3C,
+feedback 0; effect depth 0x3C/0x3C; effect enable 1; master volume 0x7F/0x7F.
+
+## CRI ADX (next)
+
+**Observed:** after the sound settings, 0x0055BCE8 binds the RPC server held at 0x007A33C4
+(0x90000200, CRI_ADXI.IRX) and loops forever on failure with the error `E0092101: DTX_Init bind
+errr`. This is CRI's DTX transfer layer (DTX 1.10), used by PS2RNA and SJX; the replacement is the
+next step.
 
 ## Tests
 
+`compatibility.sk`: the game's boot settings through module 0, scaling, error results and stops.
 `compatibility.libsdr`: libsd entry validation, stored values and refusals; libsdr init, libsd
 commands, handler commands, user command dispatch, callback init/quit return values.

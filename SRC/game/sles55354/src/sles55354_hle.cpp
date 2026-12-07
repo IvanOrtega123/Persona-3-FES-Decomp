@@ -83,4 +83,12 @@ void bindLibsdr(hle::FunctionHooks& hooks, libsdr::Libsdr& sdr)
               Libsdr::notReplaced(at("libsdr callback server function", 0x00515230)));
 }
 
+void bindStandardKit(libsdr::Libsdr& sdr, sk::SoundFoundation& foundation)
+{
+    sdr.setUserCommand(15, [&foundation](ee::EEState&, runtime::GuestMemory& m, std::uint32_t, std::uint32_t buffer,
+                                         std::uint32_t size, std::uint32_t& result) {
+        return foundation.command(m, buffer, size, result);
+    });
+}
+
 } // namespace p3fes::game::sles55354

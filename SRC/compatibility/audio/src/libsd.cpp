@@ -141,4 +141,12 @@ Libsd::Error Libsd::getCoreAttr(std::uint16_t entry, std::uint16_t& value) const
     return std::nullopt;
 }
 
+Libsd::Error Libsd::setEffectAttr(unsigned core, const EffectAttr& attr)
+{
+    if (core > 1) return text("libsd: effect attributes for invalid core", core);
+    if ((attr.mode & 0xFF) > 9 || (attr.mode & ~0x1FFu) != 0) return text("libsd: invalid effect mode", attr.mode);
+    effect_[core] = attr;
+    return std::nullopt;
+}
+
 } // namespace p3fes::audio

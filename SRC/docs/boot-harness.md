@@ -50,5 +50,5 @@ libmc2 init and port registration → graphics initialisation (VIF/GIF resets, V
 FBRST, GS privileged registers at 0x12000000–0x120000E0 written, tty `--->camera raster depth`) →
 CDVD init, S-commands and DiskReady (0x8000059C) → CRI file system messages (`### hdd fs get file
 object`) → game sound init: native libsdr (remote init, callback init, master volumes and mixer
-settings) → stop at the first Standard Kit command, libsdr user command 0x90F0
-(docs/sound-replacement.md). The report lists the libsdr commands under `libsdr_commands`.
+settings) → Standard Kit settings (effect, depth, master volume) → stop at the bind to 0x90000200,
+CRI's DTX server on CRI_ADXI.IRX (docs/sound-replacement.md). 6.53 M instructions. The report lists the libsdr commands under `libsdr_commands`.

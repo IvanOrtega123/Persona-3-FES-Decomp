@@ -6,6 +6,7 @@
 #include "p3fes/hle/function_hooks.hpp"
 #include "p3fes/libmc2/libmc2.hpp"
 #include "p3fes/libsdr/libsdr.hpp"
+#include "p3fes/sk/sound_foundation.hpp"
 
 namespace p3fes::game::sles55354 {
 
@@ -21,5 +22,9 @@ libsdr::LibsdrConfig libsdrConfig();
 // callback thread init/quit run natively; the EE-to-IOP transfer stops. The completion-function
 // setter stays original code (it only writes two EE words).
 void bindLibsdr(hle::FunctionHooks& hooks, libsdr::Libsdr& sdr);
+
+// The game loads SKSOUND.IRX, which serves libsdr user command 0x90F0: route it to the native
+// Standard Kit command handler.
+void bindStandardKit(libsdr::Libsdr& sdr, sk::SoundFoundation& foundation);
 
 } // namespace p3fes::game::sles55354
