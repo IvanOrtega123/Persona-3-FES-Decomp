@@ -37,8 +37,25 @@ HookOutcome SoundFoundation::command(runtime::GuestMemory& m, std::uint32_t buff
     // Handler at SKSOUND 0x00000D30: module number = byte 3 of the first word, & 0x7F.
     const unsigned module = (m.load32(buffer) >> 24) & 0x7F;
     if (module == 0) return module0(m, buffer, result);
+    if (module == 1 && hsynArgs_) {
+        if (!hsyn_) {
+            const auto args = hsynArgs_();
+            if (!args) {
+                result = kErrorUnknown; // SKSOUND 0x0D30: no handler registered for the module
+                return HookOutcome::returned();
+            }
+            std::string warning;
+            hsyn_.emplace(HardwareSynth::maxEntryFromArgs(*args, &warning));
+            if (log_ && !warning.empty()) log_(warning);
+        }
+        std::array<std::uint32_t, 6> a{};
+        for (unsigned i = 0; i < 6; ++i) a[i] = m.load32(buffer + 8 + i * 4);
+        return hsyn_->command(m.load32(buffer + 4), a, result);
+    }
     // On hardware SKHSYNTH and SKSESQ serve other modules (the game uses 1 and 4).
-    return HookOutcome::stop(text("Standard Kit: module not replaced (SKHSYNTH/SKSESQ),", module));
+    std::string args;
+    for (std::uint32_t off = 4; off < 0x20; off += 4) args += text(off == 4 ? " kind" : ",", m.load32(buffer + off));
+    return HookOutcome::stop(text("Standard Kit: module not replaced (SKHSYNTH/SKSESQ),", module) + args);
 }
 
 HookOutcome SoundFoundation::module0(runtime::GuestMemory& m, std::uint32_t buffer, std::uint32_t& result)

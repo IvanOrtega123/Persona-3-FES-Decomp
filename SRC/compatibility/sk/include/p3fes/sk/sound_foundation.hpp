@@ -10,9 +10,11 @@
 
 #include "p3fes/audio/libsd.hpp"
 #include "p3fes/hle/function_hooks.hpp"
+#include "p3fes/sk/hardware_synth.hpp"
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string>
 
@@ -30,6 +32,12 @@ public:
     // The libsdr user command handler: reads the buffer at `buffer` and sets `result`.
     hle::HookOutcome command(runtime::GuestMemory& m, std::uint32_t buffer, std::uint32_t size, std::uint32_t& result);
 
+    // Module 1 (SKHSYNTH): the provider gives SKHSYNTH's module arguments as LOADFILE received them
+    // (first load), or nothing when SKHSYNTH was not loaded (then module 1 has no handler: -0x136).
+    // Asked once, at the first module 1 command.
+    void setHardwareSynthArgs(std::function<std::optional<std::string>()> provider) { hsynArgs_ = std::move(provider); }
+    [[nodiscard]] const HardwareSynth* hardwareSynth() const noexcept { return hsyn_ ? &*hsyn_ : nullptr; }
+
 private:
     hle::HookOutcome module0(runtime::GuestMemory& m, std::uint32_t buffer, std::uint32_t& result);
     hle::HookOutcome setting(std::uint32_t sub, std::uint32_t a1, std::uint32_t a2, std::uint32_t a3, std::uint32_t& result);
@@ -37,6 +45,8 @@ private:
     audio::Libsd& sd_;
     std::function<void(const std::string&)> log_;
     std::span<const std::uint8_t> iopRam_;
+    std::function<std::optional<std::string>()> hsynArgs_;
+    std::optional<HardwareSynth> hsyn_;
 };
 
 } // namespace p3fes::sk
