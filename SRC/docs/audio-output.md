@@ -66,6 +66,10 @@ and closed when the player is destroyed.
 channel(s) at 48000 Hz`; the captured WAV is silent until 10 s of guest time, holds the Koei
 jingle from 10 to 15 s (RMS about 5,900 in the loudest second) and fades out with the movie.
 
+**Observed (boot run, 12G instructions, commit 0484e16):** after the Koei logo the game starts
+the opening movie `VOL:P3CTOP2.SFD` at about 25 s of guest time; its soundtrack plays in the
+capture from 25 s to the end of the run (RMS about 3,000 per second).
+
 ## PS2RNA players (ADX music and voices)
 
 The EE side of CRI ADX (ADXT, original code) decodes ADX and sends the PCM to IOP stream joints;
@@ -73,7 +77,8 @@ the IOP side's PSM mixer consumes it. The native `Ps2rnaIop` consumes it the sam
 on the host: see docs/cri-adx-replacement.md, section "Playback", for the observed PSM behaviour,
 the pacing and what is still a placeholder (pan, output setting).
 
-Not yet seen in a boot run: no player has been started by the boot so far.
+Not yet seen in a boot run: through 12G instructions the boot creates one stereo player (core 0)
+but has not started it.
 
 ## Sound effects (not played)
 

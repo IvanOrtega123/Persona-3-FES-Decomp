@@ -122,7 +122,7 @@ Ps2rnaIop::Ps2rnaIop(DtxServer& dtx, StreamJoints& joints, std::function<void(co
                                    return std::nullopt;
                                }});
         log("cri ps2rna: engine set-up " + std::to_string(setUpArgs_[0]) + ", " + hex(setUpArgs_[1]) + ", " +
-            hex(setUpArgs_[2]) + "; DTX channel 1 bound (PLACEHOLDER: no PSM mixer, no output)");
+            hex(setUpArgs_[2]) + "; DTX channel 1 bound");
         return iop::RpcResult{};
     });
     // 0x1494: set the output mode from +0, then shut the engine down (0x20C8) and initialise it
@@ -139,7 +139,7 @@ Ps2rnaIop::Ps2rnaIop(DtxServer& dtx, StreamJoints& joints, std::function<void(co
         frequency_ = word(std::span<const std::uint8_t>(b), 0);
         ++inits_;
         log("cri ps2rna: engine init, base frequency " + std::to_string(frequency_) + " Hz, output mode " +
-            std::to_string(mode_) + " (PLACEHOLDER: no SPU2 voices set up, no audio)");
+            std::to_string(mode_) + " (SPU2 output replaced by the host mixer)");
         put(b, 0, mode_);
         return iop::RpcResult{};
     });
