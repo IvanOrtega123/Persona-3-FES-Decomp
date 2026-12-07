@@ -56,6 +56,9 @@ add_subdirectory(runtime/memory)
 # Reference interpreter for the EE core: the oracle for the JIT (docs/interpreter.md).
 add_subdirectory(runtime/interpreter)
 
+# Vector units: control registers for now (docs/vu-architecture.md).
+add_subdirectory(runtime/vu)
+
 # EE kernel high-level emulation: syscall names, kernel services (docs/kernel-hle.md).
 add_subdirectory(compatibility/dma)
 add_subdirectory(compatibility/kernel)

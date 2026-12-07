@@ -118,6 +118,10 @@ records every file's LBA, including files inside the CVM archives, but the CVM a
 (header and ISO directory sectors) are not kept as files, and **Hypothesis:** the CRI file system
 reads those sectors. Serving them needs the extractor to preserve the non-file sectors of each CVM.
 
+**Observed:** the game's libcdvd binds DiskReady as 0x8000059C (0x00512C5C, error string
+`Libcdvd bind err CdDiskReady`), one word in (mode), one out; it is served like 0x8000059A
+(answer 2, complete), as Play! does.
+
 ## 6. Where the boot stops now
 
 **Observed** (`p3fes-run`, 1.31 M instructions, before the decision below): the call to DBCMAN
@@ -129,3 +133,9 @@ modules.
 code instead of emulating or rewriting the IRX modules (docs/function-replacement.md). libmc2 is
 replaced (docs/libmc2-replacement.md), so its thread and its DBCMAN sockets never start; the IRX
 modules stay "loaded, not executed".
+
+**Observed** (after the VU control registers and DiskReady 0x8000059C, 6.44 M instructions, one
+VBLANK): the game's sound initialisation (0x0010CC70) calls `sceSdRemoteInit` (0x00514AA8, named by
+its error string; the library identifies as `PsIIlibsdr  3100`), which binds server 0x80000701 of
+SDRDRV.IRX. Following the 2026-12-07 decision, libsdr and the sound libraries above it
+(0x0051F7F0 onwards) are the next EE libraries to replace natively.

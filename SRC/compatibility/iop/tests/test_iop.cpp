@@ -228,3 +228,21 @@ TEST_CASE("iop: pad manager opens port 0 and publishes double-buffered pad recor
 
     CHECK(!cmd({0x07, 0, 0}));                 // actuator direction: not modelled, says so
 }
+
+TEST_CASE("iop: DiskReady answers complete on both server ids the game's libcdvd uses")
+{
+    runtime::GuestMemory mem;
+    for (const auto id : {iop::kServerCdDiskReady, iop::kServerCdDiskReady2}) {
+        iop::CdvdStatusServer s(id);
+        iop::RpcCall c;
+        c.serverId = id;
+        c.sendAddr = 0x3000;
+        c.sendSize = 4;
+        c.recvAddr = 0x3100;
+        c.recvSize = 4;
+        mem.store32(0x3100, 0);
+        CHECK(s.call(mem, c).status == iop::RpcStatus::Done);
+        CHECK_EQ(mem.load32(0x3100), 2u);
+        CHECK_EQ(std::string(s.name()), std::string("cdvd-diskready"));
+    }
+}

@@ -67,8 +67,9 @@ struct Environment {
     // false if not handled. Empty: the instruction stops as Unimplemented.
     std::function<bool(std::uint32_t)> vu0CallMicro;
     // ctc2 to TPC, FBRST, VPU-STAT or CMSAR1, whose side effects (VU reset, starting VU1) belong
-    // to the VU modules. Return false if not handled. Empty: the instruction stops as Unimplemented.
-    std::function<bool(unsigned reg, std::uint32_t value)> vu0ControlWrite;
+    // to the VU modules. The handler updates the control registers itself (what a write keeps is
+    // register-specific). Return false if not handled. Empty: the instruction stops as Unimplemented.
+    std::function<bool(ee::Vu0State& vu0, unsigned reg, std::uint32_t value)> vu0ControlWrite;
 };
 
 struct Options {

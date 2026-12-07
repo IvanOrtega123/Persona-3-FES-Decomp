@@ -26,6 +26,9 @@ inline constexpr std::uint32_t kServerCdSCmd = 0x80000593u;
 inline constexpr std::uint32_t kServerCdNCmd = 0x80000595u;
 inline constexpr std::uint32_t kServerCdSearchFile = 0x80000597u;
 inline constexpr std::uint32_t kServerCdDiskReady = 0x8000059Au;
+// DiskReady as the game's libcdvd binds it (0x00512C5C, its error string names CdDiskReady): one
+// word in (mode), one word out. Play! serves 0x8000059A and 0x8000059C the same way.
+inline constexpr std::uint32_t kServerCdDiskReady2 = 0x8000059Cu;
 
 // First-fit allocator for IOP memory handed out by the iopheap server. The range is an HLE choice
 // (no IOP kernel or modules occupy IOP RAM here); allocations are 16-byte aligned.

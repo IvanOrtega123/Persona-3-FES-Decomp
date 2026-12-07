@@ -256,10 +256,9 @@ Outcome Cop2::run()
             case static_cast<unsigned>(Vu0Ctrl::FBRST):
             case static_cast<unsigned>(Vu0Ctrl::VPU_STAT):
             case static_cast<unsigned>(Vu0Ctrl::CMSAR1):
-                if (!env_.vu0ControlWrite || !env_.vu0ControlWrite(reg, value)) {
+                if (!env_.vu0ControlWrite || !env_.vu0ControlWrite(v_, reg, value)) {
                     return Outcome::unimplemented("ctc2 to a VU control register with side effects");
                 }
-                v_.ccr[reg] = value;
                 break;
             default: break; // reserved registers: writes ignored
             }

@@ -44,9 +44,9 @@ instruction limit each.
 
 ## Current result (SLES-55354)
 
-**Observed:** 1.43 M instructions with `--bindings sles55354`: crt0 → SDK init (kernel patches,
-thread 2) → SIF/RPC init → iopheap, CDVD → IOP reboot with IOPRP310 → 14 module loads → pad init →
-DBCMAN binds → native libmc2 init and port registration → graphics initialisation writes VIF1/VIF0
-FBRST (0x10003C10, 0x10003810) and GIF CTRL (0x10003000), then stops at a `ctc2` to a VU control
-register with side effects (0x004D8D74 in func_004D8D50): VU/VIF reset belongs to W5/W6. No VBLANK
-has been reached yet; the game has not asked for card information yet.
+**Observed:** 6.44 M instructions with `--bindings sles55354`, one VBLANK: crt0 → SDK init → SIF/RPC
+init → iopheap, CDVD → IOP reboot with IOPRP310 → 14 module loads → pad init → DBCMAN binds → native
+libmc2 init and port registration → graphics initialisation (VIF/GIF resets, VU resets through
+FBRST, GS privileged registers at 0x12000000–0x120000E0 written, tty `--->camera raster depth`) →
+CDVD init, S-commands and DiskReady (0x8000059C) → CRI file system messages (`### hdd fs get file
+object`) → stop at the bind to 0x80000701, the libsdr sound server (docs/iop-hle.md §6).

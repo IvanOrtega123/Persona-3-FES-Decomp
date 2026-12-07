@@ -202,7 +202,7 @@ RpcResult LoadFileServer::call(runtime::GuestMemory& ee, const RpcCall& c)
 
 const char* CdvdStatusServer::name() const noexcept
 {
-    return id_ == kServerCdInit ? "cdvd-init" : id_ == kServerCdDiskReady ? "cdvd-diskready" : "cdvd-?";
+    return id_ == kServerCdInit ? "cdvd-init" : (id_ == kServerCdDiskReady || id_ == kServerCdDiskReady2) ? "cdvd-diskready" : "cdvd-?";
 }
 
 RpcResult CdvdStatusServer::call(runtime::GuestMemory& ee, const RpcCall& c)
@@ -212,7 +212,7 @@ RpcResult CdvdStatusServer::call(runtime::GuestMemory& ee, const RpcCall& c)
         reply(ee, c, {1u, 0u, 0u, 0u});
         return {};
     }
-    if (id_ == kServerCdDiskReady) {
+    if (id_ == kServerCdDiskReady || id_ == kServerCdDiskReady2) {
         reply(ee, c, {2u}); // SCECdComplete
         return {};
     }

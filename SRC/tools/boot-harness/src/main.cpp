@@ -29,6 +29,7 @@
 #include "p3fes/runtime/elf_loader.hpp"
 #include "p3fes/runtime/guest_memory.hpp"
 #include "p3fes/symbols/symbol_file.hpp"
+#include "p3fes/vu/vu_control.hpp"
 
 #include <array>
 #include <chrono>
@@ -98,6 +99,12 @@ private:
     bool runNested(ee::EEState& state, std::uint32_t returnAddress);
     void raiseTimedInterrupts(std::uint64_t now);
     void writeReport(const std::string& stopReason, const std::string& stopDetail);
+    static interp::Environment environment()
+    {
+        interp::Environment env;
+        env.vu0ControlWrite = vu::controlWrite;
+        return env;
+    }
 
     Options opt_;
     std::ofstream logFile_;
@@ -158,7 +165,7 @@ bool Harness::runNested(ee::EEState& state, std::uint32_t returnAddress)
 {
     const ee::EEState* saved = executing_;
     executing_ = &state;
-    interp::Interpreter in(state, memory_);
+    interp::Interpreter in(state, memory_, environment());
     constexpr std::uint64_t kLimit = 50'000'000;
     const std::uint64_t start = state.retired;
     bool ok = false;
@@ -243,7 +250,7 @@ int Harness::run()
     sif_->registerServer(iop::kServerIopHeap, std::make_shared<iop::IopHeapServer>(iopHeap_, sif_->iopRam(), disc_));
     loadfile_ = std::make_shared<iop::LoadFileServer>(sif_->iopRam(), disc_, [this](const std::string& l) { log("sif: " + l); });
     sif_->registerServer(iop::kServerLoadFile, loadfile_);
-    for (const auto id : {iop::kServerCdInit, iop::kServerCdDiskReady})
+    for (const auto id : {iop::kServerCdInit, iop::kServerCdDiskReady, iop::kServerCdDiskReady2})
         sif_->registerServer(id, std::make_shared<iop::CdvdStatusServer>(id));
     sif_->registerServer(iop::kServerCdSCmd, std::make_shared<iop::CdvdSCmdServer>());
     pad_ = std::make_shared<iop::PadManager>(iop::kServerPad1);
@@ -276,7 +283,7 @@ int Harness::run()
 
     nextVblankStart_ = opt_.cyclesPerVblank;
     executing_ = &cpu_;
-    interp::Interpreter in(cpu_, memory_);
+    interp::Interpreter in(cpu_, memory_, environment());
     kernel_->setGuestCaller([this](ee::EEState& s, std::uint32_t ret) { return runNested(s, ret); });
 
     std::string stopReason = "instruction limit";

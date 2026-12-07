@@ -175,7 +175,8 @@ Shared core: `ps2_float.hpp`.
   generator's taps are unknown.
 * `ctc2`: vi1..vi15 keep 16 bits; status writes only the sticky bits 6..11; MAC is read-only; clip
   keeps 24 bits; R keeps 23 mantissa bits with the exponent of 1.0; CMSAR0 keeps 16 bits; reserved
-  registers ignore writes. TPC/FBRST/VPU-STAT/CMSAR1 go to `Environment::vu0ControlWrite`.
+  registers ignore writes. TPC/FBRST/VPU-STAT/CMSAR1 go to `Environment::vu0ControlWrite`, which
+  updates the control registers itself (docs/vu-architecture.md).
 * `bc2f/bc2t` read `Environment::cpcond2`; without it VU0 is never busy, which is exact while
   `vcallms` is not supported.
 
