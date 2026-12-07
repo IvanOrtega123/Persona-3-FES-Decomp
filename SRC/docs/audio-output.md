@@ -77,8 +77,11 @@ the IOP side's PSM mixer consumes it. The native `Ps2rnaIop` consumes it the sam
 on the host: see docs/cri-adx-replacement.md, section "Playback", for the observed PSM behaviour,
 the pacing and what is still a placeholder (pan, output setting).
 
-Not yet seen in a boot run: through 12G instructions the boot creates one stereo player (core 0)
-but has not started it.
+**Observed (boot run, 40G instructions, after bf99347):** the opening movie ends after 2,227
+frames; the game then sets the player's volume to 0, then 181, and starts it as 2 channels at
+24 kHz (the rate of `BGM/01.ADX`). Music plays in the capture from about 116 s of guest time to
+the end of the run, at RMS 600 to 2,000 per second with level 181 (gain 0.71), with one silent
+gap longer than 10 ms in 19.6 s. Which track it is was not identified from the log.
 
 ## Sound effects (not played)
 
