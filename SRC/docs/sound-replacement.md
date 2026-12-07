@@ -104,7 +104,9 @@ table: 4 Init, 5 SetParam, 9 SetAddr, 11 SetCoreAttr, 17 VoiceTrans, 19 VoiceTra
 | 1, 2 | functions on SKSOUND's track table (0x12B4, 0x1308), purpose unknown | stop |
 | other | -0x136 | yes |
 
-Tick count and modules other than 0 and 1 (SKSESQ is module 4 in the game) stop the run.
+Tick count and modules other than 0, 1 and 4 stop the run. The harness gives each module the
+arguments its first LOADFILE load received (the game passes `maxtrack=16` to SKSOUND and
+`maxentry=16` to SKHSYNTH).
 
 ### Module 1: SKHSYNTH (`compatibility/sk/hardware_synth`)
 
@@ -123,7 +125,8 @@ MODHSYN port through modhsyn export 6.
 |---|---|
 | Kind 0 table, subcommands 1–3 | yes (exact) |
 | Kind 0 subcommand 5 (attach a bank to a track) | bookkeeping yes; MODHSYN load PLACEHOLDER (assumed to succeed) |
-| Kinds 1–3 (drive the synthesizer) | stop: audio deferred |
+| Kind 2 subcommands 0–2 (two per-port bytes, meaning Unknown) | yes (exact) |
+| Kinds 1, 3 and kind 2 subcommands 0x1E, 0x1F, 0x70, 0x71 (reach MODHSYN) | stop: audio deferred |
 
 Subcommand 5 arguments are track, bank slot and a value. Tracks are SKSOUND's: SKSOUND keeps
 `maxtrack` track entries of 0x14 bytes (default 8, module argument `maxtrack=` 1–16; the game
@@ -148,6 +151,31 @@ track -1, bank 0, value 0 (2.12G instructions).
 
 **Observed boot use:** S/PDIF mode 0; effect mode 0x105 (hall, clear work area), delay 0x3C,
 feedback 0; effect depth 0x3C/0x3C; effect enable 1; master volume 0x7F/0x7F.
+
+### Module 4: SKSESQ (`compatibility/sk/se_sequencer`)
+
+The game loads `cdrom0:\LIB31\SKSESQ.IRX` ("StandardKit/Sound/SE_Seq_Player", PsIIsksesq 3100).
+DATA.CVM's `IRX_NEW/SKSESQ.IRX` is a different build and is not the one read here.
+
+**Fact (disassembly):** the handler 0x1100 dispatches kinds 0 → 0x0770, 1 → 0x0B44, 2 → 0x0CFC,
+3 → 0x0FE0, others -0x136. Module arguments: `maxtrack=` (player count) and `maxentry=`
+(sequence-data slots), both default 4, 1–16.
+
+Kind 0 subcommands 0 and 0xA register sequence data in a slot of 0xC bytes {flags |= 1, IOP
+address, size}; slot -1 = first slot with flags & 1 clear; full or out of range → -0x65; the
+result is the slot. Subcommand 5 attaches sequence data to a SKSOUND track: track -1 = SKSOUND
+export 16 (first free track); track in use (flags & 1) → -0xCA; slot without data → -0xC9; no free
+player → -0x65; MODSESQ export 6 failing → -0x192; on success the track's flags gain bit 0 and
+SKHSYNTH export 9 is called (negative → -0x66).
+
+| Part | Native |
+|---|---|
+| Kind 0 sequence-data table (subcommands 0, 0xA) | yes (exact) |
+| Kind 0 subcommand 5 (attach to a track) | bookkeeping yes; MODSESQ load PLACEHOLDER (assumed to succeed), player state at 0x1A0C not kept |
+| Kinds 1–3 | stop: audio deferred |
+
+**Observed boot use:** subcommand 0, slot -1, IOP 0x153240, size 0xF40 (2.12G instructions,
+right after the SKHSYNTH bank attach), then subcommand 5, track 0, slot 0.
 
 ## CRI ADX
 

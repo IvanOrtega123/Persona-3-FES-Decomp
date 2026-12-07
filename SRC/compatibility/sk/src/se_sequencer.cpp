@@ -1,0 +1,100 @@
+#include "p3fes/sk/se_sequencer.hpp"
+
+#include <cstdio>
+
+namespace p3fes::sk {
+
+using hle::HookOutcome;
+
+namespace {
+
+constexpr std::uint32_t kErrorUnknownCommand = 0xFFFFFECAu; // -0x136
+
+std::string describe(const char* what, std::uint32_t kind, const std::array<std::uint32_t, 6>& a)
+{
+    char b[200];
+    std::snprintf(b, sizeof b, "%s (kind %u: 0x%X, 0x%X, 0x%X, 0x%X, 0x%X, 0x%X)", what, kind, a[0], a[1], a[2], a[3],
+                  a[4], a[5]);
+    return b;
+}
+
+} // namespace
+
+SeSequencer::SeSequencer(unsigned maxEntry, unsigned players) : sequences_(maxEntry), players_(players, kFreePlayer) {}
+
+HookOutcome SeSequencer::command(std::uint32_t kind, const std::array<std::uint32_t, 6>& a, std::uint32_t& result,
+                                 Tracks* tracks, HardwareSynth* synth)
+{
+    if (kind >= 1 && kind <= 3)
+        return HookOutcome::stop(describe("Standard Kit: SE sequence player command not replaced (audio deferred)", kind, a));
+    if (kind != 0) {
+        result = kErrorUnknownCommand;
+        return HookOutcome::returned();
+    }
+    const std::uint32_t sub = a[0];
+    if (sub == 5) return attach(a, result, tracks, synth);
+    if (sub != 0 && sub != 0xA) {
+        result = kErrorUnknownCommand;
+        return HookOutcome::returned();
+    }
+    std::uint32_t slot = a[1];
+    if (slot == 0xFFFFFFFFu) { // 0x07F8: first slot whose flags & 1 are 0
+        slot = 0;
+        while (slot < sequences_.size() && (sequences_[slot].flags & 1u) != 0) ++slot;
+    }
+    if (slot >= sequences_.size()) { // 0x0848
+        result = kErrorNoSlot;
+        return HookOutcome::returned();
+    }
+    Sequence& s = sequences_[slot];
+    s.iop = a[2];
+    s.size = a[3];
+    s.flags |= 1u;
+    result = slot;
+    return HookOutcome::returned();
+}
+
+HookOutcome SeSequencer::attach(const std::array<std::uint32_t, 6>& a, std::uint32_t& result, Tracks* tracks,
+                               HardwareSynth* synth)
+{
+    if (!tracks || !synth)
+        return HookOutcome::stop(describe("Standard Kit: SE sequence attach needs SKSOUND's track table and SKHSYNTH",
+                                          0, a));
+    std::uint32_t track = a[1];
+    if (track == 0xFFFFFFFFu) track = tracks->firstFree(); // 0x08BC: SKSOUND export 16
+    if (track >= tracks->count()) {                       // 0x08D4
+        result = kErrorNoSlot;
+        return HookOutcome::returned();
+    }
+    const std::uint32_t oldFlags = tracks->flags(track); // 0x08E0: SKSOUND export 10
+    if (oldFlags & 1u) {
+        result = kErrorTrackBusy;
+        return HookOutcome::returned();
+    }
+    const std::uint32_t slot = a[2];
+    if (slot >= sequences_.size()) { // 0x0914
+        result = kErrorNoSlot;
+        return HookOutcome::returned();
+    }
+    if ((sequences_[slot].flags & 1u) == 0) { // 0x093C
+        result = kErrorNoData;
+        return HookOutcome::returned();
+    }
+    std::uint32_t player = 0; // 0x0968: first player holding -1
+    while (player < players_.size() && players_[player] != kFreePlayer) ++player;
+    if (player >= players_.size()) {
+        result = kErrorNoSlot;
+        return HookOutcome::returned();
+    }
+    // 0x0A0C: MODSESQ export 6. PLACEHOLDER: MODSESQ is not modelled; its result is taken as 0.
+    players_[player] = track;                  // 0x0AE8
+    tracks->setWords(track, slot, 0xA);        // 0x0AE4: SKSOUND export 11
+    tracks->setFlags(track, oldFlags | 1u);    // 0x0AF0: SKSOUND export 9
+    std::uint32_t synthResult = 0;             // 0x0B04: SKHSYNTH export 9 (kind 2)
+    const auto outcome = synth->portCommand(track, 2, 1, 1, synthResult, tracks);
+    if (outcome.action != hle::HookOutcome::Action::Return) return outcome;
+    result = static_cast<std::int32_t>(synthResult) < 0 ? kErrorSynth : track;
+    return HookOutcome::returned();
+}
+
+} // namespace p3fes::sk

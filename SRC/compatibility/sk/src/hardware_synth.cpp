@@ -28,8 +28,9 @@ HookOutcome HardwareSynth::command(std::uint32_t kind, const std::array<std::uin
     switch (kind) {
     case 0:
         return bank(a, result, tracks);
-    case 1:
     case 2:
+        return portCommand(a[0], a[1], a[2], a[3], result, tracks);
+    case 1:
     case 3:
         return HookOutcome::stop(describe("Standard Kit: hardware synthesizer command not replaced (audio deferred)", kind, a));
     default:
@@ -70,6 +71,36 @@ HookOutcome HardwareSynth::bank(const std::array<std::uint32_t, 6>& a, std::uint
     }
     b.flags |= sub;
     result = slot;
+    return HookOutcome::returned();
+}
+
+HookOutcome HardwareSynth::portCommand(std::uint32_t port, std::uint32_t sub, std::uint32_t x, std::uint32_t y,
+                                       std::uint32_t& result, Tracks* tracks)
+{
+    const std::array<std::uint32_t, 6> a{port, sub, x, y, 0, 0};
+    if (!tracks)
+        return HookOutcome::stop(describe("Standard Kit: synthesizer port command needs SKSOUND's track table (its "
+                                          "module arguments were not provided)",
+                                          2, a));
+    if (port >= tracks->count()) { // 0x0EB8
+        result = kErrorNoSlot;
+        return HookOutcome::returned();
+    }
+    if (sub > 2) {
+        if (sub == 0x1E || sub == 0x1F || sub == 0x70 || sub == 0x71)
+            return HookOutcome::stop(describe("Standard Kit: hardware synthesizer command not replaced (audio deferred)", 2, a));
+        result = kErrorUnknownCommand;
+        return HookOutcome::returned();
+    }
+    if (switches_.size() < tracks->count()) switches_.resize(tracks->count());
+    PortSwitches& p = switches_[port];
+    if (sub == 0) p.byte2 = x != 0; // 0x0F3C
+    if (sub == 1) p.byte3 = x != 0; // 0x0F80
+    if (sub == 2) {                 // 0x0FC0
+        p.byte2 = x != 0;
+        p.byte3 = y != 0;
+    }
+    result = 0;
     return HookOutcome::returned();
 }
 

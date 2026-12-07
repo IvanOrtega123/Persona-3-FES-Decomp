@@ -344,16 +344,11 @@ int Harness::run()
         game::sles55354::bindLibsdr(hooks_, *libsdr_);
         skFoundation_ = std::make_unique<sk::SoundFoundation>(libsdr_->libsd(), [this](const std::string& l) { log(l); },
                                                               std::span<const std::uint8_t>(sif_->iopRam()));
-        skFoundation_->setHardwareSynthArgs([this]() -> std::optional<std::string> {
-            // The first SKHSYNTH load is the resident one (Decision: a second load of the same
+        skFoundation_->setModuleArgs([this](std::string_view file) -> std::optional<std::string> {
+            // The first load of a module is the resident one (Decision: a second load of the same
             // library is assumed to fail to register, so its arguments do not count).
             for (const auto& mod : loadfile_->modules())
-                if (mod.found && mod.source.find("SKHSYNTH.IRX") != std::string::npos) return mod.args;
-            return std::nullopt;
-        });
-        skFoundation_->setSoundArgs([this]() -> std::optional<std::string> {
-            for (const auto& mod : loadfile_->modules())
-                if (mod.found && mod.source.find("SKSOUND.IRX") != std::string::npos) return mod.args;
+                if (mod.found && mod.source.find(file) != std::string::npos) return mod.args;
             return std::nullopt;
         });
         game::sles55354::bindStandardKit(*libsdr_, *skFoundation_);

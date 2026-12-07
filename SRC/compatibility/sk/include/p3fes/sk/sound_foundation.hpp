@@ -11,6 +11,7 @@
 #include "p3fes/audio/libsd.hpp"
 #include "p3fes/hle/function_hooks.hpp"
 #include "p3fes/sk/hardware_synth.hpp"
+#include "p3fes/sk/se_sequencer.hpp"
 #include "p3fes/sk/tracks.hpp"
 
 #include <cstdint>
@@ -18,6 +19,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 
 namespace p3fes::sk {
 
@@ -33,16 +35,16 @@ public:
     // The libsdr user command handler: reads the buffer at `buffer` and sets `result`.
     hle::HookOutcome command(runtime::GuestMemory& m, std::uint32_t buffer, std::uint32_t size, std::uint32_t& result);
 
-    // Module 1 (SKHSYNTH): the provider gives SKHSYNTH's module arguments as LOADFILE received them
-    // (first load), or nothing when SKHSYNTH was not loaded (then module 1 has no handler: -0x136).
-    // Asked once, at the first module 1 command.
-    void setHardwareSynthArgs(std::function<std::optional<std::string>()> provider) { hsynArgs_ = std::move(provider); }
-    [[nodiscard]] const HardwareSynth* hardwareSynth() const noexcept { return hsyn_ ? &*hsyn_ : nullptr; }
+    // The module arguments LOADFILE received for a Standard Kit module, by file name
+    // ("SKSOUND.IRX", "SKHSYNTH.IRX", "SKSESQ.IRX"; first load), or nothing when the module was not
+    // loaded. SKSOUND's size the track table (tracks.hpp); without them, commands that need the
+    // table stop. Module 1 (SKHSYNTH) and 4 (SKSESQ) have no handler (-0x136) when their module was
+    // not loaded. Each module is asked once, at its first use.
+    using ModuleArgs = std::function<std::optional<std::string>(std::string_view fileName)>;
+    void setModuleArgs(ModuleArgs provider) { moduleArgs_ = std::move(provider); }
 
-    // SKSOUND's own module arguments as LOADFILE received them; they size the track table
-    // (tracks.hpp). Asked once, when the table is first needed. Without a provider, or when it gives
-    // nothing, commands that need the table stop.
-    void setSoundArgs(std::function<std::optional<std::string>()> provider) { soundArgs_ = std::move(provider); }
+    [[nodiscard]] const HardwareSynth* hardwareSynth() const noexcept { return hsyn_ ? &*hsyn_ : nullptr; }
+    [[nodiscard]] const SeSequencer* seSequencer() const noexcept { return sesq_ ? &*sesq_ : nullptr; }
     [[nodiscard]] const Tracks* tracks() const noexcept { return tracks_ ? &*tracks_ : nullptr; }
 
 private:
@@ -53,9 +55,9 @@ private:
     audio::Libsd& sd_;
     std::function<void(const std::string&)> log_;
     std::span<const std::uint8_t> iopRam_;
-    std::function<std::optional<std::string>()> hsynArgs_;
+    ModuleArgs moduleArgs_;
     std::optional<HardwareSynth> hsyn_;
-    std::function<std::optional<std::string>()> soundArgs_;
+    std::optional<SeSequencer> sesq_;
     std::optional<Tracks> tracks_;
 };
 

@@ -95,7 +95,7 @@ TEST_CASE("sksound: maxtrack comes from SKSOUND's module arguments")
     CHECK_EQ(sk::countFromModuleArgs("", "maxtrack=", "SKSOUND"), 8u);
     CHECK_EQ(sk::countFromModuleArgs("maxtrack=16", "maxtrack=", "SKSOUND"), 16u);
     std::string warning;
-    CHECK_EQ(sk::countFromModuleArgs("thpri=40\0maxtrack=0"s, "maxtrack=", "SKSOUND", &warning), 8u);
+    CHECK_EQ(sk::countFromModuleArgs("thpri=40\0maxtrack=0"s, "maxtrack=", "SKSOUND", 8, &warning), 8u);
     CHECK_EQ(warning, std::string("SKSOUND: invalid maxtrack 0, set to default=8"));
 }
 
@@ -113,7 +113,12 @@ TEST_CASE("skhsynth: module 1 through SKSOUND's dispatch, with and without SKHSY
     };
     std::uint32_t r = 0;
     sk::SoundFoundation loaded(sd);
-    loaded.setHardwareSynthArgs([] { return std::optional<std::string>("maxentry=16"); });
+    std::optional<std::string> soundArgs;
+    loaded.setModuleArgs([&](std::string_view file) -> std::optional<std::string> {
+        if (file == "SKHSYNTH.IRX") return std::string("maxentry=16");
+        if (file == "SKSOUND.IRX") return soundArgs;
+        return std::nullopt;
+    });
     CHECK(returned(send(loaded, r)));
     CHECK_EQ(r, 0u);
     CHECK_EQ(loaded.hardwareSynth()->banks().size(), 16u);
@@ -123,13 +128,36 @@ TEST_CASE("skhsynth: module 1 through SKSOUND's dispatch, with and without SKHSY
     mem.store32(kBuf + 8, 5);
     mem.store32(kBuf + 12, 0xFFFFFFFF);
     CHECK(!returned(loaded.command(mem, kBuf, 0x40, r))); // no SKSOUND arguments: stop
-    loaded.setSoundArgs([] { return std::optional<std::string>("maxtrack=16"); });
+    soundArgs = "maxtrack=16";
     CHECK(returned(loaded.command(mem, kBuf, 0x40, r)));
     CHECK_EQ(r, 0u);
     CHECK_EQ(loaded.tracks()->count(), 16u);
     CHECK_EQ(loaded.tracks()->flags(0), 2u);
     sk::SoundFoundation absent(sd);
-    absent.setHardwareSynthArgs([] { return std::optional<std::string>(); });
+    absent.setModuleArgs([](std::string_view) { return std::optional<std::string>(); });
     CHECK(returned(send(absent, r)));
     CHECK_EQ(r, sk::kErrorUnknown);
+}
+
+TEST_CASE("skhsynth: kind 2 port bytes; port commands that reach MODHSYN stop")
+{
+    sk::HardwareSynth hs(2);
+    sk::Tracks tracks(2);
+    std::uint32_t r = 1;
+    CHECK(!returned(hs.command(2, {1, 0, 1, 0, 0, 0}, r))); // no track table: stop
+    CHECK(returned(hs.command(2, {1, 0, 5, 0, 0, 0}, r, &tracks)));
+    CHECK_EQ(r, 0u);
+    CHECK(hs.portSwitches()[1].byte2);
+    CHECK(!hs.portSwitches()[1].byte3);
+    CHECK(returned(hs.command(2, {1, 1, 1, 0, 0, 0}, r, &tracks)));
+    CHECK(hs.portSwitches()[1].byte3);
+    CHECK(returned(hs.command(2, {1, 2, 0, 0, 0, 0}, r, &tracks)));
+    CHECK(!hs.portSwitches()[1].byte2);
+    CHECK(!hs.portSwitches()[1].byte3);
+    CHECK(returned(hs.command(2, {2, 0, 0, 0, 0, 0}, r, &tracks))); // port out of range
+    CHECK_EQ(r, sk::HardwareSynth::kErrorNoSlot);
+    CHECK(returned(hs.command(2, {0, 3, 0, 0, 0, 0}, r, &tracks)));
+    CHECK_EQ(r, sk::kErrorUnknown);
+    CHECK(!returned(hs.command(2, {0, 0x1E, 0, 0, 0, 0}, r, &tracks)));
+    CHECK(!returned(hs.command(2, {0, 0x71, 0, 0, 0, 0}, r, &tracks)));
 }

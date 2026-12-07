@@ -37,20 +37,39 @@ HookOutcome SoundFoundation::command(runtime::GuestMemory& m, std::uint32_t buff
     // Handler at SKSOUND 0x00000D30: module number = byte 3 of the first word, & 0x7F.
     const unsigned module = (m.load32(buffer) >> 24) & 0x7F;
     if (module == 0) return module0(m, buffer, result);
-    if (module == 1 && hsynArgs_) {
-        if (!hsyn_) {
-            const auto args = hsynArgs_();
-            if (!args) {
-                result = kErrorUnknown; // SKSOUND 0x0D30: no handler registered for the module
-                return HookOutcome::returned();
-            }
-            std::string warning;
-            hsyn_.emplace(HardwareSynth::maxEntryFromArgs(*args, &warning));
-            if (log_ && !warning.empty()) log_(warning);
-        }
+    if ((module == 1 || module == 4) && moduleArgs_) {
         std::array<std::uint32_t, 6> a{};
         for (unsigned i = 0; i < 6; ++i) a[i] = m.load32(buffer + 8 + i * 4);
-        return hsyn_->command(m.load32(buffer + 4), a, result, trackTable());
+        const std::uint32_t kind = m.load32(buffer + 4);
+        std::string warning;
+        if (module == 1) {
+            if (!hsyn_) {
+                const auto args = moduleArgs_("SKHSYNTH.IRX");
+                if (!args) {
+                    result = kErrorUnknown; // SKSOUND 0x0D30: no handler registered for the module
+                    return HookOutcome::returned();
+                }
+                hsyn_.emplace(HardwareSynth::maxEntryFromArgs(*args, &warning));
+            }
+            if (log_ && !warning.empty()) log_(warning);
+            return hsyn_->command(kind, a, result, trackTable());
+        }
+        if (!sesq_) {
+            const auto args = moduleArgs_("SKSESQ.IRX");
+            if (!args) {
+                result = kErrorUnknown;
+                return HookOutcome::returned();
+            }
+            std::string warning2;
+            sesq_.emplace(SeSequencer::maxEntryFromArgs(*args, &warning), SeSequencer::playersFromArgs(*args, &warning2));
+            if (log_ && !warning2.empty()) log_(warning2);
+        }
+        if (log_ && !warning.empty()) log_(warning);
+        // SKSESQ imports SKHSYNTH; its attach calls SKHSYNTH directly.
+        if (!hsyn_) {
+            if (const auto hargs = moduleArgs_("SKHSYNTH.IRX")) hsyn_.emplace(HardwareSynth::maxEntryFromArgs(*hargs));
+        }
+        return sesq_->command(kind, a, result, trackTable(), hsyn_ ? &*hsyn_ : nullptr);
     }
     // On hardware SKHSYNTH and SKSESQ serve other modules (the game uses 1 and 4).
     std::string args;
@@ -60,10 +79,10 @@ HookOutcome SoundFoundation::command(runtime::GuestMemory& m, std::uint32_t buff
 
 Tracks* SoundFoundation::trackTable()
 {
-    if (!tracks_ && soundArgs_) {
-        if (const auto args = soundArgs_()) {
+    if (!tracks_ && moduleArgs_) {
+        if (const auto args = moduleArgs_("SKSOUND.IRX")) {
             std::string warning;
-            tracks_.emplace(countFromModuleArgs(*args, "maxtrack=", "SKSOUND", &warning));
+            tracks_.emplace(countFromModuleArgs(*args, "maxtrack=", "SKSOUND", 8, &warning));
             if (log_ && !warning.empty()) log_(warning);
         }
     }
