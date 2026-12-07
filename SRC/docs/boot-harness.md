@@ -7,8 +7,14 @@ original code needs. It is a research tool: it does not render, play audio or re
 
 ```
 p3fes-run <elf> [--symbols <symbol_addrs.txt>] [--max <instructions>] [--out <dir>]
-          [--cycles-per-vblank <n>] [--argv0 <path>] [--disc <extracted disc dir>] [--quiet]
+          [--cycles-per-vblank <n>] [--argv0 <path>] [--disc <extracted disc dir>]
+          [--bindings sles55354] [--memcard <folder>] [--quiet]
 ```
+
+* `--bindings sles55354`: bind the native replacements for the SLES-55354 executable
+  (docs/function-replacement.md). Without it every function runs as original code.
+* `--memcard`: the folder holding the memory card in slot 1 (created if missing; game save data,
+  keep it outside the repository). Without it no card is inserted.
 
 * `--disc`: the extracted disc tree (`P3FES-Extracted/disc`), served as `cdrom0:`. Without it every
   disc lookup fails and module loads answer KE_NOFILE.
@@ -21,7 +27,8 @@ p3fes-run <elf> [--symbols <symbol_addrs.txt>] [--max <instructions>] [--out <di
 
 Per step: raise due timed interrupts (VBLANK start/end; the pad manager publishes pad records at
 VBLANK start) → `Sif::pump()` → stop if the SIF is blocked → deliver pending interrupts or skip
-idle time → execute one instruction → hand `syscall` exceptions to the kernel. Nested guest calls
+idle time → run a native replacement if the PC is a bound entry (outside delay slots), otherwise
+execute one instruction → hand `syscall` exceptions to the kernel. Nested guest calls
 (interrupt handlers, custom syscalls) run until they return to the sentinel, with a 50 M
 instruction limit each.
 
@@ -37,6 +44,9 @@ instruction limit each.
 
 ## Current result (SLES-55354)
 
-**Observed:** 1.31 M instructions, crt0 → SDK init (kernel patches, thread 2) → SIF/RPC init →
-iopheap, CDVD → IOP reboot with IOPRP310 → 14 module loads → pad init → DBCMAN, then a stop at the
-bind to server 0x8000131C (no HLE yet). No VBLANK has been reached at that point.
+**Observed:** 1.43 M instructions with `--bindings sles55354`: crt0 → SDK init (kernel patches,
+thread 2) → SIF/RPC init → iopheap, CDVD → IOP reboot with IOPRP310 → 14 module loads → pad init →
+DBCMAN binds → native libmc2 init and port registration → graphics initialisation writes VIF1/VIF0
+FBRST (0x10003C10, 0x10003810) and GIF CTRL (0x10003000), then stops at a `ctc2` to a VU control
+register with side effects (0x004D8D74 in func_004D8D50): VU/VIF reset belongs to W5/W6. No VBLANK
+has been reached yet; the game has not asked for card information yet.

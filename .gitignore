@@ -6,6 +6,8 @@
 # anything derived from them that carries game bytes.
 
 # --- Local game data folders (never commit) -------------------------------
+# UserData/: saves and memory card folders written by the runtime (they hold game save data).
+/UserData/
 /GAME/
 /P3FES-Extracted/
 **/extracted/

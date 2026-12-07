@@ -60,3 +60,11 @@ add_subdirectory(runtime/interpreter)
 add_subdirectory(compatibility/dma)
 add_subdirectory(compatibility/kernel)
 add_subdirectory(compatibility/iop)
+
+# Native replacement of guest functions, and the EE libraries replaced that way
+# (docs/function-replacement.md, docs/libmc2-replacement.md).
+add_subdirectory(compatibility/hle)
+add_subdirectory(compatibility/libmc2)
+
+# Executable-specific bindings (game layer).
+add_subdirectory(game/sles55354)

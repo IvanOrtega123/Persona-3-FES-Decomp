@@ -54,6 +54,11 @@ the local disc, not yet under test), **Hypothesis**, **Unknown**, **Decision**.
   prints itself as 3.20; the RPC function number for the version is 0x80001363 (0x0051E5A0).
 * Hypothesis: 0x8000131C belongs to the same Sony DBC family, used by libmc2 (strings `libmc2`,
   `MC2SOCKET`, `sceDbc*` at 0x7C0800-0x7C0C00).
+* Observed: libmc2 (`PsIIlibmc2  3100`) runs the card file system on the EE and reaches MC2_S1.IRX
+  through DBCMAN socket commands; it is replaced natively (decision 2026-12-07,
+  `docs/libmc2-replacement.md`), so 0x8000131C/0x80001301 traffic no longer happens.
+* Observed: after libmc2 init, graphics initialisation resets VIF1, VIF0 and the GIF, then writes a
+  VU control register with `ctc2` (0x004D8D74): the current stop.
 * Unknown: the protocol of every DBCMAN/MC2 RPC function beyond the version call, the sound driver
   RPCs (SDRDRV, SKSOUND, CRI ADXI), and whether CRI CVFS reads CVM directory sectors directly.
 

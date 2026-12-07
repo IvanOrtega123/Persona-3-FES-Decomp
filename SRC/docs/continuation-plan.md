@@ -108,6 +108,11 @@ is HLE at the EE library function (e.g. `sceCdRead`, `scePadRead`) via the funct
 protocol is not documented enough. No R3000 IOP CPU is emulated unless a service proves impossible
 otherwise; that would be recorded as a decision.
 
+**Decided 2026-12-07 (owner):** for services behind Sony-only drivers (memory card through
+DBCMAN/MC2_S1, sound), replace the **EE libraries** linked into the game at their entry points
+(`compatibility/hle`, docs/function-replacement.md), not the IRX modules. Done for libmc2
+(docs/libmc2-replacement.md); the sound libraries follow when the boot reaches them.
+
 Services, in expected boot order:
 
 1. Module loading (`sceSifLoadModule`): record which IRX are requested. **Changed (done):** loads
@@ -212,4 +217,5 @@ M2–M4 run on the interpreter; M5 is the first point where AGENTS.md's JIT clai
   first (`build-instructions.md`).
 * Whether a USA executable or the Metrowerks toolchain is available for §4.2; otherwise verification
   stays structural.
-* Confirm the two proposed decisions above: no matching-decomp track (§2), SIF-RPC-level IOP HLE (W4).
+* Confirm the proposed decision above: no matching-decomp track (§2). ~~IOP drivers~~ **Decided
+  2026-12-07: replace the EE libraries natively** (W4, docs/function-replacement.md).

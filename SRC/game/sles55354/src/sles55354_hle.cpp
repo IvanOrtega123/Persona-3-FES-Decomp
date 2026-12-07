@@ -1,0 +1,60 @@
+#include "p3fes/game/sles55354_hle.hpp"
+
+#include <cstdio>
+
+namespace p3fes::game::sles55354 {
+
+namespace {
+
+std::string at(const char* what, std::uint32_t a)
+{
+    char b[96];
+    std::snprintf(b, sizeof b, "%s at 0x%08X", what, a);
+    return b;
+}
+
+} // namespace
+
+void bindLibmc2(hle::FunctionHooks& hooks, libmc2::Libmc2& mc)
+{
+    using libmc2::Libmc2;
+    auto bind = [&](std::uint32_t a, const char* name, hle::HookOutcome (Libmc2::*fn)(ee::EEState&, runtime::GuestMemory&)) {
+        hooks.add(a, name, [&mc, fn](ee::EEState& s, runtime::GuestMemory& m) { return (mc.*fn)(s, m); });
+    };
+    auto stopAt = [&](std::uint32_t a, const char* what) { hooks.add(a, what, Libmc2::notReplaced(at(what, a))); };
+
+    // Replaced: the entry points the game calls (call sites in docs/libmc2-replacement.md).
+    bind(0x00515328, "libmc2 init", &Libmc2::init);
+    bind(0x005155A8, "libmc2 register port", &Libmc2::registerPort);
+    bind(0x00515938, "libmc2 get info (request 2)", &Libmc2::getInfo);
+    bind(0x005159F8, "libmc2 get entry (request 0xE)", &Libmc2::getEntry);
+    bind(0x00515BA8, "libmc2 read file (request 5)", &Libmc2::readFile);
+    bind(0x00515F08, "libmc2 write file (request 6)", &Libmc2::writeFile);
+    bind(0x00516028, "libmc2 create file (request 7)", &Libmc2::createFile);
+    bind(0x00516338, "libmc2 make directory (request 0xB)", &Libmc2::makeDirectory);
+    // The internal poll both public check functions (0x00516B40 no-wait, 0x00516B68 wait) call;
+    // they stay original code.
+    bind(0x00516A98, "libmc2 poll", &Libmc2::poll);
+
+    // Present but not replaced: reaching one stops the run.
+    stopAt(0x005154D0, "libmc2 end");
+    stopAt(0x00515638, "libmc2 unregister port (Hypothesis)");
+    stopAt(0x005156B8, "libmc2 synchronous DBCMAN call (purpose unknown)");
+    stopAt(0x00515768, "libmc2 thread setting (purpose unknown)");
+    stopAt(0x005157A0, "libmc2 thread setting (purpose unknown)");
+    stopAt(0x005157D8, "libmc2 request 3 (format, Hypothesis)");
+    stopAt(0x00515888, "libmc2 request 4 (purpose unknown)");
+    stopAt(0x00515AF8, "libmc2 request 0x64 (purpose unknown)");
+    stopAt(0x00515CC8, "libmc2 request 0x20 (purpose unknown)");
+    stopAt(0x00515DE8, "libmc2 request 0x21 (purpose unknown)");
+    stopAt(0x00516120, "libmc2 request 8 (purpose unknown)");
+    stopAt(0x00516208, "libmc2 request 0xA (purpose unknown)");
+    stopAt(0x00516430, "libmc2 request 0xC (purpose unknown)");
+    stopAt(0x00516530, "libmc2 request 0xD (purpose unknown)");
+    stopAt(0x00516630, "libmc2 request 9 (two paths, purpose unknown)");
+    stopAt(0x00516748, "libmc2 request 0xF (purpose unknown)");
+    // The library thread never starts (init is replaced); guard its entry anyway.
+    stopAt(0x00516838, "libmc2 thread");
+}
+
+} // namespace p3fes::game::sles55354

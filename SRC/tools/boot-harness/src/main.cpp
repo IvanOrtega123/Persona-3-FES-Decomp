@@ -2,7 +2,8 @@
 // kernel HLE, and records what the code needs (docs/boot-harness.md).
 //
 //   p3fes-run <elf> [--symbols <symbol_addrs.txt>] [--max <instructions>] [--out <dir>]
-//             [--cycles-per-vblank <n>] [--argv0 <path>] [--disc <extracted disc dir>] [--quiet]
+//             [--cycles-per-vblank <n>] [--argv0 <path>] [--disc <extracted disc dir>]
+//             [--bindings sles55354] [--memcard <folder>] [--quiet]
 //
 // This is a research instrument, not the game runtime: timing is "one retired instruction = one
 // cycle", VBLANK is the only interrupt source, and every hardware register access goes to the
@@ -13,6 +14,8 @@
 
 #include "p3fes/ee/ee_state.hpp"
 #include "p3fes/elf/elf32.hpp"
+#include "p3fes/game/sles55354_hle.hpp"
+#include "p3fes/hle/function_hooks.hpp"
 #include "p3fes/interp/interpreter.hpp"
 #include "p3fes/iop/pad.hpp"
 #include "p3fes/iop/servers.hpp"
@@ -22,6 +25,7 @@
 #include "p3fes/kernel/kernel.hpp"
 #include "p3fes/kernel/timers.hpp"
 #include "p3fes/kernel/syscall_names.hpp"
+#include "p3fes/libmc2/libmc2.hpp"
 #include "p3fes/runtime/elf_loader.hpp"
 #include "p3fes/runtime/guest_memory.hpp"
 #include "p3fes/symbols/symbol_file.hpp"
@@ -58,6 +62,8 @@ struct Options {
     // PAL field rate 50 Hz at the EE clock of 294.912 MHz (EE User's Manual): 5,898,240 cycles.
     std::uint64_t cyclesPerVblank = 5'898'240;
     std::string argv0 = "cdrom0:\\SLES_553.54;1";
+    std::string bindings;           // native replacements to bind: "sles55354" or empty (none)
+    std::filesystem::path memcard;  // folder of the memory card in slot 1; empty: no card
     bool quiet = false;
 };
 
@@ -112,6 +118,8 @@ private:
     iop::IopHeap iopHeap_{0x00100000u, 0x001F0000u};
     std::shared_ptr<iop::LoadFileServer> loadfile_;
     std::shared_ptr<iop::PadManager> pad_;
+    hle::FunctionHooks hooks_;
+    std::unique_ptr<libmc2::Libmc2> libmc2_;
     ee::EEState cpu_{};
     std::uint64_t nextVblankStart_ = 0;
     std::uint64_t nextVblankEnd_ = 0;
@@ -160,6 +168,14 @@ bool Harness::runNested(ee::EEState& state, std::uint32_t returnAddress)
             break;
         }
         notePc(state);
+        if (!hooks_.empty()) {
+            hle::HookOutcome ho;
+            if (const auto* h = hooks_.run(state, memory_, ho)) {
+                if (ho.action == hle::HookOutcome::Action::Return) continue;
+                log("interrupt handler: native replacement " + h->name + " stopped: " + ho.detail);
+                break;
+            }
+        }
         const auto r = in.step();
         if (r.ok()) continue;
         if (r.reason == interp::StopReason::Exception && r.exception == ee::ExcCode::Sys) {
@@ -236,6 +252,21 @@ int Harness::run()
     sif_->registerServer(iop::kServerDbcman, std::make_shared<iop::DbcmanServer>());
     for (const auto id : iop::kServerDbcmanExtra) sif_->registerServer(id, std::make_shared<iop::DbcmanServer>(id));
 
+    // Native replacements of EE libraries linked into the executable (docs/function-replacement.md).
+    if (opt_.bindings == "sles55354") {
+        libmc2::Libmc2Config mc;
+        if (!opt_.memcard.empty()) {
+            std::filesystem::create_directories(opt_.memcard);
+            mc.slot1 = opt_.memcard;
+        }
+        mc.log = [this](const std::string& l) { log(l); };
+        libmc2_ = std::make_unique<libmc2::Libmc2>(std::move(mc));
+        game::sles55354::bindLibmc2(hooks_, *libmc2_);
+        log("bound " + std::to_string(hooks_.all().size()) + " native replacements for SLES-55354");
+    } else if (!opt_.bindings.empty()) {
+        throw std::invalid_argument("unknown bindings " + opt_.bindings);
+    }
+
     // The state the EE kernel leaves for a program started by ExecPS2: kernel mode, COP0-2 usable,
     // INTC/DMAC lines unmasked, interrupts off until the program's own `ei`. Assumed, see
     // docs/boot-harness.md.
@@ -294,6 +325,23 @@ int Harness::run()
             break;
         }
         notePc(cpu_);
+        if (!hooks_.empty()) {
+            hle::HookOutcome ho;
+            const std::uint32_t caller = cpu_.r(31).u32(0);
+            const hle::Hook* h = nullptr;
+            try {
+                h = hooks_.run(cpu_, memory_, ho);
+            } catch (const std::exception& e) {
+                ho = hle::HookOutcome::stop(std::string("guest memory access failed: ") + e.what());
+                h = hooks_.find(cpu_.pc);
+            }
+            if (h != nullptr) {
+                if (ho.action == hle::HookOutcome::Action::Return) continue;
+                stopReason = "native replacement";
+                stopDetail = h->name + ": " + ho.detail + " (return address " + where(caller) + ")";
+                break;
+            }
+        }
         const auto r = in.step();
         if (r.ok()) continue;
         if (r.reason == interp::StopReason::Exception && r.exception == ee::ExcCode::Sys) {
@@ -401,6 +449,16 @@ void Harness::writeReport(const std::string& stopReason, const std::string& stop
         w.endObject();
     }
     w.endArray();
+    w.key("native_replacements_called").beginArray();
+    for (const auto& [a, h] : hooks_.all()) {
+        if (h.calls == 0) continue;
+        w.beginObject();
+        w.key("address").value(hex32(a));
+        w.key("name").value(h.name);
+        w.key("calls").value(h.calls);
+        w.endObject();
+    }
+    w.endArray();
     w.key("functions_entered_in_order").beginArray();
     for (const auto& [pc, at] : firstEntries_) {
         w.beginObject();
@@ -434,6 +492,8 @@ int main(int argc, char** argv)
             else if (a == "--cycles-per-vblank") o.cyclesPerVblank = std::stoull(next());
             else if (a == "--argv0") o.argv0 = next();
             else if (a == "--disc") o.disc = next();
+            else if (a == "--bindings") o.bindings = next();
+            else if (a == "--memcard") o.memcard = next();
             else if (a == "--quiet") o.quiet = true;
             else throw std::invalid_argument("unknown option " + a);
         }
@@ -441,7 +501,7 @@ int main(int argc, char** argv)
         return h.run();
     } catch (const std::exception& e) {
         std::cerr << "error: " << e.what() << "\nusage: p3fes-run <elf> [--symbols <file>] [--max <n>] [--out <dir>] "
-                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--quiet]\n";
+                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--quiet]\n";
         return 1;
     }
 }

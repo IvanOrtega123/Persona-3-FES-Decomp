@@ -120,8 +120,12 @@ reads those sectors. Serving them needs the extractor to preserve the non-file s
 
 ## 6. Where the boot stops now
 
-**Observed** (`p3fes-run`, 1.31 M instructions): the call to DBCMAN 0x80001301 (CreateSocket),
-made by a thread the game starts at 0x00516838. Serving it faithfully means reproducing DBCMAN's
-socket and link tables, which are filled by device connections reported by PADMAN/MC2_S1/SIO2D,
-which are Sony-only modules as well. How to provide these proprietary modules (native rewrite,
-IOP interpreter running the original IRX, or HLE of the EE libraries) is an open decision.
+**Observed** (`p3fes-run`, 1.31 M instructions, before the decision below): the call to DBCMAN
+0x80001301 (CreateSocket), made by libmc2's thread (entry 0x00516838). Serving it faithfully means
+reproducing DBCMAN's socket and link tables and the MC2_S1 card protocol behind them, all Sony-only
+modules.
+
+**Decision (owner, 2026-12-07):** replace the game's EE libraries that use these drivers with native
+code instead of emulating or rewriting the IRX modules (docs/function-replacement.md). libmc2 is
+replaced (docs/libmc2-replacement.md), so its thread and its DBCMAN sockets never start; the IRX
+modules stay "loaded, not executed".
