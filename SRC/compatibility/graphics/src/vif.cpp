@@ -22,8 +22,34 @@ runtime::U128 GifUnit::read(const runtime::MmioAccess& a)
     switch (a.paddr & 0xF0u) {
     case 0x00: return {ctrl_ & 0x8u, 0};
     case 0x10: return {mode_, 0};
-    default: return {0, 0}; // GIF_STAT and the rest: idle (Decision, see gif_unit.hpp)
+    case 0x20: // GIF_STAT
+    {
+        // FQC (28:24): PATH3 data waiting behind a mask fills the 16-quadword FIFO.
+        const auto fqc = static_cast<std::uint32_t>(std::min<std::size_t>(held_.size(), 16u));
+        return {(mode_ & 1u) | (m3p_ ? 2u : 0u) | (mode_ & 4u) | (ctrl_ & 8u) | (fqc << 24), 0};
     }
+    default: return {0, 0}; // the rest: idle (Decision, see gif_unit.hpp)
+    }
+}
+
+void GifUnit::receive(std::span<const runtime::U128> qwords)
+{
+    if (path3Masked()) held_.insert(held_.end(), qwords.begin(), qwords.end());
+    else paths_[2].consume(qwords);
+}
+
+void GifUnit::releasePath3()
+{
+    if (path3Masked() || held_.empty()) return;
+    const auto held = std::move(held_);
+    held_.clear();
+    paths_[2].consume(held);
+}
+
+void GifUnit::setPath3MaskedByVif(bool masked)
+{
+    m3p_ = masked;
+    releasePath3();
 }
 
 void GifUnit::write(const runtime::MmioAccess& a, runtime::U128 value)
@@ -32,11 +58,16 @@ void GifUnit::write(const runtime::MmioAccess& a, runtime::U128 value)
     switch (a.paddr & 0xF0u) {
     case 0x00:
         ctrl_ = v;
-        if (v & 1u)
+        if (v & 1u) {
             for (auto& p : paths_) p.reset();
+            held_.clear();
+        }
         if ((v & 8u) && !unsupported_) unsupported_ = "GIF_CTRL.PSE (pause) set; transfers are not paused";
         break;
-    case 0x10: mode_ = v; break;
+    case 0x10:
+        mode_ = v & 5u; // M3R, IMT
+        releasePath3();
+        break;
     default: break;
     }
 }
@@ -155,7 +186,10 @@ void Vif1::start(std::uint32_t code)
     case 0x03: base_ = imm & 0x3FFu; break;
     case 0x04: itops_ = imm & 0x3FFu; break;
     case 0x05: mode_ = imm & 3u; break;
-    case 0x06: mskPath3_ = (imm & 0x8000u) != 0; break;
+    case 0x06:
+        mskPath3_ = (imm & 0x8000u) != 0;
+        gif_.setPath3MaskedByVif(mskPath3_);
+        break;
     case 0x07: mark_ = imm; break;
     case 0x10: case 0x11: case 0x13: break; // FLUSHE/FLUSH/FLUSHA: nothing is in flight
     case 0x14: skip("MSCAL"); break;

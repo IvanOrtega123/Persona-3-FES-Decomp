@@ -76,3 +76,25 @@ TEST_CASE("gif unit: GIF_CTRL reset drops a half-read packet; DMA feeds PATH3")
     CHECK(gif.path(3).betweenTags());
     CHECK_EQ(gs.reg(graphics::gsreg::FogCol), 7u);
 }
+
+TEST_CASE("gif unit: MSKPATH3 shows in GIF_STAT.M3P and holds PATH3 data until unmasked")
+{
+    graphics::GsCore gs;
+    graphics::GifUnit gif(gs);
+    graphics::Vif1 vif(gif);
+    graphics::Vif1::Fifo fifo(vif);
+    const runtime::MmioAccess stat{graphics::kGifRegBase + 0x20, graphics::kGifRegBase + 0x20, 4};
+    // As SLES-55354 does at 0x004D6704: sq 0x06008000 to the VIF1 FIFO, then poll GIF_STAT bit 1.
+    fifo.write({graphics::kVif1FifoBase, graphics::kVif1FifoBase, 16}, words(vifcode(0x06, 0, 0x8000), 0, 0, 0));
+    CHECK_EQ(gif.read(stat).lo & 2u, 2u);
+    gif.receive(std::vector<U128>{U128{1 | (1ull << 15) | (1ull << 60), 0xE}, U128{9, graphics::gsreg::FogCol}});
+    CHECK_EQ(gs.reg(graphics::gsreg::FogCol), 0u);
+    CHECK_EQ(gif.path3Held(), 2u);
+    CHECK_EQ((gif.read(stat).lo >> 24) & 0x1Fu, 2u); // FQC
+    gif.write({graphics::kGifRegBase + 0x10, graphics::kGifRegBase + 0x10, 4}, {4, 0}); // GIF_MODE.IMT
+    CHECK_EQ(gif.read(stat).lo & 0xFu, 6u);
+    vif.word(vifcode(0x06, 0, 0)); // unmask
+    CHECK_EQ(gif.read(stat).lo & 2u, 0u);
+    CHECK_EQ(gs.reg(graphics::gsreg::FogCol), 9u);
+    CHECK_EQ(gif.read(stat).lo >> 24, 0u);
+}

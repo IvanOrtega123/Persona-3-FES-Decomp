@@ -122,7 +122,21 @@ writes when CYCLE.WL > CL), so skipped commands keep the stream in step. MPG dat
 micro memory held in `Vif1` (moved to runtime/vu when VU1 exists). DIRECT/DIRECTHL quadwords go to
 GIF PATH2. UNPACK, MSCAL/MSCALF/MSCNT and the VIFcode interrupt bit are counted in `skipped()`
 and the first one is reported; nothing pretends they ran. VIF1_STAT and GIF_STAT read 0 (idle):
-everything is processed as it arrives (**Decision**).
+everything is processed as it arrives (**Decision**), except PATH3 masking below.
+
+**PATH3 masking** (GIF_MODE.M3R, VIF1 MSKPATH3): GIF_STAT reports M3R/M3P/IMT/PSE and FQC. While
+PATH3 is masked, GIF DMA data is held in order (FQC = held quadwords, at most 16) and goes to the
+GS when the mask clears. **Observed (SLES-55354, func_004D6590):** the game masks PATH3 by a 16-byte
+store to the VIF1 FIFO, polls GIF_STAT.M3P, starts a GIF chain, polls GIF_STAT.FQC != 0, then starts
+a VIF1 chain whose MSKPATH3 releases PATH3. Without M3P/FQC the boot spun there from ~2.135G
+instructions. **Decision:** the GIF DMA itself completes at once instead of stalling on a full FIFO.
+
+A+D writes to register address 0x7F are ignored silently: **Observed** as packet padding in this
+game; no register exists there. Other unknown addresses are reported.
+
+**Observed in a 3.0G-instruction boot (2026-12-07):** 75 VIF1 chains (167k quadwords), 17,294
+PATH2 tags, 232 PATH3 tags, 5,961 primitives assembled; VIF1 skipped 5,500 UNPACKs and 2,750
+MSCALFs (VU1 work); the main thread then waits on a semaphore each frame (syscall 0x32).
 
 ## Observed GS traffic (SLES-55354)
 

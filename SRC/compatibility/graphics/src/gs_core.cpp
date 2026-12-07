@@ -107,6 +107,8 @@ std::uint16_t GsCore::attributes() const noexcept
 void GsCore::writeRegister(std::uint8_t a, std::uint64_t v)
 {
     if (gsreg::name(a) == nullptr) {
+        // Observed (SLES-55354): A+D writes to 0x7F pad packets; no register there, no effect.
+        if (a == 0x7F) return;
         note("GS register " + hex(a) + " (no such general register) written with " + hex(v));
         return;
     }
