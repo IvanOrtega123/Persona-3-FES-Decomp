@@ -213,5 +213,6 @@ path and a VU1 interpreter, the next graphics step.
 programs (200k instruction pairs) and 2,781 XGKICKs gave 8,343 PATH1 tags. The draw tally now
 shows textured, blended triangle strips reading the movie buffer at TBP 0x2E80 (22 per frame
 buffer) and PSMT4 textures at 0x32A0-0x3600 into both frame buffers, and the display dump at 3.3G
-shows the Koei logo animation on the displayed frame. **Unknown:** the frame is greyer than the
-uploaded movie frame; a fade (vertex colour/alpha) is likely but not checked against a reference.
+shows the Koei logo animation on the displayed frame. The frame is greyer than the
+uploaded movie frame: the project owner confirmed the Koei movie fades in (2026-12-07), which
+matches.
