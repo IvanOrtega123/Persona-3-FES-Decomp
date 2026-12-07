@@ -217,3 +217,8 @@ buffer) and PSMT4 textures at 0x32A0-0x3600 into both frame buffers, and the dis
 shows the Koei logo animation on the displayed frame. The frame is greyer than the
 uploaded movie frame: the project owner confirmed the Koei movie fades in (2026-12-07), which
 matches.
+
+**Observed (2026-12-07, boot to 14G with VU1 and bilinear filtering):** the displayed frame shows
+the Atlus logo fading in at 6.0G and the P3 opening movie at 10.5G and 13.9G, both drawn by VU1
+through the software GS. By 14G: 4,369 VU1 programs, 12,159 PATH1 / 196,455 PATH2 / 59,287 PATH3
+tags, 87,991 primitives. No GS, GIF or VU1 unsupported behaviour was reported.
