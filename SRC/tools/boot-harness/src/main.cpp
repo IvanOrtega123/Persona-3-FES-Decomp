@@ -322,7 +322,8 @@ int Harness::run()
         sdr.log = [this](const std::string& l) { log(l); };
         libsdr_ = std::make_unique<libsdr::Libsdr>(std::move(sdr));
         game::sles55354::bindLibsdr(hooks_, *libsdr_);
-        skFoundation_ = std::make_unique<sk::SoundFoundation>(libsdr_->libsd(), [this](const std::string& l) { log(l); });
+        skFoundation_ = std::make_unique<sk::SoundFoundation>(libsdr_->libsd(), [this](const std::string& l) { log(l); },
+                                                              std::span<const std::uint8_t>(sif_->iopRam()));
         game::sles55354::bindStandardKit(*libsdr_, *skFoundation_);
         log("bound " + std::to_string(hooks_.all().size()) + " native replacements for SLES-55354");
     } else if (!opt_.bindings.empty()) {
@@ -548,6 +549,14 @@ void Harness::writeReport(const std::string& stopReason, const std::string& stop
             w.endObject();
         }
         w.endArray();
+        // SPU2 sound memory as the voice transfers left it (no playback reads it yet).
+        const auto spu = libsdr_->libsd().soundMemory();
+        std::uint64_t nonzero = 0;
+        for (const auto b : spu) nonzero += b != 0;
+        w.key("sound_memory").beginObject();
+        w.key("bytes_transferred").value(libsdr_->libsd().bytesTransferred());
+        w.key("nonzero_bytes").value(nonzero);
+        w.endObject();
     }
     w.key("functions_entered_in_order").beginArray();
     for (const auto& [pc, at] : firstEntries_) {

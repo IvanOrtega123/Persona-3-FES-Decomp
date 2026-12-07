@@ -12,7 +12,9 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
+#include <vector>
 
 namespace p3fes::audio {
 
@@ -60,7 +62,25 @@ public:
 
     static constexpr std::uint32_t kSpuRamSize = 2u * 1024 * 1024; // SPU2 sound memory, bytes
 
+    // sceSdVoiceTrans (ps2sdk voice.c, reference only). Implemented: DMA write (mode 0,
+    // SD_TRANS_WRITE | SD_TRANS_MODE_DMA), IOP memory -> sound memory. The channel is masked to 0/1
+    // as libsd does. The hardware moves whole 64-byte blocks (block count (size + 63) / 64 in the
+    // DMA register), so that many bytes are copied from `iop`, which must hold them; `result` is
+    // `size` as passed, what libsd returns. Decision: the transfer completes inside the call (no
+    // DMA timing), so the channel is never busy. Reads, IO mode and a range past the end of sound
+    // memory are errors here (libsd would truncate high address bits; not modelled).
+    Error voiceTrans(std::int16_t channel, std::uint16_t mode, std::span<const std::uint8_t> iop, std::uint32_t spuAddr,
+                     std::uint32_t size, std::int32_t& result);
+    // sceSdVoiceTransStatus with flag 1 (wait): 1 once the channel's transfer is complete, which is
+    // always the case here. Flag 0 (poll) is an error: its completion-flag handshake is not modelled.
+    Error voiceTransStatus(std::int16_t channel, std::int16_t flag, std::uint32_t& result) const;
+    // SPU2 sound memory (2 MB), as the transfers left it.
+    [[nodiscard]] std::span<const std::uint8_t> soundMemory() const noexcept { return spuRam_; }
+    [[nodiscard]] std::uint64_t bytesTransferred() const noexcept { return transferred_; }
+
 private:
+    std::vector<std::uint8_t> spuRam_ = std::vector<std::uint8_t>(kSpuRamSize);
+    std::uint64_t transferred_ = 0;
     std::map<std::uint16_t, std::uint16_t> params_;
     std::map<std::uint16_t, std::uint32_t> switches_;
     std::map<std::uint16_t, std::uint32_t> addrs_;

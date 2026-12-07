@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <string>
 
 namespace p3fes::sk {
@@ -22,7 +23,9 @@ constexpr std::uint32_t kErrorUnknown = 0xFFFFFECAu;
 
 class SoundFoundation {
 public:
-    explicit SoundFoundation(audio::Libsd& sd, std::function<void(const std::string&)> log = {});
+    // `iopRam`: the HLE IOP RAM, the source of voice transfers (empty: they stop).
+    explicit SoundFoundation(audio::Libsd& sd, std::function<void(const std::string&)> log = {},
+                             std::span<const std::uint8_t> iopRam = {});
 
     // The libsdr user command handler: reads the buffer at `buffer` and sets `result`.
     hle::HookOutcome command(runtime::GuestMemory& m, std::uint32_t buffer, std::uint32_t size, std::uint32_t& result);
@@ -33,6 +36,7 @@ private:
 
     audio::Libsd& sd_;
     std::function<void(const std::string&)> log_;
+    std::span<const std::uint8_t> iopRam_;
 };
 
 } // namespace p3fes::sk

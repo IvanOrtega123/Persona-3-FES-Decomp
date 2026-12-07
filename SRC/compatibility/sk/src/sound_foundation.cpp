@@ -24,8 +24,9 @@ std::uint16_t effectDepth(std::uint32_t v) { return static_cast<std::uint16_t>((
 
 } // namespace
 
-SoundFoundation::SoundFoundation(audio::Libsd& sd, std::function<void(const std::string&)> log)
-    : sd_(sd), log_(std::move(log))
+SoundFoundation::SoundFoundation(audio::Libsd& sd, std::function<void(const std::string&)> log,
+                                 std::span<const std::uint8_t> iopRam)
+    : sd_(sd), log_(std::move(log)), iopRam_(iopRam)
 {
 }
 
@@ -59,8 +60,21 @@ HookOutcome SoundFoundation::module0(runtime::GuestMemory& m, std::uint32_t buff
             return HookOutcome::returned();
         }
         return HookOutcome::stop("Standard Kit: tick count requested; SKSOUND's timer is not modelled");
-    case 10: // 0x00000A00: voice transfer (sceSdVoiceTrans then wait), from IOP memory
-        return HookOutcome::stop("Standard Kit: voice transfer to sound memory not replaced");
+    case 10: { // 0x00000A00: voice transfer from IOP memory, buffer {channel, IOP address, SPU address, size}
+        // SKSOUND: VoiceTrans(channel (sign-extended 16 bits), mode 0 = DMA write, iop, spu, size);
+        // if that is >= 0, VoiceTransStatus(channel, 1) waits; the result is VoiceTrans's.
+        const auto channel = static_cast<std::int16_t>(a[0] & 0xFFFFu);
+        const std::uint32_t iop = a[1], spu = a[2], bytes = a[3];
+        if (iop >= iopRam_.size()) return HookOutcome::stop(text("Standard Kit: voice transfer from outside IOP RAM, address", iop));
+        std::int32_t r = 0;
+        audio::Libsd::Error e;
+        if ((e = sd_.voiceTrans(channel, 0, iopRam_.subspan(iop), spu, bytes, r))) return fail(e);
+        std::uint32_t done = 0;
+        if ((e = sd_.voiceTransStatus(channel, 1, done))) return fail(e);
+        if (log_) log_(text("Standard Kit: voice transfer to sound memory, bytes", bytes) + text(" at SPU", spu));
+        result = static_cast<std::uint32_t>(r);
+        return HookOutcome::returned();
+    }
     default:
         result = kErrorUnknown;
         return HookOutcome::returned();

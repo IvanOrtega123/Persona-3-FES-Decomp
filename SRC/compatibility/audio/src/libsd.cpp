@@ -1,5 +1,6 @@
 #include "p3fes/audio/libsd.hpp"
 
+#include <algorithm>
 #include <cstdio>
 
 namespace p3fes::audio {
@@ -146,6 +147,31 @@ Libsd::Error Libsd::setEffectAttr(unsigned core, const EffectAttr& attr)
     if (core > 1) return text("libsd: effect attributes for invalid core", core);
     if ((attr.mode & 0xFF) > 9 || (attr.mode & ~0x1FFu) != 0) return text("libsd: invalid effect mode", attr.mode);
     effect_[core] = attr;
+    return std::nullopt;
+}
+
+Libsd::Error Libsd::voiceTrans(std::int16_t channel, std::uint16_t mode, std::span<const std::uint8_t> iop,
+                              std::uint32_t spuAddr, std::uint32_t size, std::int32_t& result)
+{
+    (void)channel; // libsd masks it to 0/1; both channels behave alike here (no busy state)
+    constexpr std::uint16_t kModeIo = 8, kWrite = 0;
+    if ((mode & kModeIo) != 0) return text("libsd: voice transfer in IO mode not modelled, mode", mode);
+    if ((mode & 3u) != kWrite) return text("libsd: voice transfer other than a DMA write, mode", mode);
+    const std::uint64_t bytes = (static_cast<std::uint64_t>(size) + 63u) / 64u * 64u;
+    if (spuAddr >= kSpuRamSize || bytes > kSpuRamSize - spuAddr)
+        return text("libsd: voice transfer past the end of sound memory, SPU address", spuAddr);
+    if (bytes > iop.size()) return text("libsd: voice transfer source outside IOP memory, size", size);
+    std::copy_n(iop.begin(), static_cast<std::ptrdiff_t>(bytes), spuRam_.begin() + spuAddr);
+    transferred_ += bytes;
+    result = static_cast<std::int32_t>(size);
+    return std::nullopt;
+}
+
+Libsd::Error Libsd::voiceTransStatus(std::int16_t channel, std::int16_t flag, std::uint32_t& result) const
+{
+    (void)channel;
+    if (flag != 1) return text("libsd: voice transfer status poll (flag 0) not modelled, flag", static_cast<std::uint16_t>(flag));
+    result = 1;
     return std::nullopt;
 }
 

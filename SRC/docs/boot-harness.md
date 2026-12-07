@@ -24,7 +24,8 @@ p3fes-run <elf> [--symbols <symbol_addrs.txt>] [--max <instructions>] [--out <di
 * `--argv0` defaults to `cdrom0:\SLES_553.54;1`, what the BIOS passes to a disc boot.
 * Outputs in `--out`: `boot-run.log` (kernel, SIF, tty lines, stop reason) and `boot-run.json`
   (schema `p3fes.boot-run/1`: stop reason and PC, syscall counts, threads, IOP modules, RPC server
-  statistics, distinct MMIO accesses with their first PC, functions in order of first entry).
+  statistics, distinct MMIO accesses with their first PC, functions in order of first entry; with
+  the sound bindings also `libsdr_commands` and `sound_memory` (bytes transferred, non-zero bytes)).
 
 ## Loop
 
@@ -77,3 +78,9 @@ sound code allocates IOP memory with iopheap function 4 (`sceSifAllocSysMemory`,
 stop at 2.08 G instructions, 352 VBLANKs, 96 CD reads: the libsdr remote call for the Standard Kit
 voice transfer into sound memory (called from 0x0051FE00), a stop the native sound replacement
 already declares (docs/sound-replacement.md). Serving it needs a model of SPU2 sound memory.
+
+**Observed (voice transfer served, 2026-12-07):** 312 voice transfers (mostly 0x1000 bytes) fill
+SPU2 sound memory from 0x5010 to 0x145CA0: 1,273,408 bytes, 1,155,356 of them non-zero (report
+field `sound_memory`). Next stop at 2.12 G instructions, 360 VBLANKs: Standard Kit module 1
+(SKHSYNTH, the hardware synthesizer), kind 0, sent by 0x0051FEB0 (buffer: +0 0x01000000, +4 0,
++8.. five arguments). Serving it means reading SKHSYNTH.IRX (and the MODHSYN driver below it).

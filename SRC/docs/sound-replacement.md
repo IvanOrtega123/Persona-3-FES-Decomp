@@ -81,6 +81,16 @@ table: 4 Init, 5 SetParam, 9 SetAddr, 11 SetCoreAttr, 17 VoiceTrans, 19 VoiceTra
 - Module 0 (0x0E20, registered by SKSOUND itself): kind at +4, arguments from +8. Kinds 0, 1 return
   0; 2 = settings (0x0A64); 3 = tick count when +0xC is 0 (0x0D08); 10 = voice transfer (0x0A00:
   VoiceTrans channel, write, IOP address, SPU address, size, then wait); others -0x136.
+- Voice transfer (kind 10, native since 2026-12-07). **Fact:** the game's 0x0051FE00 fills +8
+  channel, +0xC IOP address, +0x10 SPU address, +0x14 size. SKSOUND 0x0A00 calls
+  `sceSdVoiceTrans(channel (16-bit), 0 = DMA write, iop, spu, size)` and, when that is ≥ 0,
+  `sceSdVoiceTransStatus(channel, 1)` (wait); its result is VoiceTrans's. The native libsd model now
+  holds the 2 MB SPU2 sound memory: a DMA write copies whole 64-byte blocks ((size + 63) / 64, the
+  block count libsd programs) from the HLE IOP RAM and returns `size` as passed (ps2sdk `voice.c`,
+  reference only). **Decision:** transfers complete inside the call, so the wait returns 1 at once.
+  Reads, IO mode, the status poll (flag 0) and ranges past the end of either memory stop the run
+  (libsd would truncate high SPU address bits; not modelled). The sound memory is filled but nothing
+  plays from it yet (PLACEHOLDER: no voices, no output).
 - Settings (subcommand at +0xC, arguments from +0x10):
 
 | Sub | libsd calls | Native |
@@ -94,7 +104,7 @@ table: 4 Init, 5 SetParam, 9 SetAddr, 11 SetCoreAttr, 17 VoiceTrans, 19 VoiceTra
 | 1, 2 | functions on SKSOUND's track table (0x12B4, 0x1308), purpose unknown | stop |
 | other | -0x136 | yes |
 
-Tick count, voice transfer and modules other than 0 (SKHSYNTH, SKSESQ; the game uses modules 1 and
+Tick count and modules other than 0 (SKHSYNTH, SKSESQ; the game uses modules 1 and
 4) stop the run.
 
 **Observed boot use:** S/PDIF mode 0; effect mode 0x105 (hall, clear work area), delay 0x3C,
