@@ -109,6 +109,18 @@ public:
     };
     [[nodiscard]] const std::map<std::uint64_t, UploadTarget>& uploadTargets() const noexcept { return uploads_; }
 
+    // Primitives drawn, grouped by what they draw into and from (diagnostics: which buffers a
+    // frame is built in). Pixels counts the fragments that reached the frame buffer.
+    struct DrawGroup {
+        PrimType type = PrimType::Point;
+        bool textured = false, blended = false;
+        std::uint32_t fbp = 0, fbw = 0; // FRAME.FBP in blocks (x32), FBW
+        std::uint32_t fpsm = 0;         // FRAME.PSM field
+        std::uint32_t tbp = 0, tbw = 0, tpsm = 0; // TEX0 when textured
+        std::uint64_t primitives = 0, pixels = 0;
+    };
+    [[nodiscard]] const std::map<std::uint64_t, DrawGroup>& drawGroups() const noexcept { return draws_; }
+
 private:
     struct Transfer {
         bool active = false;
@@ -126,6 +138,7 @@ private:
     void localToHost();
     void queueVertex(std::uint64_t xyz, bool fog, bool kick);
     void note(std::string what);
+    void noteDraw(const GsPrimitive& p, std::uint64_t pixels);
     [[nodiscard]] std::uint16_t attributes() const noexcept;
     // gs_raster.cpp
     void loadClut(std::uint64_t tex0);
@@ -151,6 +164,7 @@ private:
     std::function<void(const GsPrimitive&)> primitiveListener_;
     std::optional<std::string> unsupported_;
     std::map<std::uint64_t, UploadTarget> uploads_;
+    std::map<std::uint64_t, DrawGroup> draws_;
 };
 
 } // namespace p3fes::graphics

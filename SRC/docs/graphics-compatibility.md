@@ -153,7 +153,9 @@ see `boot-run.json` → `graphics` for what a run fed through.
 Research instrument. At each given instruction count `p3fes-run` writes `<out>/gs-<n>/gsmem.bin`
 (the 4 MB local memory, little-endian words), one BMP per buffer that host → local transfers
 wrote colour pixels into (`GsCore::uploadTargets()`: bounding rectangle per DBP/DBW/DPSM), and
-`displayN.bmp` for each read circuit PMODE enables (DISPFB/DISPLAY, unscaled, no merge). Indexed
+`displayN.bmp` for each read circuit PMODE enables (DISPFB/DISPLAY, unscaled, no merge), and
+`draws.txt`: the privileged display registers and every primitive drawn so far grouped by FRAME
+(FBP/FBW/PSM) and TEX0 (TBP/TBW/PSM), with primitive and pixel counts (`GsCore::drawGroups()`). Indexed
 buffers are skipped (no CLUT lookup yet). The images come from the user's own disc: they stay
 in the gitignored output folder.
 
@@ -161,8 +163,7 @@ in the gitignored output folder.
 the game itself (func_00193620, BITBLT of 16-pixel PSMCT32 columns) land in a 640×448 PSMCT32
 buffer at BP 0x2E80, BW 10; the dumps at 3.2G and 3.8G show the Koei logo animation correctly
 de-swizzled, which also confirms the PSMCT32 layout and host → local path on real data. The
-displayed framebuffer is still empty: the game draws the movie texture onto it as a sprite, and
-there is no rasteriser yet.
+displayed framebuffer is still black: see the observation under Rasteriser.
 
 ## Rasteriser (`gs_raster.cpp`)
 
@@ -183,4 +184,14 @@ not the renderer.
 | Coverage | integer sample positions, top-left rule (**Decision**; not yet compared with hardware/PCSX2 output) |
 
 Tests (`tests/test_raster.cpp`): sprite coverage and scissor, DECAL texturing, alpha blend, two
-triangles sharing an edge with no gap or overlap, Z GEQUAL, T8 through a CSM1 CLUT.
+triangles sharing an edge with no gap or overlap, Z GEQUAL, T8 through a CSM1 CLUT, draw-group tally.
+
+**Observed (2026-12-07, boot to 3.4G with the rasteriser on):** DISPFB1/2 both read FBP 0, FBW 10
+(DBY 1 on circuit 2, the interlaced field). Every primitive the GIF delivered up to then is an
+untextured, unblended sprite: 3,920 into FBP 0 and 4,040 into FBP 0x1400 (both BW 10, PSMCT32,
+together ~130M pixels) plus one 1024-wide clear. They are the double-buffer clears; the displayed
+frame is opaque black (0x80000000 everywhere). No textured primitive reads the movie buffer at
+0x2E80. Meanwhile VIF1 skipped 2,781 MSCALF and 5,562 UNPACK. **Hypothesis:** the movie quad (and
+the rest of the game's drawing) is built by a VU1 microprogram from UNPACKed data and sent with
+XGKICK on PATH1 (0 PATH1 tags so far, as expected with no VU1); confirming it needs the VIF1 UNPACK
+path and a VU1 interpreter, the next graphics step.

@@ -135,3 +135,20 @@ TEST_CASE("raster: T8 texture through a CSM1 CLUT loaded on TEX0 (CLD 1)")
     gs.writeRegister(gsreg::Xyz2, xyz(1, 1));
     CHECK_EQ(px(gs, 0, 0), 0x80ABCDEFu);
 }
+
+TEST_CASE("raster: draw groups tally primitives and pixels by FRAME and TEX0")
+{
+    GsCore gs;
+    setup(gs);
+    gs.writeRegister(gsreg::Prim, 6);
+    gs.writeRegister(gsreg::Xyz2, xyz(0, 0));
+    gs.writeRegister(gsreg::Xyz2, xyz(4, 2));
+    gs.writeRegister(gsreg::Xyz2, xyz(0, 0));
+    gs.writeRegister(gsreg::Xyz2, xyz(1, 1));
+    CHECK_EQ(gs.drawGroups().size(), 1u);
+    const auto& g = gs.drawGroups().begin()->second;
+    CHECK_EQ(g.primitives, 2u);
+    CHECK_EQ(g.pixels, 9u);
+    CHECK_EQ(g.fbw, 1u);
+    CHECK(!g.textured);
+}

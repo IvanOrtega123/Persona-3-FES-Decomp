@@ -668,7 +668,25 @@ void Harness::dumpGs()
                                       static_cast<std::uint32_t>((fb >> 43) & 0x7FF), w, h));
         list += " " + name;
     }
-    log("gs dump at " + std::to_string(cpu_.retired) + ": " + dir.string() + ":" + list);
+    // Draw groups (FRAME / TEX0 per primitive) and the display registers, as text.
+    {
+        std::ofstream t(dir / "draws.txt", std::ios::binary);
+        char line[256];
+        for (unsigned r = 0; r < 15; ++r) {
+            std::snprintf(line, sizeof line, "display reg %u = 0x%016llX\n", r,
+                          static_cast<unsigned long long>(gs_->display(r)));
+            t << line;
+        }
+        for (const auto& [key, g] : gsCore_->drawGroups()) {
+            std::snprintf(line, sizeof line,
+                          "prim %u tme %d abe %d fbp 0x%04X fbw %u fpsm 0x%02X tbp 0x%04X tbw %u tpsm 0x%02X: %llu prims, %llu px\n",
+                          static_cast<unsigned>(g.type), g.textured ? 1 : 0, g.blended ? 1 : 0, g.fbp, g.fbw, g.fpsm,
+                          g.tbp, g.tbw, g.tpsm, static_cast<unsigned long long>(g.primitives),
+                          static_cast<unsigned long long>(g.pixels));
+            t << line;
+        }
+    }
+    log("gs dump at " + std::to_string(cpu_.retired) + ": " + dir.string() + ":" + list + " draws.txt");
 }
 
 void Harness::writeReport(const std::string& stopReason, const std::string& stopDetail)

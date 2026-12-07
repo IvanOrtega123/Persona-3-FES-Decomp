@@ -99,6 +99,32 @@ void GsCore::note(std::string what)
     if (!unsupported_) unsupported_ = std::move(what);
 }
 
+void GsCore::noteDraw(const GsPrimitive& p, std::uint64_t pixels)
+{
+    const unsigned ctx = (p.attributes >> 9) & 1u;
+    const std::uint64_t frame = regs_[gsreg::Frame_1 + ctx], tex0 = regs_[gsreg::Tex0_1 + ctx];
+    DrawGroup g;
+    g.type = p.type;
+    g.textured = ((p.attributes >> 4) & 1u) != 0;
+    g.blended = ((p.attributes >> 6) & 1u) != 0;
+    g.fbp = static_cast<std::uint32_t>(frame & 0x1FF) * 32u;
+    g.fbw = static_cast<std::uint32_t>((frame >> 16) & 0x3F);
+    g.fpsm = static_cast<std::uint32_t>((frame >> 24) & 0x3F);
+    if (g.textured) {
+        g.tbp = static_cast<std::uint32_t>(tex0 & 0x3FFF);
+        g.tbw = static_cast<std::uint32_t>((tex0 >> 14) & 0x3F);
+        g.tpsm = static_cast<std::uint32_t>((tex0 >> 20) & 0x3F);
+    }
+    const std::uint64_t key = static_cast<std::uint64_t>(g.type) | (std::uint64_t{g.textured} << 3) |
+                              (std::uint64_t{g.blended} << 4) | (std::uint64_t{g.fbp >> 5} << 5) |
+                              (std::uint64_t{g.fbw} << 14) | (std::uint64_t{g.fpsm} << 20) |
+                              (std::uint64_t{g.tbp} << 26) | (std::uint64_t{g.tbw} << 40) |
+                              (std::uint64_t{g.tpsm} << 46);
+    auto [it, inserted] = draws_.try_emplace(key, g);
+    ++it->second.primitives;
+    it->second.pixels += pixels;
+}
+
 std::uint16_t GsCore::attributes() const noexcept
 {
     const std::uint64_t src = (regs_[gsreg::PrModeCont] & 1u) ? regs_[gsreg::Prim] : regs_[gsreg::PrMode];
@@ -167,7 +193,9 @@ void GsCore::queueVertex(std::uint64_t xyz, bool fog, bool kick)
         p.vertices = queue_;
         p.vertexCount = need;
         ++primitives_;
+        const std::uint64_t before = pixels_;
         if (rasterise_) rasterise(p);
+        noteDraw(p, pixels_ - before);
         if (primitiveListener_) primitiveListener_(p);
     }
     switch (type) {
