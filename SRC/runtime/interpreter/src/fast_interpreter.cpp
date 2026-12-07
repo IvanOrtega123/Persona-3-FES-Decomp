@@ -5,6 +5,12 @@
 
 #include <cstring>
 
+#if defined(_MSC_VER)
+#define P3FES_FORCE_INLINE __forceinline
+#else
+#define P3FES_FORCE_INLINE inline __attribute__((always_inline))
+#endif
+
 namespace p3fes::interp {
 
 using mips::Op;
@@ -13,7 +19,9 @@ namespace {
 
 constexpr std::uint8_t kMem = 1u << 0;    // load or store: check the address for MMIO first
 constexpr std::uint8_t kEffect = 1u << 1; // the slice ends after it (COP0, ctc2, vcallms)
-constexpr std::uint8_t kFast = 1u << 2;   // executed by FastInterpreter::execute's own switch
+constexpr std::uint8_t kFast = 1u << 2;   // has a case in FastInterpreter::fastStep
+constexpr std::uint8_t kSlotOp = 1u << 3; // has a delay slot (the reference path stops it inside one)
+constexpr std::uint8_t kLikelyOp = 1u << 4; // branch-likely
 
 bool fastOp(Op op) noexcept
 {
@@ -46,6 +54,8 @@ std::uint8_t classify(const mips::Instruction& insn) noexcept
     if ((flags & mips::kCop0) != 0 || insn.op == Op::Ctc2 || insn.op == Op::Vcallms || insn.op == Op::Vcallmsr)
         kind |= kEffect;
     if (fastOp(insn.op)) kind |= kFast;
+    if ((flags & mips::kDelaySlot) != 0) kind |= kSlotOp;
+    if ((flags & mips::kLikely) != 0) kind |= kLikelyOp;
     return kind;
 }
 
@@ -83,10 +93,8 @@ void CodeCache::removeStop(std::uint32_t address)
     stops_[address >> 7] &= ~(1u << ((address >> 2) & 31u));
 }
 
-const CodeCache::Entry& CodeCache::lookup(std::uint32_t pc)
+const CodeCache::Entry& CodeCache::refill(std::uint32_t pc, std::uint32_t word)
 {
-    std::uint32_t word = 0;
-    std::memcpy(&word, rdram_ + pc, 4);
     const std::uint32_t pageIndex = pc / (kPageWords * 4u);
     const std::uint32_t slot = (pc / 4u) % kPageWords;
     auto& page = pages_[pageIndex];
@@ -120,13 +128,18 @@ FastInterpreter::Slice FastInterpreter::run(std::uint64_t budget)
 {
     Slice slice;
     if (budget == 0) budget = 1;
+    ee::EEState& s = s_;
+    std::uint64_t executed = 0;
+    std::uint64_t fast = 0;
+    std::uint32_t lastPc = 0;
+    Op lastOp = Op::Invalid;
+    bool lastFast = false;
     for (;;) {
-        const std::uint32_t pc = s_.pc;
-        const bool first = slice.executed == 0;
+        const std::uint32_t pc = s.pc;
         if (pc >= runtime::kRdramSize || (pc & 3u) != 0) {
-            if (!first) {
+            if (executed != 0) {
                 slice.end = SliceEnd::OutsideCache;
-                return slice;
+                break;
             }
             // Outside the cache: one reference step per slice (it also raises fetch faults).
             ++slow_;
@@ -135,53 +148,66 @@ FastInterpreter::Slice FastInterpreter::run(std::uint64_t budget)
             slice.end = slice.result.ok() ? SliceEnd::AfterEffect : SliceEnd::Stopped;
             return slice;
         }
-        if (!first) {
-            if (slice.executed >= budget) {
+        if (executed != 0) {
+            if (executed >= budget) {
                 slice.end = SliceEnd::Budget;
-                return slice;
+                break;
             }
-            if (cache_.isStop(pc) || (extraStop_ && *extraStop_ == pc && s_.inDelaySlot == 0)) {
+            if (cache_.isStop(pc) || (extraStop_ && *extraStop_ == pc && s.inDelaySlot == 0)) {
                 slice.end = SliceEnd::Stop;
-                return slice;
+                break;
             }
         }
         const CodeCache::Entry& e = cache_.lookup(pc);
+        const mips::Instruction& i = e.insn;
         bool effect = (e.kind & kEffect) != 0;
         if ((e.kind & kMem) != 0) {
-            const std::uint32_t addr = static_cast<std::uint32_t>(s_.gpr[e.insn.rs].ud[0]) +
-                                       static_cast<std::uint32_t>(e.insn.simm);
-            if (isMmio(addr) || isMmio(addr & ~15u)) {
-                if (!first) {
+            const std::uint32_t addr = static_cast<std::uint32_t>(s.gpr[i.rs].ud[0]) + static_cast<std::uint32_t>(i.simm);
+            if (addr >= runtime::kRdramSize && (isMmio(addr) || isMmio(addr & ~15u))) {
+                if (executed != 0) {
                     slice.end = SliceEnd::BeforeMmio;
-                    return slice;
+                    break;
                 }
                 effect = true;
             }
         }
-        if (!first && tracePos_ != nullptr) trace_[(*tracePos_)++ & (trace_.size() - 1)] = pc;
-        slice.result = execute(e, effect);
-        ++slice.executed;
+        if (executed != 0 && tracePos_ != nullptr) trace_[(*tracePos_)++ & (trace_.size() - 1)] = pc;
+        ++executed;
+        if (!effect && (e.kind & kFast) != 0 && ((e.kind & kSlotOp) == 0 || s.inDelaySlot == 0) && fastStep(i, e.kind)) {
+            ++fast;
+            lastPc = pc;
+            lastOp = i.op;
+            lastFast = true;
+            continue;
+        }
+        ++slow_;
+        slice.result = ref_.execute(i);
+        lastFast = false;
         if (!slice.result.ok()) {
             slice.end = SliceEnd::Stopped;
-            return slice;
+            break;
         }
         if (effect) {
             slice.end = SliceEnd::AfterEffect;
-            return slice;
+            break;
         }
     }
+    fast_ += fast;
+    slice.executed = executed;
+    if (lastFast) {
+        slice.result = StepResult{};
+        slice.result.pc = lastPc;
+        slice.result.op = lastOp;
+    }
+    return slice;
 }
 
-StepResult FastInterpreter::execute(const CodeCache::Entry& e, bool& effect)
+// The fast path. Returns false, having changed nothing, when the instruction needs the reference
+// path (a misaligned or non-RAM access); otherwise it has executed it exactly as
+// Interpreter::execute() would.
+P3FES_FORCE_INLINE bool FastInterpreter::fastStep(const mips::Instruction& i, std::uint8_t kind)
 {
-    const mips::Instruction& i = e.insn;
     ee::EEState& s = s_;
-    if ((e.kind & kFast) == 0 || (s.inDelaySlot != 0 && i.has(mips::kDelaySlot))) {
-        ++slow_;
-        (void)effect;
-        return ref_.execute(i);
-    }
-
     const std::uint32_t pc = s.pc;
     ee::GuestGpr* g = s.gpr;
     const std::uint64_t a = g[i.rs].ud[0];
@@ -199,7 +225,7 @@ StepResult FastInterpreter::execute(const CodeCache::Entry& e, bool& effect)
     std::uint32_t target = 0;
     auto branch = [&](bool taken) {
         target = pc + 4u + (static_cast<std::uint32_t>(i.simm) << 2);
-        flow = taken ? Flow::Taken : (i.has(mips::kLikely) ? Flow::LikelyNotTaken : Flow::NotTaken);
+        flow = taken ? Flow::Taken : ((kind & kLikelyOp) != 0 ? Flow::LikelyNotTaken : Flow::NotTaken);
     };
     // Host pointer for a RAM access of `size` bytes, or nullptr (misaligned, MMIO, unmapped: the
     // reference path raises the exception or talks to the device).
@@ -210,10 +236,6 @@ StepResult FastInterpreter::execute(const CodeCache::Entry& e, bool& effect)
         if (t.region == runtime::Region::Rdram) return rdram_ + t.offset;
         if (t.region == runtime::Region::Scratchpad) return scratchpad_ + t.offset;
         return nullptr;
-    };
-    auto slow = [&]() {
-        ++slow_;
-        return ref_.execute(i);
     };
 
     switch (i.op) {
@@ -295,24 +317,24 @@ StepResult FastInterpreter::execute(const CodeCache::Entry& e, bool& effect)
     case Op::Jr: flow = Flow::Taken; target = rs32; break;
     case Op::Jalr: flow = Flow::Taken; target = rs32; rd = pc + 8u; break;
 
-    case Op::Lb: { const auto* p = ram(addr, 1); if (!p) return slow(); rt = static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int8_t>(*p))); break; }
-    case Op::Lbu: { const auto* p = ram(addr, 1); if (!p) return slow(); rt = *p; break; }
-    case Op::Lh: { const auto* p = ram(addr, 2); if (!p) return slow(); std::int16_t v; std::memcpy(&v, p, 2); rt = static_cast<std::uint64_t>(static_cast<std::int64_t>(v)); break; }
-    case Op::Lhu: { const auto* p = ram(addr, 2); if (!p) return slow(); std::uint16_t v; std::memcpy(&v, p, 2); rt = v; break; }
-    case Op::Lw: { const auto* p = ram(addr, 4); if (!p) return slow(); std::uint32_t v; std::memcpy(&v, p, 4); rt = sext32(v); break; }
-    case Op::Lwu: { const auto* p = ram(addr, 4); if (!p) return slow(); std::uint32_t v; std::memcpy(&v, p, 4); rt = v; break; }
-    case Op::Ld: { const auto* p = ram(addr, 8); if (!p) return slow(); std::uint64_t v; std::memcpy(&v, p, 8); rt = v; break; }
-    case Op::Lq: { const auto* p = ram(addr & ~15u, 16); if (!p) return slow(); std::memcpy(g[i.rt].ud, p, 16); break; }
-    case Op::Sb: { auto* p = ram(addr, 1); if (!p) return slow(); *p = static_cast<std::uint8_t>(b); break; }
-    case Op::Sh: { auto* p = ram(addr, 2); if (!p) return slow(); const auto v = static_cast<std::uint16_t>(b); std::memcpy(p, &v, 2); break; }
-    case Op::Sw: { auto* p = ram(addr, 4); if (!p) return slow(); const auto v = static_cast<std::uint32_t>(b); std::memcpy(p, &v, 4); break; }
-    case Op::Sd: { auto* p = ram(addr, 8); if (!p) return slow(); std::memcpy(p, &b, 8); break; }
-    case Op::Sq: { auto* p = ram(addr & ~15u, 16); if (!p) return slow(); std::memcpy(p, g[i.rt].ud, 16); break; }
+    case Op::Lb: { const auto* p = ram(addr, 1); if (!p) return false; rt = static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int8_t>(*p))); break; }
+    case Op::Lbu: { const auto* p = ram(addr, 1); if (!p) return false; rt = *p; break; }
+    case Op::Lh: { const auto* p = ram(addr, 2); if (!p) return false; std::int16_t v; std::memcpy(&v, p, 2); rt = static_cast<std::uint64_t>(static_cast<std::int64_t>(v)); break; }
+    case Op::Lhu: { const auto* p = ram(addr, 2); if (!p) return false; std::uint16_t v; std::memcpy(&v, p, 2); rt = v; break; }
+    case Op::Lw: { const auto* p = ram(addr, 4); if (!p) return false; std::uint32_t v; std::memcpy(&v, p, 4); rt = sext32(v); break; }
+    case Op::Lwu: { const auto* p = ram(addr, 4); if (!p) return false; std::uint32_t v; std::memcpy(&v, p, 4); rt = v; break; }
+    case Op::Ld: { const auto* p = ram(addr, 8); if (!p) return false; std::uint64_t v; std::memcpy(&v, p, 8); rt = v; break; }
+    case Op::Lq: { const auto* p = ram(addr & ~15u, 16); if (!p) return false; std::memcpy(g[i.rt].ud, p, 16); break; }
+    case Op::Sb: { auto* p = ram(addr, 1); if (!p) return false; *p = static_cast<std::uint8_t>(b); break; }
+    case Op::Sh: { auto* p = ram(addr, 2); if (!p) return false; const auto v = static_cast<std::uint16_t>(b); std::memcpy(p, &v, 2); break; }
+    case Op::Sw: { auto* p = ram(addr, 4); if (!p) return false; const auto v = static_cast<std::uint32_t>(b); std::memcpy(p, &v, 4); break; }
+    case Op::Sd: { auto* p = ram(addr, 8); if (!p) return false; std::memcpy(p, &b, 8); break; }
+    case Op::Sq: { auto* p = ram(addr & ~15u, 16); if (!p) return false; std::memcpy(p, g[i.rt].ud, 16); break; }
 
     case Op::Sync: case Op::Pref: break;
 
     default:
-        return slow();
+        return false;
     }
 
     switch (flow) {
@@ -337,14 +359,10 @@ StepResult FastInterpreter::execute(const CodeCache::Entry& e, bool& effect)
         s.inDelaySlot = 0;
         break;
     }
-    s.enforceHardwired();
+    s.gpr[0] = ee::GuestGpr{}; // the fast path writes no other hardwired register
     ++s.retired;
     s.exitReason = static_cast<std::uint32_t>(StopReason::None);
-    ++fast_;
-    StepResult r;
-    r.pc = pc;
-    r.op = i.op;
-    return r;
+    return true;
 }
 
 } // namespace p3fes::interp

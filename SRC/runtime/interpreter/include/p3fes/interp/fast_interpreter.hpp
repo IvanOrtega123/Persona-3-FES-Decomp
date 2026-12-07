@@ -34,6 +34,7 @@
 
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <memory>
 #include <optional>
 #include <span>
@@ -66,7 +67,16 @@ public:
     };
     // The decoded instruction at `pc` (word aligned, < kRdramSize), decoding it if the cache has
     // no entry or the guest word changed.
-    const Entry& lookup(std::uint32_t pc);
+    const Entry& lookup(std::uint32_t pc)
+    {
+        std::uint32_t word;
+        std::memcpy(&word, rdram_ + pc, 4);
+        if (const Page* page = pages_[pc / (kPageWords * 4u)].get()) {
+            const std::uint32_t slot = (pc / 4u) % kPageWords;
+            if (page->valid[slot] && page->entries[slot].insn.word == word) return page->entries[slot];
+        }
+        return refill(pc, word);
+    }
 
     struct Stats {
         std::uint64_t decodes = 0;       // first decodes of a guest word
@@ -82,6 +92,8 @@ private:
         std::array<Entry, kPageWords> entries;
         std::array<bool, kPageWords> valid{};
     };
+
+    const Entry& refill(std::uint32_t pc, std::uint32_t word);
 
     runtime::GuestMemory& memory_;
     const std::uint8_t* rdram_;
@@ -130,8 +142,7 @@ public:
     [[nodiscard]] std::uint64_t referenceCount() const noexcept { return slow_; }
 
 private:
-    // Executes the cached instruction at state.pc. Sets `effect` when the slice has to end after it.
-    StepResult execute(const CodeCache::Entry& e, bool& effect);
+    bool fastStep(const mips::Instruction& insn, std::uint8_t kind);
 
     ee::EEState& s_;
     runtime::GuestMemory& memory_;

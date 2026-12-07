@@ -49,7 +49,8 @@ instead, for comparisons. The run log ends with a `fast interpreter:` line (loop
 instructions on the fast and reference paths, words decoded and re-decoded).
 
 **Observed (2026-12-07, SLES-55354, 1.5 G instructions, same machine):** reference 88 s
-(17 M instructions/s), fast interpreter 20 s (75 M instructions/s); `boot-run.log` (function
+(17 M instructions/s), fast interpreter 8.0 s (187 M instructions/s; 20 s before the fast step
+was inlined into the slice loop); `boot-run.log` (function
 entries with retired counts, MMIO first accesses, tty, final register dump, last 64 PCs),
 `boot-run.json` and a `--gs-dump` at 1.4 G are identical between the two apart from wall time.
 
