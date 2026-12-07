@@ -4,10 +4,34 @@ Workstream W6 of [continuation-plan.md](continuation-plan.md). Labels follow AGE
 
 ## Status
 
-Only the control registers the EE writes with `ctc2` are modelled. No VU0 or VU1 microprogram runs:
-`vcallms`/`vcallmsr` and writes to CMSAR1 still stop the run as unimplemented, and there is no VU1
-register file, data memory or micro memory yet. VU0 macro mode (COP2 arithmetic) is in the
-reference interpreter (docs/interpreter.md).
+The control registers the EE writes with `ctc2`, and a micro-mode **reference interpreter**
+(`vu::VuMicro`) that runs VU1 microprograms started by VIF1 MSCAL/MSCALF/MSCNT
+(docs/graphics-compatibility.md). It interprets; it is not a JIT, and VU1 JIT compilation waits
+until this interpreter and its tests are trusted (AGENTS.md §7.2). VU0 micro mode (`vcallms`,
+`vcallmsr`) and starting VU1 through CMSAR1 still stop the run as unimplemented. VU0 macro mode
+(COP2 arithmetic) is in the EE reference interpreter (docs/interpreter.md).
+
+## Micro mode (`vu::VuMicro`)
+
+Instruction set (**Fact**, VU User's Manual; encodings cross-checked with ps2tek): every upper
+FMAC operation (ADD/SUB/MUL/MADD/MSUB/MAX/MINI with bc, Q, I and full forms, the ACC forms,
+OPMULA/OPMSUB, ITOF/FTOI, ABS, CLIP, NOP) and every lower operation (LQ/SQ/LQI/LQD/SQI/SQD,
+ILW/ISW/ILWR/ISWR, the integer ALU, MOVE/MR32/MTIR/MFIR, FDIV, the clip/status/MAC flag
+instructions, branches and jumps with one delay slot, the R unit, MFP, XTOP/XITOP, XGKICK and the
+EFU). Float arithmetic reuses the EE interpreter's PS2 float model (`interp::ps2f`). The I bit
+loads the lower word into I after the upper op has read the old I. The E bit ends the program
+after the next pair. When the upper and lower ops write the same VF, the upper result is kept.
+
+Timing (**Decision**, approximating PCSX2's interpreter; not verified on hardware): one pair per
+cycle; reading a VF written less than 4 cycles earlier stalls until it is ready; MAC/status/clip
+flags become visible 4 cycles after the FMAC op that set them; Q after 7 (DIV, SQRT) or 13
+(RSQRT) cycles, or at WAITQ / the next FDIV; P after PCSX2's EFU latencies or at WAITP / the next
+EFU op. Software-pipelined code that reads the previous Q or old flags depends on this.
+
+**Hypotheses / not modelled:** EFU results come from host doubles rounded once (may differ in the
+last bits); the RNEXT LFSR is PCSX2's; the D and T bits are reported, not acted on; the VI value a
+branch sees right after an integer write, XGKICK and branch stalls, and the M bit are not
+modelled. A program that does not end within 50M pairs is stopped and reported.
 
 ## Control registers (`vu::controlWrite`)
 
@@ -32,4 +56,5 @@ through their MMIO registers, then sets FBRST bit 9 and bit 1 with two `cfc2`/`c
 ## Tests
 
 `runtime.vu`: FBRST kept bits and resets, read-only registers, refusal of CMSAR1 and of a force
-break on a running VU.
+break on a running VU; micro mode: FMAC with dest masks, the I immediate, LQ/SQ, a VI loop with a
+delay slot, the E bit and TPC, Q latency and WAITQ, MAC flag latency, XGKICK.

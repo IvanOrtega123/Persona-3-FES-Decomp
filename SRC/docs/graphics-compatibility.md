@@ -119,11 +119,24 @@ SIGNAL/FINISH/LABEL.
 
 See the header comments for the facts. The VIFcode stream is cut into commands with their exact
 data sizes (UNPACK: `(n * (32 >> vl) * (vn + 1) + 31) / 32` words with n reduced for filling
-writes when CYCLE.WL > CL), so skipped commands keep the stream in step. MPG data goes to a VU1
-micro memory held in `Vif1` (moved to runtime/vu when VU1 exists). DIRECT/DIRECTHL quadwords go to
-GIF PATH2. UNPACK, MSCAL/MSCALF/MSCNT and the VIFcode interrupt bit are counted in `skipped()`
-and the first one is reported; nothing pretends they ran. VIF1_STAT and GIF_STAT read 0 (idle):
-everything is processed as it arrives (**Decision**), except PATH3 masking below.
+writes when CYCLE.WL > CL). MPG data goes to VU1 micro memory, DIRECT/DIRECTHL quadwords to GIF
+PATH2.
+
+**UNPACK** writes VU1 data memory (`vu::VuMicro`, 16 KB, addresses wrap at 1024 quadwords):
+S/V2/V3/V4 with 32/16/8-bit elements (sign-extended unless USN) and V4-5 (RGBA 5:5:5:1 to
+`c << 3`, alpha bit to 0x80). Vector j goes to `ADDR + (j / WL) * CL + j % WL` when WL <= CL
+(skipping write) and to `ADDR + j` otherwise (filling write; cycles `j % WL >= CL` read no data).
+FLG adds TOPS. STMOD 1 adds ROW, 2 accumulates into ROW. With the m bit, STMASK selects per lane
+and per cycle row (min(j % WL, 3)): data, ROW, COL[row] or write protect. **Decisions (unknown
+hardware behaviour):** V2 writes (x, y, x, y) and V3 writes w = 0 when the mask lets the undefined
+lanes through; lanes of data-less filling cycles take ROW.
+
+**Double buffer:** BASE and OFFSET are kept; OFFSET also sets DBF = 0 and TOPS = BASE. MSCAL,
+MSCALF and MSCNT set TOP = TOPS, ITOP = ITOPS, flip DBF and set TOPS = BASE (+ OFFSET when DBF is
+now 1), then run the microprogram (MSCNT from where the last one stopped) to its end before the
+next VIFcode (**Decision:** synchronous, so FLUSH*/MSCALF have nothing to wait for and VIF1_STAT
+shows only DBF). XGKICK sends the GIF packet at `VI[is] * 16` to PATH1 at once, reading quadwords
+until EOP. Only the VIFcode interrupt bit is still counted in `skipped()`.
 
 **PATH3 masking** (GIF_MODE.M3R, VIF1 MSKPATH3): GIF_STAT reports M3R/M3P/IMT/PSE and FQC. While
 PATH3 is masked, GIF DMA data is held in order (FQC = held quadwords, at most 16) and goes to the
@@ -195,3 +208,10 @@ frame is opaque black (0x80000000 everywhere). No textured primitive reads the m
 the rest of the game's drawing) is built by a VU1 microprogram from UNPACKed data and sent with
 XGKICK on PATH1 (0 PATH1 tags so far, as expected with no VU1); confirming it needs the VIF1 UNPACK
 path and a VU1 interpreter, the next graphics step.
+
+**Verified (2026-12-07, same boot with VIF1 UNPACK and the VU1 interpreter):** 2,781 VU1
+programs (200k instruction pairs) and 2,781 XGKICKs gave 8,343 PATH1 tags. The draw tally now
+shows textured, blended triangle strips reading the movie buffer at TBP 0x2E80 (22 per frame
+buffer) and PSMT4 textures at 0x32A0-0x3600 into both frame buffers, and the display dump at 3.3G
+shows the Koei logo animation on the displayed frame. **Unknown:** the frame is greyer than the
+uploaded movie frame; a fade (vertex colour/alpha) is likely but not checked against a reference.

@@ -816,6 +816,11 @@ void Harness::writeReport(const std::string& stopReason, const std::string& stop
     w.key("vif1_skipped").beginObject();
     for (const auto& [what, n] : vif1_->skipped()) w.key(what).value(n);
     w.endObject();
+    w.key("vif1_unpacks").value(vif1_->unpacks());
+    w.key("vu1_programs").value(vif1_->vu1().programsRun());
+    w.key("vu1_instruction_pairs").value(vif1_->vu1().pairsExecuted());
+    w.key("vu1_xgkicks").value(vif1_->kicks());
+    if (vif1_->vu1().unsupported()) w.key("vu1_unsupported").value(*vif1_->vu1().unsupported());
     w.endObject();
     w.key("functions_entered_in_order").beginArray();
     for (const auto& [pc, at] : firstEntries_) {

@@ -2,6 +2,8 @@
 
 #include "p3fes/graphics/vif.hpp"
 
+#include <cstring>
+
 using namespace p3fes;
 using graphics::vifDataWords;
 using runtime::U128;
@@ -39,7 +41,7 @@ TEST_CASE("vif: data sizes of VIFcodes")
     CHECK_EQ(vifDataWords(vifcode(0x6C, 8), 0x0401), 8u);
 }
 
-TEST_CASE("vif: DIRECT reaches GIF PATH2, MPG fills micro memory, UNPACK is skipped in step")
+TEST_CASE("vif: DIRECT reaches GIF PATH2, MPG fills micro memory, UNPACK stays in step")
 {
     graphics::GsCore gs;
     graphics::GifUnit gif(gs);
@@ -56,14 +58,15 @@ TEST_CASE("vif: DIRECT reaches GIF PATH2, MPG fills micro memory, UNPACK is skip
     CHECK_EQ(vif.microMemory()[15], 0x44u);
     CHECK_EQ(gs.reg(graphics::gsreg::FogCol), 0x123456u);
     CHECK(gif.path(2).packetEnded());
-    CHECK_EQ(vif.skipped().at("UNPACK"), 1u);
-    CHECK(vif.unsupported().has_value());
+    CHECK_EQ(vif.unpacks(), 1u);
+    CHECK_EQ(vif.dataMemory()[0], 1u);
+    CHECK_EQ(vif.dataMemory()[12], 4u);
 
-    // MSKPATH3 through the FIFO window; MSCAL is reported.
+    // MSKPATH3 through the FIFO window; MSCAL starts VU1.
     graphics::Vif1::Fifo fifo(vif);
     fifo.write({graphics::kVif1FifoBase, graphics::kVif1FifoBase, 16}, words(vifcode(0x06, 0, 0x8000), vifcode(0x14), 0, 0));
     CHECK(vif.path3Masked());
-    CHECK_EQ(vif.skipped().at("MSCAL"), 1u);
+    CHECK_EQ(vif.vu1().programsRun(), 1u);
 }
 
 TEST_CASE("gif unit: GIF_CTRL reset drops a half-read packet; DMA feeds PATH3")
@@ -97,4 +100,85 @@ TEST_CASE("gif unit: MSKPATH3 shows in GIF_STAT.M3P and holds PATH3 data until u
     CHECK_EQ(gif.read(stat).lo & 2u, 0u);
     CHECK_EQ(gs.reg(graphics::gsreg::FogCol), 9u);
     CHECK_EQ(gif.read(stat).lo >> 24, 0u);
+}
+
+TEST_CASE("vif: UNPACK formats, skipping write, STMOD offset, STMASK, FLG with the double buffer")
+{
+    graphics::GsCore gs;
+    graphics::GifUnit gif(gs);
+    graphics::Vif1 vif(gif);
+    auto quadWord = [&](unsigned q, unsigned lane) {
+        std::uint32_t v = 0;
+        std::memcpy(&v, vif.dataMemory().data() + q * 16 + lane * 4, 4);
+        return v;
+    };
+    // CL 2, WL 1 (skipping): V3-16 signed x2 at 0x10 -> quads 0x10 and 0x12; 3 halfwords each.
+    vif.word(vifcode(0x01, 0, 0x0102));
+    vif.word(vifcode(0x69, 2, 0x10));
+    vif.word(0x0002FFFFu); // -1, 2
+    vif.word(0x00040003u); // 3, 4 (second vector starts at 4)
+    vif.word(0x00000005u); // 5, padding
+    CHECK_EQ(quadWord(0x10, 0), 0xFFFFFFFFu);
+    CHECK_EQ(quadWord(0x10, 1), 2u);
+    CHECK_EQ(quadWord(0x10, 2), 3u);
+    CHECK_EQ(quadWord(0x12, 0), 4u);
+    CHECK_EQ(quadWord(0x12, 1), 5u);
+    CHECK_EQ(quadWord(0x11, 0), 0u);
+
+    // STMOD offset + STROW; STMASK lane w = COL, lane z protected; V4-8 unsigned x1 at 0x20.
+    vif.word(vifcode(0x01, 0, 0x0101));
+    vif.word(vifcode(0x05, 0, 1));
+    vif.word(vifcode(0x30));
+    for (std::uint32_t r : {100u, 200u, 300u, 400u}) vif.word(r);
+    vif.word(vifcode(0x31));
+    for (std::uint32_t c : {7u, 8u, 9u, 10u}) vif.word(c);
+    vif.word(vifcode(0x20));
+    vif.word((3u << 4) | (2u << 6)); // cycle 0: x data, y data, z protect, w COL
+    std::memset(vif.vu1().data().data() + 0x20 * 16, 0xEE, 16);
+    vif.word(vifcode(0x7E, 1, 0x4020)); // m, V4-8, USN
+    vif.word(0x04030201u);
+    CHECK_EQ(quadWord(0x20, 0), 101u);
+    CHECK_EQ(quadWord(0x20, 1), 202u);
+    CHECK_EQ(quadWord(0x20, 2), 0xEEEEEEEEu);
+    CHECK_EQ(quadWord(0x20, 3), 7u);
+    vif.word(vifcode(0x05, 0, 0));
+
+    // V4-5 colour.
+    vif.word(vifcode(0x6F, 1, 0x30));
+    vif.word(0x0000801Fu);
+    CHECK_EQ(quadWord(0x30, 0), 0xF8u);
+    CHECK_EQ(quadWord(0x30, 3), 0x80u);
+
+    // BASE 0x100, OFFSET 0x80: TOPS = BASE; after MSCAL TOP = 0x100, TOPS = 0x180; FLG adds TOPS.
+    vif.word(vifcode(0x03, 0, 0x100));
+    vif.word(vifcode(0x02, 0, 0x80));
+    CHECK_EQ(vif.tops(), 0x100u);
+    // A one-pair program that ends at once (E bit, then a NOP delay slot).
+    vif.word(vifcode(0x4A, 2, 0));
+    for (std::uint32_t m : {0x8000033Cu, 0x400002FFu, 0x8000033Cu, 0x000002FFu}) vif.word(m);
+    vif.word(vifcode(0x14, 0, 0));
+    CHECK_EQ(vif.top(), 0x100u);
+    CHECK_EQ(vif.tops(), 0x180u);
+    vif.word(vifcode(0x6C, 1, 0x8000 | 2));
+    for (std::uint32_t d : {1u, 2u, 3u, 4u}) vif.word(d);
+    CHECK_EQ(quadWord(0x182, 3), 4u);
+}
+
+TEST_CASE("vif: a VU1 microprogram XGKICKs an UNPACKed GIF packet to PATH1")
+{
+    graphics::GsCore gs;
+    graphics::GifUnit gif(gs);
+    graphics::Vif1 vif(gif);
+    // MPG: xgkick vi0 with the E bit, then a NOP delay slot.
+    vif.word(vifcode(0x4A, 2, 0));
+    for (std::uint32_t m : {0x800006FCu, 0x400002FFu, 0x8000033Cu, 0x000002FFu}) vif.word(m);
+    // UNPACK V4-32 x2 at 0: GIFtag (A+D, NLOOP 1, EOP) and FOGCOL = 0x123456.
+    vif.word(vifcode(0x01, 0, 0x0101));
+    vif.word(vifcode(0x6C, 2, 0));
+    for (std::uint32_t d : {1u | (1u << 15), 1u << 28, 0xEu, 0u, 0x123456u, 0u, std::uint32_t{graphics::gsreg::FogCol}, 0u}) vif.word(d);
+    vif.word(vifcode(0x15, 0, 0)); // MSCALF 0
+    CHECK_EQ(gs.reg(graphics::gsreg::FogCol), 0x123456u);
+    CHECK_EQ(vif.kicks(), 1u);
+    CHECK(gif.path(1).packetEnded());
+    CHECK(!vif.vu1().unsupported().has_value());
 }

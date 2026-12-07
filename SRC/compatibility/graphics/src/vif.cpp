@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 
 namespace p3fes::graphics {
 namespace {
@@ -97,10 +98,17 @@ std::uint32_t vifDataWords(std::uint32_t code, std::uint32_t cycle) noexcept
     }
 }
 
+Vif1::Vif1(GifUnit& gif) : gif_(gif)
+{
+    vu1_.setXgkick([this](std::uint32_t address) { xgkick(address); });
+    vu1_.setTopSource([this] { return top_; }, [this] { return itop_; });
+}
+
 void Vif1::reset()
 {
     left_ = 0;
     pos_ = 0;
+    upLen_ = 0;
 }
 
 void Vif1::skip(const std::string& what)
@@ -114,7 +122,7 @@ runtime::U128 Vif1::read(const runtime::MmioAccess& a)
     const std::uint32_t off = a.paddr - kVif1RegBase;
     std::uint32_t v = 0;
     switch (off & ~0xFu) {
-    case 0x00: v = 0; break; // STAT: idle, FIFO empty, no stall (Decision: everything runs at once)
+    case 0x00: v = dbf_ ? 0x80u : 0u; break; // STAT: idle, FIFO empty, no stall; DBF 7
     case 0x20: v = err_; break;
     case 0x30: v = mark_; break;
     case 0x40: v = cycle_; break;
@@ -125,9 +133,12 @@ runtime::U128 Vif1::read(const runtime::MmioAccess& a)
     case 0x90: v = itops_; break;
     case 0xA0: v = base_; break;
     case 0xB0: v = ofst_; break;
+    case 0xC0: v = tops_; break;
+    case 0xD0: v = itop_; break;
+    case 0xE0: v = top_; break;
     case 0x100: case 0x110: case 0x120: case 0x130: v = row_[(off - 0x100) / 0x10]; break;
     case 0x140: case 0x150: case 0x160: case 0x170: v = col_[(off - 0x140) / 0x10]; break;
-    default: break; // TOPS, ITOP, TOP: no VU1 double buffering yet
+    default: break;
     }
     return {v, 0};
 }
@@ -176,13 +187,28 @@ void Vif1::start(std::uint32_t code)
     const std::uint32_t imm = code & 0xFFFFu;
     if (code & 0x80000000u) skip("interrupt bit");
     if (cmd >= 0x60) {
-        skip("UNPACK");
+        std::uint32_t num = (code >> 16) & 0xFFu;
+        upNum_ = num == 0 ? 256u : num;
+        upDone_ = 0;
+        upLen_ = 0;
+        upAddr_ = (imm & 0x3FFu) + ((imm & 0x8000u) ? tops_ : 0u);
+        upUsn_ = (imm & 0x4000u) != 0;
+        upMask_ = (cmd & 0x10u) != 0;
+        upBits_ = cmd & 0xFu; // vn 3:2, vl 1:0
+        if ((upBits_ & 3u) == 3u && upBits_ != 0xFu) skip("UNPACK with vl = 3 (only V4-5 is defined)");
+        ++unpacks_;
+        // Fill cycles before any data cannot happen (the first cycle of a block reads data), so
+        // nothing is written until data arrives.
         return;
     }
     switch (cmd) {
     case 0x00: break;
     case 0x01: cycle_ = imm; break;
-    case 0x02: ofst_ = imm & 0x3FFu; break;
+    case 0x02: // OFFSET also resets the double buffer: DBF = 0, TOPS = BASE
+        ofst_ = imm & 0x3FFu;
+        dbf_ = false;
+        tops_ = base_;
+        break;
     case 0x03: base_ = imm & 0x3FFu; break;
     case 0x04: itops_ = imm & 0x3FFu; break;
     case 0x05: mode_ = imm & 3u; break;
@@ -192,9 +218,8 @@ void Vif1::start(std::uint32_t code)
         break;
     case 0x07: mark_ = imm; break;
     case 0x10: case 0x11: case 0x13: break; // FLUSHE/FLUSH/FLUSHA: nothing is in flight
-    case 0x14: skip("MSCAL"); break;
-    case 0x15: skip("MSCALF"); break;
-    case 0x17: skip("MSCNT"); break;
+    case 0x14: case 0x15: startProgram((imm * 8u) & 0x3FFFu); break; // MSCAL, MSCALF
+    case 0x17: startProgram(vu1_.tpc()); break;                         // MSCNT
     case 0x20: case 0x30: case 0x31: break;
     case 0x4A: mpgAddr_ = (imm * 8u) & 0x3FFFu; break;
     case 0x50: case 0x51: break;
@@ -214,7 +239,7 @@ void Vif1::word(std::uint32_t w)
     case 0x30: row_[pos_] = w; break;
     case 0x31: col_[pos_] = w; break;
     case 0x4A:
-        for (unsigned b = 0; b < 4; ++b) micro_[(mpgAddr_ + b) & 0x3FFFu] = static_cast<std::uint8_t>(w >> (b * 8));
+        for (unsigned b = 0; b < 4; ++b) vu1_.micro()[(mpgAddr_ + b) & 0x3FFFu] = static_cast<std::uint8_t>(w >> (b * 8));
         mpgAddr_ = (mpgAddr_ + 4u) & 0x3FFFu;
         break;
     case 0x50: case 0x51:
@@ -224,10 +249,111 @@ void Vif1::word(std::uint32_t w)
             gif_.path(2).consume(q);
         }
         break;
-    default: break; // UNPACK data: skipped by size
+    default:
+        if (cmd >= 0x60) unpackWord(w);
+        break;
     }
     ++pos_;
     --left_;
+}
+
+void Vif1::startProgram(std::uint32_t pc)
+{
+    // TOP = TOPS, ITOP = ITOPS; DBF flips and TOPS moves to the other buffer.
+    top_ = tops_;
+    itop_ = itops_;
+    dbf_ = !dbf_;
+    tops_ = (base_ + (dbf_ ? ofst_ : 0u)) & 0x3FFu;
+    vu1_.run(pc);
+}
+
+void Vif1::xgkick(std::uint32_t address)
+{
+    ++kicks_;
+    auto& path = gif_.path(1);
+    const auto& mem = vu1_.data();
+    for (std::uint32_t n = 0; n < 1024u; ++n) {
+        runtime::U128 q;
+        std::memcpy(&q, mem.data() + ((address + n * 16u) & 0x3FF0u), 16);
+        path.consume(q);
+        if (path.packetEnded()) return;
+    }
+    skip("XGKICK packet longer than VU1 data memory");
+}
+
+bool Vif1::unpackCycleHasData() const noexcept
+{
+    const std::uint32_t cl = cycle_ & 0xFFu, wl = (cycle_ >> 8) & 0xFFu;
+    if (wl <= cl || wl == 0) return true;
+    return (upDone_ % wl) < cl;
+}
+
+void Vif1::unpackWord(std::uint32_t w)
+{
+    if (upDone_ >= upNum_) return; // padding after the last vector
+    const unsigned vn = (upBits_ >> 2) & 3u, vl = upBits_ & 3u;
+    const unsigned bytes = (upBits_ == 0xFu) ? 2u : (4u >> vl) * (vn + 1u);
+    for (unsigned b = 0; b < 4; ++b) upBuf_[upLen_++] = static_cast<std::uint8_t>(w >> (b * 8));
+    while (upDone_ < upNum_ && upLen_ >= bytes) {
+        unpackWrite(upBuf_.data());
+        std::memmove(upBuf_.data(), upBuf_.data() + bytes, upLen_ - bytes);
+        upLen_ -= bytes;
+        // Filling write: the cycles after the CL data cycles write without reading data.
+        while (upDone_ < upNum_ && !unpackCycleHasData()) unpackWrite(nullptr);
+    }
+}
+
+void Vif1::unpackWrite(const std::uint8_t* bytes)
+{
+    const std::uint32_t cl = cycle_ & 0xFFu, wl = std::max<std::uint32_t>((cycle_ >> 8) & 0xFFu, 1u);
+    const std::uint32_t j = upDone_++;
+    const std::uint32_t qaddr = (wl <= cl) ? upAddr_ + (j / wl) * cl + (j % wl) : upAddr_ + j;
+    const unsigned c = std::min<std::uint32_t>(j % wl, 3u);
+    const unsigned vn = (upBits_ >> 2) & 3u, vl = upBits_ & 3u;
+
+    std::array<std::uint32_t, 4> v{};
+    if (bytes) {
+        if (upBits_ == 0xFu) { // V4-5: RGBA 5:5:5:1
+            const std::uint32_t h = bytes[0] | (std::uint32_t{bytes[1]} << 8);
+            v = {(h & 0x1Fu) << 3, ((h >> 5) & 0x1Fu) << 3, ((h >> 10) & 0x1Fu) << 3, ((h >> 15) & 1u) << 7};
+        } else {
+            std::array<std::uint32_t, 4> e{};
+            for (unsigned k = 0; k <= vn; ++k) {
+                const std::uint8_t* p = bytes + k * (4u >> vl);
+                if (vl == 0) e[k] = p[0] | (std::uint32_t{p[1]} << 8) | (std::uint32_t{p[2]} << 16) | (std::uint32_t{p[3]} << 24);
+                else if (vl == 1) {
+                    const std::uint32_t h = p[0] | (std::uint32_t{p[1]} << 8);
+                    e[k] = upUsn_ ? h : static_cast<std::uint32_t>(static_cast<std::int32_t>(static_cast<std::int16_t>(h)));
+                } else {
+                    e[k] = upUsn_ ? p[0] : static_cast<std::uint32_t>(static_cast<std::int32_t>(static_cast<std::int8_t>(p[0])));
+                }
+            }
+            switch (vn) {
+            case 0: v = {e[0], e[0], e[0], e[0]}; break;
+            case 1: v = {e[0], e[1], e[0], e[1]}; break; // z, w undefined: Decision (header)
+            case 2: v = {e[0], e[1], e[2], 0}; break;    // w undefined: Decision
+            default: v = e; break;
+            }
+        }
+    }
+
+    std::uint8_t* dst = vu1_.data().data() + (qaddr & 0x3FFu) * 16u;
+    for (unsigned l = 0; l < 4; ++l) {
+        unsigned m = upMask_ ? (mask_ >> (c * 8u + l * 2u)) & 3u : 0u;
+        if (!bytes && m == 0) m = 1; // no data on a fill cycle: ROW (Decision)
+        std::uint32_t out = 0;
+        switch (m) {
+        case 0:
+            out = v[l];
+            if (mode_ == 1) out += row_[l];
+            else if (mode_ == 2) out = row_[l] = row_[l] + v[l];
+            break;
+        case 1: out = row_[l]; break;
+        case 2: out = col_[c]; break;
+        default: continue; // write-protected
+        }
+        std::memcpy(dst + l * 4u, &out, 4);
+    }
 }
 
 } // namespace p3fes::graphics
