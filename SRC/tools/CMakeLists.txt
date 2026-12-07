@@ -56,8 +56,12 @@ target_link_libraries(p3fes-segments PRIVATE p3fes_funcanalysis p3fes_mips p3fes
 
 # --- p3fes-run: boot harness, original code on the reference interpreter + kernel HLE (docs/boot-harness.md) ---
 add_executable(p3fes-run boot-harness/src/main.cpp)
-target_link_libraries(p3fes-run PRIVATE p3fes_interpreter p3fes_vu p3fes_iop p3fes_cri p3fes_gs p3fes_game_sles55354 p3fes_ee_kernel p3fes_guest_elf_loader p3fes_tools_common p3fes_warnings)
+target_link_libraries(p3fes-run PRIVATE p3fes_sound p3fes_interpreter p3fes_vu p3fes_iop p3fes_cri p3fes_gs p3fes_game_sles55354 p3fes_ee_kernel p3fes_guest_elf_loader p3fes_tools_common p3fes_warnings)
+
+if(WIN32)
+    target_link_libraries(p3fes-run PRIVATE p3fes_platform_audio)
+endif()
 
 # --- p3fes-sfd: native decode of an SFD movie's video, frames to PNG (docs/video-playback.md) ---
 add_executable(p3fes-sfd sfd-decoder/src/main.cpp)
-target_link_libraries(p3fes-sfd PRIVATE p3fes_video p3fes_warnings)
+target_link_libraries(p3fes-sfd PRIVATE p3fes_video p3fes_sound p3fes_warnings)

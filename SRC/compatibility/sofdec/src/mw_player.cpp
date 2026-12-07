@@ -1,6 +1,7 @@
 #include "p3fes/sofdec/mw_player.hpp"
 
 #include "p3fes/video/program_stream.hpp"
+#include "p3fes/sound/adx.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -54,8 +55,30 @@ struct MwPlayer::Movie {
     bool held = false;
     std::vector<std::uint8_t> pixels;
 
+    // Sound: its own pass over the file, so it can run ahead of the pictures.
+    std::unique_ptr<video::ProgramStream> audioDemux;
+    std::unique_ptr<sound::AdxDecoder> adx;
+    std::shared_ptr<sound::PcmStream> audio;
+    bool audioDone = false;
+    std::string audioError;
+
+    void stopAudio()
+    {
+        if (audio) {
+            audio->clear();
+            audio->close();
+            audio.reset();
+        }
+    }
+
     void restart(double now)
     {
+        // A loop restarts the sound with the pictures; what is queued plays out first.
+        if (audio) audio->close();
+        audio.reset();
+        audioDemux = std::make_unique<video::ProgramStream>(file);
+        adx = std::make_unique<sound::AdxDecoder>();
+        audioDone = false;
         demux = std::make_unique<video::ProgramStream>(file);
         decoder = std::make_unique<video::MpegVideoDecoder>();
         finished = false;
@@ -90,6 +113,32 @@ struct MwPlayer::Movie {
         if (const auto& seq = decoder->sequence(); seq && seq->fpsNumerator > 0)
             fps = static_cast<double>(seq->fpsNumerator) / seq->fpsDenominator;
         return pending.has_value();
+    }
+
+    // Decodes sound until it reaches `ahead` seconds past the movie's start.
+    template <typename Open>
+    void pumpAudio(double ahead, Open&& open)
+    {
+        while (!audioDone) {
+            if (const auto& h = adx->header(); h && static_cast<double>(adx->framesDecoded()) / h->sampleRate >= ahead) return;
+            auto pkt = audioDemux->next();
+            if (!pkt) {
+                audioDone = true;
+                break;
+            }
+            if (pkt->streamId != 0xC0) continue;
+            adx->feed(pkt->payload);
+            if (!adx->error().empty()) {
+                audioError = adx->error();
+                audioDone = true;
+                break;
+            }
+            if (!audio && adx->header()) audio = open(adx->header()->channels, adx->header()->sampleRate);
+            auto pcm = adx->take();
+            if (audio) audio->push(pcm);
+            if (adx->ended()) audioDone = true;
+        }
+        if (audioDone && audio) audio->close();
     }
 
     [[nodiscard]] std::string failure() const
@@ -133,6 +182,20 @@ void MwPlayer::toColumns(const video::Picture& p, std::uint8_t alpha, std::vecto
             std::copy(src, src + 64, o);
             o += 64;
         }
+}
+
+void MwPlayer::pumpAudio(Movie& mv, double now)
+{
+    if (!config_.openAudio || !mv.audioDemux) return;
+    constexpr double kAhead = 1.0; // seconds of sound queued past guest time
+    const std::string name = mv.name;
+    mv.pumpAudio(now - mv.start + kAhead, [this, &name](unsigned channels, std::uint32_t rate) {
+        return config_.openAudio("movie " + name, channels, rate);
+    });
+    if (!mv.audioError.empty()) {
+        log("'" + mv.name + "' audio: " + mv.audioError);
+        mv.audioError.clear();
+    }
 }
 
 MwPlayer::Movie* MwPlayer::find(std::uint32_t handle)
@@ -202,6 +265,7 @@ HookOutcome MwPlayer::createSofdec(ee::EEState& s, runtime::GuestMemory& m)
 HookOutcome MwPlayer::destroy(ee::EEState& s, runtime::GuestMemory&)
 {
     const std::uint32_t h = hle::argument(s, 0);
+    if (Movie* mv = find(h)) mv->stopAudio();
     if (movies_.erase(h) != 0) log("destroy " + hex(h));
     hle::setResult(s, 0);
     return HookOutcome::returned();
@@ -241,7 +305,8 @@ HookOutcome MwPlayer::start(ee::EEState& s, runtime::GuestMemory& m, bool loop)
     mv->restart(config_.guestSeconds ? config_.guestSeconds() : 0.0);
     mv->shown = 0;
     log("start '" + mv->name + "' (" + std::to_string(mv->file.size()) + " bytes" + (loop ? ", looping" : "") +
-        "; audio not played)");
+        (config_.openAudio ? ")" : "; no audio output)"));
+    pumpAudio(*mv, config_.guestSeconds ? config_.guestSeconds() : 0.0);
     return HookOutcome::returned();
 }
 
@@ -269,6 +334,7 @@ HookOutcome MwPlayer::getCurFrm(ee::EEState& s, runtime::GuestMemory& m)
     if (frm == 0 || mv->status != PlayStatus::Playing || mv->held) return HookOutcome::returned();
 
     const double now = config_.guestSeconds ? config_.guestSeconds() : 0.0;
+    pumpAudio(*mv, now);
     const auto due = static_cast<std::uint64_t>(std::floor(std::max(0.0, now - mv->start) * mv->fps));
     if (mv->next > due) return HookOutcome::returned(); // not yet time for the next frame
 

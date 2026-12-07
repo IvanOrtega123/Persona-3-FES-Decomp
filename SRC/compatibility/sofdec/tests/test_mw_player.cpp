@@ -44,7 +44,36 @@ private:
 };
 
 // MPEG-1 video of `pictures` grey 16x16 I pictures (luma 135), 29.97 fps, in a program stream.
-std::vector<std::uint8_t> tinySfd(int pictures)
+// An ADX stream: stereo, 48 kHz, `groups` block pairs of constant +1 nibbles, then the footer.
+std::vector<std::uint8_t> tinyAdx(int groups)
+{
+    std::vector<std::uint8_t> h(0x2C, 0);
+    h[0] = 0x80;
+    h[3] = 0x2C - 4;
+    h[4] = 3;
+    h[5] = 18;
+    h[6] = 4;
+    h[7] = 2;
+    h[9] = 0x00;
+    h[10] = 0xBB;
+    h[11] = 0x80;
+    h[0x11] = 0xF4;
+    h[0x10] = 0x01;
+    h[0x12] = 4;
+    const char* c = "(c)CRI";
+    for (int i = 0; i < 6; ++i) h[0x2C - 6 + static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(c[i]);
+    for (int g = 0; g < groups * 2; ++g) {
+        h.push_back(0);
+        h.push_back(10);
+        h.insert(h.end(), 16, 0x11);
+    }
+    h.push_back(0x80);
+    h.push_back(0x01);
+    h.insert(h.end(), 16, 0);
+    return h;
+}
+
+std::vector<std::uint8_t> tinySfd(int pictures, int audioGroups = 0)
 {
     BitWriter w;
     w.startCode(0xB3);
@@ -71,6 +100,12 @@ std::vector<std::uint8_t> tinySfd(int pictures)
     }
     w.startCode(0xB7);
     std::vector<std::uint8_t> s = {0, 0, 1, 0xBA, 0x21, 0x00, 0x01, 0x00, 0x01, 0x80, 0x00, 0x01};
+    if (audioGroups > 0) {
+        const auto a = tinyAdx(audioGroups);
+        const std::size_t alen = 1 + a.size();
+        s.insert(s.end(), {0, 0, 1, 0xC0, static_cast<std::uint8_t>(alen >> 8), static_cast<std::uint8_t>(alen), 0x0F});
+        s.insert(s.end(), a.begin(), a.end());
+    }
     const std::size_t len = 1 + w.out.size();
     s.insert(s.end(), {0, 0, 1, 0xE0, static_cast<std::uint8_t>(len >> 8), static_cast<std::uint8_t>(len), 0x0F});
     s.insert(s.end(), w.out.begin(), w.out.end());
@@ -83,6 +118,7 @@ struct Rig {
     ee::EEState s{};
     double now = 0;
     std::vector<std::string> opened;
+    sound::Mixer mixer;
     MwPlayer player;
 
     Rig()
@@ -91,9 +127,11 @@ struct Rig {
               c.openFile = [this](const std::string& n) -> std::optional<std::vector<std::uint8_t>> {
                   opened.push_back(n);
                   if (n == "SFD/TINY.SFD") return tinySfd(2);
+                  if (n == "SFD/LOUD.SFD") return tinySfd(2, 4);
                   return std::nullopt;
               };
               c.guestSeconds = [this] { return now; };
+              c.openAudio = [this](const std::string& n, unsigned ch, std::uint32_t rate) { return mixer.open(n, ch, rate); };
               return c;
           }())
     {
@@ -229,4 +267,32 @@ TEST_CASE("sofdec: frame layout is 16-pixel columns, each column top to bottom")
     CHECK_EQ(out[64], 255);           // row 1 of column 0
     CHECK_EQ(out[16 * 64], 255);      // row 0 of column 1
     CHECK_EQ(out[16 * 64 + 4], 0);
+}
+
+TEST_CASE("sofdec: the movie's ADX track is decoded into a mixer stream and stopped on destroy")
+{
+    Rig r;
+    const std::uint32_t h = r.create();
+    r.name("SFD/LOUD.SFD");
+    r.call(&MwPlayer::startFname, h, 0x00101000);
+    CHECK_EQ(r.mixer.streams(), 1u);
+    std::vector<std::int16_t> out;
+    r.mixer.addSink([&](std::span<const std::int16_t> s) { out.insert(out.end(), s.begin(), s.end()); });
+    r.mixer.render(4);
+    CHECK_EQ(out[0], 10); // first sample: nibble +1 * scale 10
+    CHECK_EQ(out[1], 10);
+    r.call(&MwPlayer::destroy, h);
+    r.mixer.render(1);
+    CHECK_EQ(r.mixer.streams(), 0u);
+}
+
+TEST_CASE("sofdec: a movie without sound plays silently")
+{
+    Rig r;
+    const std::uint32_t h = r.create();
+    r.name("SFD/TINY.SFD");
+    r.call(&MwPlayer::startFname, h, 0x00101000);
+    CHECK_EQ(r.mixer.streams(), 0u);
+    r.call(&MwPlayer::getCurFrm, h, kFrm);
+    CHECK(r.mem.load32(kFrm) != 0u);
 }

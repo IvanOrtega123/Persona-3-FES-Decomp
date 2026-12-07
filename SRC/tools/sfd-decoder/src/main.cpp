@@ -1,9 +1,13 @@
 // p3fes-sfd: decodes the video of a Sofdec SFD movie with the native decoder (engine/video) and
 // reports its structure; optionally writes chosen frames as PNG for inspection.
 //
-//   p3fes-sfd <file.sfd> [--png <dir>] [--every N] [--max N]
+//   p3fes-sfd <file.sfd> [--png <dir>] [--every N] [--max N] [--wav <file>]
+//
+// --wav decodes the ADX audio track (stream 0xC0) and writes it as 48 kHz stereo WAV.
 #include "p3fes/video/mpeg_video.hpp"
 #include "p3fes/video/program_stream.hpp"
+#include "p3fes/sound/adx.hpp"
+#include "p3fes/sound/mixer.hpp"
 
 #include <array>
 #include <chrono>
@@ -96,12 +100,14 @@ int main(int argc, char** argv)
         return 2;
     }
     std::filesystem::path pngDir;
+    std::string wavPath;
     int every = 30, max = 1000000;
     for (int i = 2; i + 1 < argc; i += 2) {
         const std::string a = argv[i];
         if (a == "--png") pngDir = argv[i + 1];
         else if (a == "--every") every = std::max(1, std::atoi(argv[i + 1]));
         else if (a == "--max") max = std::atoi(argv[i + 1]);
+        else if (a == "--wav") wavPath = argv[i + 1];
     }
     std::ifstream f(argv[1], std::ios::binary);
     if (!f) {
@@ -113,13 +119,37 @@ int main(int argc, char** argv)
     p3fes::video::ProgramStream ps(data);
     std::map<int, std::size_t> streams;
     std::vector<std::uint8_t> video;
+    p3fes::sound::AdxDecoder adx;
+    std::vector<std::int16_t> pcm;
     while (auto pkt = ps.next()) {
         streams[pkt->streamId] += pkt->payload.size();
         if (pkt->streamId == 0xE0) video.insert(video.end(), pkt->payload.begin(), pkt->payload.end());
+        if (pkt->streamId == 0xC0) {
+            adx.feed(pkt->payload);
+            auto part = adx.take();
+            pcm.insert(pcm.end(), part.begin(), part.end());
+        }
     }
     std::printf("file: %s (%zu bytes), %s program stream\n", argv[1], data.size(), ps.mpeg2() ? "MPEG-2" : "MPEG-1");
     if (!ps.error().empty()) std::printf("demux error: %s\n", ps.error().c_str());
     for (auto [id, n] : streams) std::printf("  stream 0x%02X: %zu bytes\n", id, n);
+
+    if (const auto& h = adx.header()) {
+        std::printf("audio: ADX v%u, %u channel(s), %u Hz, %llu frames decoded (%.2f s)%s\n", h->version, h->channels,
+                    h->sampleRate, static_cast<unsigned long long>(adx.framesDecoded()),
+                    static_cast<double>(adx.framesDecoded()) / h->sampleRate, adx.ended() ? ", end marker seen" : "");
+        if (!wavPath.empty()) {
+            p3fes::sound::Mixer mixer;
+            p3fes::sound::WavWriter wav(wavPath);
+            mixer.addSink([&](std::span<const std::int16_t> s) { wav.write(s); });
+            auto stream = mixer.open("movie", h->channels, h->sampleRate);
+            stream->push(pcm);
+            stream->close();
+            mixer.advanceTo(static_cast<double>(adx.framesDecoded()) / h->sampleRate);
+            std::printf("wav: %s (peak %d)\n", wavPath.c_str(), mixer.peak());
+        }
+    }
+    if (!adx.error().empty()) std::printf("audio error: %s\n", adx.error().c_str());
 
     if (!pngDir.empty()) std::filesystem::create_directories(pngDir);
     const auto t0 = std::chrono::steady_clock::now();

@@ -7,14 +7,16 @@
 // H_SfdPlay task), not from CRI documentation; each field is marked in the doc. No game addresses
 // here: the bindings live in game/.
 //
-// Audio: the SFD's ADX audio stream is not played (audio is deferred project-wide). Movies run
-// silent, paced by guest time.
+// Audio: the SFD's ADX track (stream 0xC0) is decoded natively and pushed to the host mixer
+// (engine/audio) as one PCM stream per movie, kept about a second ahead of guest time. Pictures
+// and sound are both timed from the movie's start in guest time.
 #pragma once
 
 #include "p3fes/ee/ee_state.hpp"
 #include "p3fes/hle/function_hooks.hpp"
 #include "p3fes/runtime/guest_memory.hpp"
 #include "p3fes/video/mpeg_video.hpp"
+#include "p3fes/sound/mixer.hpp"
 
 #include <cstdint>
 #include <functional>
@@ -55,6 +57,9 @@ struct MwPlayerConfig {
     // Guest time in seconds (frames are shown at the stream's rate against it).
     std::function<double()> guestSeconds;
     std::function<void(const std::string&)> log;
+    // Where movie sound goes: a new PCM stream for (name, channels, rate). Unset: movies are silent.
+    std::function<std::shared_ptr<sound::PcmStream>(const std::string& name, unsigned channels, std::uint32_t rate)>
+        openAudio;
     // Alpha of every pixel (Hypothesis: 0x80, the PS2's 1.0, as the IPU's colour conversion gives
     // with its thresholds at zero).
     std::uint8_t alpha = 0x80;
@@ -94,6 +99,7 @@ public:
 private:
     hle::HookOutcome start(ee::EEState& s, runtime::GuestMemory& m, bool loop);
     Movie* find(std::uint32_t handle);
+    void pumpAudio(Movie& mv, double now);
     void log(const std::string& line) const;
 
     MwPlayerConfig config_;

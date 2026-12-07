@@ -3,12 +3,15 @@
 //
 //   p3fes-run <elf> [--symbols <symbol_addrs.txt>] [--max <instructions>] [--out <dir>]
 //             [--cycles-per-vblank <n>] [--argv0 <path>] [--disc <extracted disc dir>]
-//             [--bindings sles55354] [--memcard <folder>] [--peek <addr>:<bytes>]... [--quiet]
+//             [--bindings sles55354] [--memcard <folder>] [--peek <addr>:<bytes>]...
+//             [--gs-dump <instructions>]... [--audio-out <wav>] [--audio-live] [--quiet]
 //
 // --peek (repeatable) writes the guest memory range as 32-bit words to the run log at the stop.
 // --gs-dump <instructions> (repeatable) writes <out>/gs-<n>/: gsmem.bin (4 MB GS local memory),
 // a BMP per buffer the game uploaded colour pixels into, and the displayed framebuffers
 // (docs/graphics-compatibility.md).
+// --audio-out writes everything the port plays (48 kHz stereo, in guest time) to a WAV file;
+// --audio-live also plays it on the default audio device (docs/audio-output.md).
 //
 // This is a research instrument, not the game runtime: timing is "one retired instruction = one
 // cycle", VBLANK is the only interrupt source, and every hardware register access goes to the
@@ -27,6 +30,10 @@
 #include "p3fes/iop/sif.hpp"
 #include "p3fes/iop/virtual_disc.hpp"
 #include "p3fes/json/json_writer.hpp"
+#include "p3fes/sound/mixer.hpp"
+#ifdef _WIN32
+#include "p3fes/platform/wasapi_output.hpp"
+#endif
 #include "p3fes/dma/channels.hpp"
 #include "p3fes/graphics/gs_core.hpp"
 #include "p3fes/graphics/gs_image.hpp"
@@ -130,6 +137,10 @@ std::optional<std::vector<std::uint8_t>> openMovieFile(const std::filesystem::pa
     return std::nullopt;
 }
 
+// Guest time of a cycle count: this harness counts one retired instruction as one cycle of the
+// 294.912 MHz EE.
+double guestSeconds(std::uint64_t cycles) { return static_cast<double>(cycles) / 294'912'000.0; }
+
 std::string hex32(std::uint32_t v)
 {
     char b[16];
@@ -151,6 +162,8 @@ struct Options {
     bool quiet = false;
     std::vector<std::pair<std::uint32_t, std::uint32_t>> peeks; // --peek address, byte count
     std::vector<std::uint64_t> gsDumps;                           // --gs-dump instruction counts
+    std::filesystem::path audioOut; // --audio-out: WAV capture of everything the port plays
+    bool audioLive = false;         // --audio-live: also play it on the default audio device
 };
 
 struct MmioKey {
@@ -224,6 +237,10 @@ private:
     std::unique_ptr<libmc2::Libmc2> libmc2_;
     std::unique_ptr<libsdr::Libsdr> libsdr_;
     std::unique_ptr<sk::SoundFoundation> skFoundation_;
+    // Native audio output (docs/audio-output.md): one mixer, clocked by guest time at each vblank.
+    std::unique_ptr<sound::Mixer> mixer_;
+    std::unique_ptr<sound::WavWriter> wav_;
+    std::unique_ptr<sound::AudioDevice> audioDevice_;
     std::unique_ptr<sofdec::MwPlayer> sofdec_;
     std::shared_ptr<cri::DtxServer> criDtx_;
     std::unique_ptr<cri::Sjrmt> criSjrmt_;
@@ -256,6 +273,7 @@ void Harness::raiseTimedInterrupts(std::uint64_t now)
         kernel_->intc().raise(kernel::IntcVblankStart);
         if (gs_) gs_->vblankStart(); // CSR VSINT and the interlaced FIELD bit
         if (pad_) pad_->vblank(memory_); // the IOP pad manager refreshes the pad areas once per frame
+        if (mixer_) mixer_->advanceTo(guestSeconds(nextVblankStart_));
         nextVblankEnd_ = nextVblankStart_ + opt_.cyclesPerVblank / 13; // placeholder blanking length
         nextVblankStart_ += opt_.cyclesPerVblank;
         ++vblanks_;
@@ -403,6 +421,24 @@ int Harness::run()
     criSjx_ = std::make_unique<cri::SjxIop>(*criDtx_, criJoints_, [this](const std::string& l) { log(l); });
     sif_->setDataListener([this](std::uint32_t dst, std::uint32_t size) { return criDtx_->onIopData(dst, size); });
 
+    // Audio output (docs/audio-output.md). The mixer always runs; where it goes is optional.
+    mixer_ = std::make_unique<sound::Mixer>();
+    if (!opt_.audioOut.empty()) {
+        wav_ = std::make_unique<sound::WavWriter>(opt_.audioOut.string());
+        if (!wav_->ok()) throw std::runtime_error("cannot write " + opt_.audioOut.string());
+        mixer_->addSink([this](std::span<const std::int16_t> s) { wav_->write(s); });
+    }
+    if (opt_.audioLive) {
+#ifdef _WIN32
+        std::string why;
+        audioDevice_ = platform::openWasapiOutput(&why);
+        if (audioDevice_) mixer_->addSink([this](std::span<const std::int16_t> s) { audioDevice_->submit(s); });
+        else log("audio: no live output: " + why);
+#else
+        log("audio: no live output backend on this platform");
+#endif
+    }
+
     // Native replacements of EE libraries linked into the executable (docs/function-replacement.md).
     if (opt_.bindings == "sles55354") {
         libmc2::Libmc2Config mc;
@@ -434,6 +470,10 @@ int Harness::run()
         // Guest time: one retired instruction is one cycle of the 294.912 MHz EE (this harness's timing).
         mw.guestSeconds = [this] { return static_cast<double>(executing_->retired) / 294'912'000.0; };
         mw.log = [this](const std::string& l) { log(l); };
+        mw.openAudio = [this](const std::string& name, unsigned channels, std::uint32_t rate) {
+            log("audio: open '" + name + "', " + std::to_string(channels) + " channel(s) at " + std::to_string(rate) + " Hz");
+            return mixer_->open(name, channels, rate);
+        };
         sofdec_ = std::make_unique<sofdec::MwPlayer>(std::move(mw));
         game::sles55354::bindSofdec(hooks_, *sofdec_);
         log("bound " + std::to_string(hooks_.all().size()) + " native replacements for SLES-55354");
@@ -545,6 +585,15 @@ int Harness::run()
     }
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
 
+    if (mixer_) {
+        mixer_->advanceTo(guestSeconds(cpu_.retired));
+        log("audio: " + std::to_string(mixer_->framesRendered()) + " frames (" +
+            std::to_string(static_cast<double>(mixer_->framesRendered()) / sound::kOutputRate) + " s) mixed, peak " +
+            std::to_string(mixer_->peak()) +
+            (audioDevice_ ? ", live underruns " + std::to_string(audioDevice_->underruns()) + ", dropped " +
+                                std::to_string(audioDevice_->dropped())
+                          : std::string()));
+    }
     log("stop: " + stopReason + (stopDetail.empty() ? "" : ": " + stopDetail));
     for (const auto& [addr, bytes] : opt_.peeks) {
         for (std::uint32_t off = 0; off < bytes; off += 16) {
@@ -630,6 +679,13 @@ void Harness::writeReport(const std::string& stopReason, const std::string& stop
     w.key("retired_instructions").value(cpu_.retired);
     w.key("cycles_per_vblank").value(opt_.cyclesPerVblank);
     w.key("vblanks").value(vblanks_);
+    if (mixer_) {
+        w.key("audio").beginObject();
+        w.key("frames_mixed").value(mixer_->framesRendered());
+        w.key("peak").value(static_cast<std::int64_t>(mixer_->peak()));
+        w.key("wav").value(opt_.audioOut.string());
+        w.endObject();
+    }
     w.key("current_thread").value(static_cast<std::int64_t>(kernel_->currentThread()));
     w.key("syscalls").beginArray();
     for (const auto& [n, c] : kernel_->syscallCounts()) {
@@ -769,6 +825,8 @@ int main(int argc, char** argv)
             else if (a == "--disc") o.disc = next();
             else if (a == "--bindings") o.bindings = next();
             else if (a == "--memcard") o.memcard = next();
+            else if (a == "--audio-out") o.audioOut = next();
+            else if (a == "--audio-live") o.audioLive = true;
             else if (a == "--quiet") o.quiet = true;
             else if (a == "--gs-dump") {
                 o.gsDumps.push_back(std::stoull(next()));
@@ -787,7 +845,7 @@ int main(int argc, char** argv)
         return h.run();
     } catch (const std::exception& e) {
         std::cerr << "error: " << e.what() << "\nusage: p3fes-run <elf> [--symbols <file>] [--max <n>] [--out <dir>] "
-                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--peek <addr>:<bytes>] [--gs-dump <instructions>] [--quiet]\n";
+                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--peek <addr>:<bytes>] [--gs-dump <instructions>] [--audio-out <wav>] [--audio-live] [--quiet]\n";
         return 1;
     }
 }
