@@ -224,3 +224,19 @@ matches.
 the Atlus logo fading in at 6.0G and the P3 opening movie at 10.5G and 13.9G, both drawn by VU1
 through the software GS. By 14G: 4,369 VU1 programs, 12,159 PATH1 / 196,455 PATH2 / 59,287 PATH3
 tags, 87,991 primitives. No GS, GIF or VU1 unsupported behaviour was reported.
+
+## Live window (`p3fes-run --window`)
+
+`render::FramePresenter` (engine/renderer, no platform code) is the interface; the Windows backend
+`platform::openD3d11Window` (platform/windows/graphics) opens a Win32 window and draws the picture
+with Direct3D 11 (a dynamic RGBA texture on a full-screen triangle, bilinear scaling, 4:3
+letterboxed, no vsync so the emulation is not paced by the display). At every vblank start
+`p3fes-run` composes both read circuits (`composeDisplay`) from the software GS's local memory
+and presents it; closing the window stops the run ("window closed").
+
+This is a presenter, not yet the native renderer AGENTS.md §7.3 asks for: all drawing still
+happens in the software reference rasteriser. The next step is translating GS primitives into
+Direct3D 11 draws behind a renderer interface, with the rasteriser as the oracle to compare.
+
+**Measured (2026-12-07, boot to 3.5G):** 592 frames presented for 593 vblanks in 158 s, the same
+time as without the window (about 3.7 frames per second: the EE interpreter is the bottleneck).

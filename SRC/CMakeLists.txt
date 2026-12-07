@@ -79,8 +79,10 @@ add_subdirectory(compatibility/graphics)
 # Native movie decoding: SFD demultiplexing and MPEG video (docs/video-playback.md).
 add_subdirectory(engine/video)
 add_subdirectory(engine/audio)
+add_subdirectory(engine/renderer)
 if(WIN32)
     add_subdirectory(platform/windows/audio)
+    add_subdirectory(platform/windows/graphics)
 endif()
 add_subdirectory(compatibility/sofdec)
 

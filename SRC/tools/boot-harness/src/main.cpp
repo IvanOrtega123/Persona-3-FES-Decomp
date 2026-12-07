@@ -4,7 +4,7 @@
 //   p3fes-run <elf> [--symbols <symbol_addrs.txt>] [--max <instructions>] [--out <dir>]
 //             [--cycles-per-vblank <n>] [--argv0 <path>] [--disc <extracted disc dir>]
 //             [--bindings sles55354] [--memcard <folder>] [--peek <addr>:<bytes>]...
-//             [--gs-dump <instructions>]... [--audio-out <wav>] [--audio-live] [--quiet]
+//             [--gs-dump <instructions>]... [--audio-out <wav>] [--audio-live] [--window] [--quiet]
 //
 // --peek (repeatable) writes the guest memory range as 32-bit words to the run log at the stop.
 // --gs-dump <instructions> (repeatable) writes <out>/gs-<n>/: gsmem.bin (4 MB GS local memory),
@@ -12,6 +12,8 @@
 // (docs/graphics-compatibility.md).
 // --audio-out writes everything the port plays (48 kHz stereo, in guest time) to a WAV file;
 // --audio-live also plays it on the default audio device (docs/audio-output.md).
+// --window shows the merged GS display picture in a Direct3D 11 window at every vblank
+// (docs/graphics-compatibility.md, "Live window"); closing the window stops the run.
 //
 // This is a research instrument, not the game runtime: timing is "one retired instruction = one
 // cycle", VBLANK is the only interrupt source, and every hardware register access goes to the
@@ -32,8 +34,10 @@
 #include "p3fes/json/json_writer.hpp"
 #include "p3fes/sound/mixer.hpp"
 #ifdef _WIN32
+#include "p3fes/platform/d3d11_presenter.hpp"
 #include "p3fes/platform/wasapi_output.hpp"
 #endif
+#include "p3fes/render/presenter.hpp"
 #include "p3fes/dma/channels.hpp"
 #include "p3fes/graphics/gs_core.hpp"
 #include "p3fes/graphics/gs_image.hpp"
@@ -164,6 +168,7 @@ struct Options {
     std::vector<std::uint64_t> gsDumps;                           // --gs-dump instruction counts
     std::filesystem::path audioOut; // --audio-out: WAV capture of everything the port plays
     bool audioLive = false;         // --audio-live: also play it on the default audio device
+    bool window = false;            // --window: show the GS display picture live
 };
 
 struct MmioKey {
@@ -241,6 +246,9 @@ private:
     std::unique_ptr<sound::Mixer> mixer_;
     std::unique_ptr<sound::WavWriter> wav_;
     std::unique_ptr<sound::AudioDevice> audioDevice_;
+    std::unique_ptr<render::FramePresenter> presenter_;
+    bool windowClosed_ = false;
+    void presentFrame();
     std::unique_ptr<sofdec::MwPlayer> sofdec_;
     std::shared_ptr<cri::DtxServer> criDtx_;
     std::unique_ptr<cri::Sjrmt> criSjrmt_;
@@ -272,6 +280,7 @@ void Harness::raiseTimedInterrupts(std::uint64_t now)
     while (now >= nextVblankStart_) {
         kernel_->intc().raise(kernel::IntcVblankStart);
         if (gs_) gs_->vblankStart(); // CSR VSINT and the interlaced FIELD bit
+        if (presenter_) presentFrame();
         if (pad_) pad_->vblank(memory_); // the IOP pad manager refreshes the pad areas once per frame
         if (mixer_) mixer_->advanceTo(guestSeconds(nextVblankStart_));
         nextVblankEnd_ = nextVblankStart_ + opt_.cyclesPerVblank / 13; // placeholder blanking length
@@ -437,6 +446,15 @@ int Harness::run()
         if (!wav_->ok()) throw std::runtime_error("cannot write " + opt_.audioOut.string());
         mixer_->addSink([this](std::span<const std::int16_t> s) { wav_->write(s); });
     }
+    if (opt_.window) {
+#ifdef _WIN32
+        std::string why;
+        presenter_ = platform::openD3d11Window("P3FES Native (p3fes-run)", 960, 720, &why);
+        if (!presenter_) log("graphics: no live window: " + why);
+#else
+        log("graphics: no live window backend on this platform");
+#endif
+    }
     if (opt_.audioLive) {
 #ifdef _WIN32
         std::string why;
@@ -514,6 +532,10 @@ int Harness::run()
             ++nextGsDump_;
         }
         sif_->pump();
+        if (windowClosed_) {
+            stopReason = "window closed";
+            break;
+        }
         if (timers_->unsupported()) {
             stopReason = "timers";
             stopDetail = *timers_->unsupported();
@@ -628,6 +650,14 @@ int Harness::run()
     log(ee::formatState(cpu_));
     writeReport(stopReason, stopDetail);
     return 0;
+}
+
+void Harness::presentFrame()
+{
+    std::uint64_t regs[15];
+    for (unsigned r = 0; r < 15; ++r) regs[r] = gs_->display(r);
+    const auto frame = graphics::composeDisplay(gsCore_->memory(), regs);
+    if (!presenter_->present(frame.width, frame.height, frame.rgba)) windowClosed_ = true;
 }
 
 void Harness::dumpGs()
@@ -830,6 +860,7 @@ void Harness::writeReport(const std::string& stopReason, const std::string& stop
     w.key("vu1_programs").value(vif1_->vu1().programsRun());
     w.key("vu1_instruction_pairs").value(vif1_->vu1().pairsExecuted());
     w.key("vu1_xgkicks").value(vif1_->kicks());
+    if (presenter_) w.key("window_frames").value(presenter_->framesPresented());
     if (vif1_->vu1().unsupported()) w.key("vu1_unsupported").value(*vif1_->vu1().unsupported());
     w.endObject();
     w.key("functions_entered_in_order").beginArray();
@@ -869,6 +900,7 @@ int main(int argc, char** argv)
             else if (a == "--memcard") o.memcard = next();
             else if (a == "--audio-out") o.audioOut = next();
             else if (a == "--audio-live") o.audioLive = true;
+            else if (a == "--window") o.window = true;
             else if (a == "--quiet") o.quiet = true;
             else if (a == "--gs-dump") {
                 o.gsDumps.push_back(std::stoull(next()));
@@ -887,7 +919,7 @@ int main(int argc, char** argv)
         return h.run();
     } catch (const std::exception& e) {
         std::cerr << "error: " << e.what() << "\nusage: p3fes-run <elf> [--symbols <file>] [--max <n>] [--out <dir>] "
-                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--peek <addr>:<bytes>] [--gs-dump <instructions>] [--audio-out <wav>] [--audio-live] [--quiet]\n";
+                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--peek <addr>:<bytes>] [--gs-dump <instructions>] [--audio-out <wav>] [--audio-live] [--window] [--quiet]\n";
         return 1;
     }
 }
