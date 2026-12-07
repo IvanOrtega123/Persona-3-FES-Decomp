@@ -4,7 +4,7 @@ add_executable(p3fes_extraction_tests
     extraction/test_common.cpp
     extraction/test_iso9660.cpp
     extraction/test_extractor.cpp)
-target_link_libraries(p3fes_extraction_tests PRIVATE p3fes_disc p3fes_warnings)
+target_link_libraries(p3fes_extraction_tests PRIVATE p3fes_disc p3fes_iop p3fes_warnings)
 add_test(NAME extraction.unit COMMAND p3fes_extraction_tests)
 
 # Reads the developer's own disc image when P3FES_ISO is set; skipped otherwise.

@@ -160,3 +160,100 @@ TEST_CASE("extractor: manifest-only mode hashes without writing assets")
         CHECK_EQ(f.sha256.size(), 64u); // hashImage also hashes the CVM container
     }
 }
+
+#include "p3fes/iop/disc_sectors.hpp"
+
+TEST_CASE("extractor: the sector map rebuilds every sector of the image, CVM structures included")
+{
+    TempDir tmp;
+    disc::ExtractOptions o;
+    o.image = makeDisc(tmp.path);
+    o.outputDir = tmp.path / "out";
+    o.mode = disc::ExtractMode::Full;
+    disc::runExtraction(o);
+    CHECK(fs::exists(o.outputDir / "sectors" / "disc.map"));
+    std::string why;
+    const auto sectors = iop::DiscSectors::open(o.outputDir, why);
+    CHECK(sectors.has_value());
+    const auto image = readAll(o.image);
+    CHECK_EQ(sectors->sectors(), (image.size() + 2047) / 2048);
+    std::vector<std::uint8_t> got(2048), want(2048);
+    bool same = true;
+    for (std::uint64_t s = 0; s < sectors->sectors(); ++s) {
+        CHECK(!sectors->read(s, 1, got).has_value());
+        std::fill(want.begin(), want.end(), std::uint8_t{0});
+        const auto n = std::min<std::size_t>(2048, image.size() - s * 2048);
+        std::copy_n(image.begin() + static_cast<std::ptrdiff_t>(s * 2048), n, want.begin());
+        same = same && got == want;
+    }
+    CHECK(same);
+    CHECK(sectors->read(sectors->sectors(), 1, got).has_value()); // past the end
+    const auto* cvm = sectors->find("\\test.cvm;1");
+    CHECK(cvm != nullptr);
+    CHECK_EQ(cvm->rawName, std::string("TEST.CVM;1"));
+    // A second run keeps the identical map.
+    disc::runExtraction(o);
+}
+
+#include "p3fes/iop/cdvd_disc.hpp"
+#include "p3fes/iop/servers.hpp"
+#include "p3fes/runtime/guest_memory.hpp"
+
+TEST_CASE("cdvd servers: search file and sceCdRead serve the disc from the sector map")
+{
+    TempDir tmp;
+    disc::ExtractOptions o;
+    o.image = makeDisc(tmp.path);
+    o.outputDir = tmp.path / "out";
+    disc::runExtraction(o);
+    std::string why;
+    const auto sectors = iop::DiscSectors::open(o.outputDir, why);
+    CHECK(sectors.has_value());
+    const auto image = readAll(o.image);
+    runtime::GuestMemory mem;
+
+    // sceCdSearchFile: 0x12C-byte request, name at +0x24, sceCdlFILE copied to the EE at +0x124.
+    iop::CdSearchFileServer search(&*sectors);
+    const std::string name = "\\SLES_999.99;1";
+    mem.writeBytes(0x100000 + 0x24, std::span(reinterpret_cast<const std::uint8_t*>(name.c_str()), name.size() + 1));
+    mem.store32(0x100000 + 0x124, 0x101000);
+    mem.store32(0x100000 + 0x128, 0);
+    const iop::RpcCall sf{iop::kServerCdSearchFile, 0, 0x100000, 0x12C, 0x102000, 4, 0};
+    CHECK(search.call(mem, sf).status == iop::RpcStatus::Done);
+    CHECK_EQ(mem.load32(0x102000), 1u);
+    const std::uint32_t lsn = mem.load32(0x101000);
+    CHECK_EQ(mem.load32(0x101004), static_cast<std::uint32_t>(fakeElf().size()));
+
+    // sceCdRead of that file: 24-byte packet {lbn, count, buf, mode, align record, read position}.
+    iop::CdNCmdServer ncmd(&*sectors);
+    mem.store32(0x110000 + 0x00, lsn);
+    mem.store32(0x110000 + 0x04, 2);
+    mem.store32(0x110000 + 0x08, 0x120000);
+    mem.store32(0x110000 + 0x0C, 0);
+    mem.store32(0x110000 + 0x10, 0x111000);
+    mem.store32(0x110000 + 0x14, 0x111100);
+    mem.store32(0x111000, 0xFFFFFFFF);
+    mem.store32(0x111004, 0xFFFFFFFF);
+    const iop::RpcCall rd{iop::kServerCdNCmd, 1, 0x110000, 24, 0, 0, 0};
+    CHECK(ncmd.call(mem, rd).status == iop::RpcStatus::Done);
+    bool same = true;
+    for (std::uint32_t i = 0; i < 4096; ++i) same = same && mem.load8(0x120000 + i) == image[lsn * 2048 + i];
+    CHECK(same);
+    CHECK_EQ(mem.load32(0x111000), 0u); // nothing left for the EE to align
+    CHECK_EQ(mem.load32(0x111004), 0u);
+    CHECK_EQ(mem.load32(0x111100), 4096u);
+    CHECK_EQ(ncmd.sectorsRead(), 2u);
+
+    // Disk ready answers complete; other data patterns and other commands stop.
+    const iop::RpcCall ready{iop::kServerCdNCmd, 0xE, 0, 0, 0x112000, 4, 0};
+    CHECK(ncmd.call(mem, ready).status == iop::RpcStatus::Done);
+    CHECK_EQ(mem.load32(0x112000), 2u);
+    mem.store32(0x110000 + 0x0C, 1u << 16);
+    CHECK(ncmd.call(mem, rd).status == iop::RpcStatus::Unimplemented);
+    const iop::RpcCall stop{iop::kServerCdNCmd, 7, 0, 0, 0, 0, 0};
+    CHECK(ncmd.call(mem, stop).status == iop::RpcStatus::Unimplemented);
+    // A read past the end of the disc stops instead of returning garbage.
+    mem.store32(0x110000 + 0x0C, 0);
+    mem.store32(0x110000 + 0x00, static_cast<std::uint32_t>(sectors->sectors()));
+    CHECK(ncmd.call(mem, rd).status == iop::RpcStatus::Unimplemented);
+}

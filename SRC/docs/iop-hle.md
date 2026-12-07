@@ -120,10 +120,33 @@ order); there is no host input source yet.
 
 `VirtualDisc` serves `cdrom0:`/`cdrom:` paths from `P3FES-Extracted/disc` (case-insensitive,
 `;1` dropped, `..` refused); `p3fes-run --disc <dir>` selects it. Other devices resolve to nothing.
-**Open:** sector-level reads (`sceCdRead` through the N-command server 0x80000595). The manifest
-records every file's LBA, including files inside the CVM archives, but the CVM archives themselves
-(header and ISO directory sectors) are not kept as files, and **Hypothesis:** the CRI file system
-reads those sectors. Serving them needs the extractor to preserve the non-file sectors of each CVM.
+
+### Sector-level reads (`DiscSectors`, `cdvd_disc.hpp`)
+
+**Observed:** the CRI file system (DVCI) reads the CVM archives by sector: their header and ISO
+directory sectors, then file data, through `sceCdRead`. The extractor therefore writes a sector map
+(`P3FES-Extracted/sectors/disc.map` plus `residue.bin`, docs/extraction-pipeline.md) and
+`DiscSectors` rebuilds any 2048-byte sector of the image from it. **Fact (test):** every sector of
+a test image comes back identical; on the real disc the rebuilt DATA, BGM and BTL containers have
+the manifest's SHA-256.
+
+* **0x80000597 sceCdSearchFile** (function 0, `CdSearchFileServer`). Layout read from the game's
+  call (0x00511F40–0x005120E0): 0x12C bytes sent, name at +0x24, EE address of the result at
+  +0x124, layer at +0x128; 4 bytes back (1 found, 0 not). The 0x24-byte `sceCdlFILE` {lsn, size,
+  name[16], date[8], flag} is written to EE memory. **Decision:** name is the raw ISO name cut to
+  16 bytes, date and flag are 0 (not kept in the map); layer ≠ 0 stops the run.
+* **0x80000595 N-commands** (`CdNCmdServer`):
+  * 1 `sceCdRead`. **Fact:** the game's read (0x00512DC0) sends 24 bytes {lbn, sector count, EE
+    buffer, mode bytes at +0xC (try count, spindle, data pattern), EE address of a 0x90-byte
+    alignment record (0x00783F00), EE address of the read-position word (0x00783FC0)}, NOWAIT, with
+    end callback 0x00511AE8, which copies the record's head/tail bytes only when their sizes are
+    above 0 (same layout as ps2sdk's `_CdAlignReadBuffer` for cdvdfsv > 0x104). The server writes the
+    sectors to the EE buffer in one piece, sets both sizes to 0 and the read position to the byte
+    count. **Decision:** the read completes inside the call (no drive timing). Only 2048-byte
+    sectors (pattern 0) are served; other patterns and reads past the end stop the run.
+  * 0xE disk ready. **Fact:** the game's 0x005122F0 sends nothing and takes 4 bytes; 6 means busy.
+    Answered 2 (complete): nothing is ever pending.
+  * Anything else stops with its function number and arguments.
 
 **Observed:** the game's libcdvd binds DiskReady as 0x8000059C (0x00512C5C, error string
 `Libcdvd bind err CdDiskReady`), one word in (mode), one out; it is served like 0x8000059A
@@ -146,4 +169,4 @@ VBLANK): the game's sound initialisation (0x0010CC70) calls `sceSdRemoteInit` (0
 its error string; the library identifies as `PsIIlibsdr  3100`), which binds server 0x80000701 of
 SDRDRV.IRX. Following the 2026-12-07 decision, libsdr and the sound libraries above it
 (0x0051F7F0 onwards) are the next EE libraries to replace natively. libsdr is replaced since then;
-see docs/sound-replacement.md for where the boot stops now.
+see docs/sound-replacement.md and docs/boot-harness.md for where the boot is now.

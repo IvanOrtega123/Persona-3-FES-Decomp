@@ -60,6 +60,30 @@ P3FES-Extracted/
 The `.CVM` containers themselves are not copied by default (they would double the package size);
 `--keep-cvm` stores them under `disc/` as well. With `--hash-image` their SHA-256 is still recorded.
 
+### Sector map (`sectors/`)
+
+A full extraction that unpacks the CVMs also writes `sectors/disc.map` and `sectors/residue.bin`,
+from which the runtime rebuilds any 2048-byte sector of the image (`iop::DiscSectors`), so the
+game's sector-level CD reads work without the ISO.
+
+```
+p3fes-sectors 1
+image-sectors <N>
+entry <lba> <size> <raw ISO name> <path>     outer ISO files, for sceCdSearchFile
+file <absolute lba> <size> <output path>     an extracted file's bytes start at this sector
+residue <absolute lba> <count> <index>       sectors that are no file's data, stored in residue.bin
+```
+
+Rule for a sector: a residue run wins; otherwise the file whose extent covers it gives its bytes
+(zeros past the file's end); otherwise zeros. CVM inner LBAs become absolute as
+`cvm lba + 3 + inner lba` (**Fact:** the ISO volume inside a CVM starts at byte 0x1800). Residue
+holds every sector whose bytes differ from what the file extents and zeros would give: the
+system area, volume descriptors, directories and path tables of the outer ISO and of each CVM, the
+CVM headers, and any file tail sector with non-zero bytes past the file's end.
+**Fact (test):** the map rebuilds every sector of a test image byte for byte; on the real disc the
+rebuilt BGM, DATA and BTL containers hash to the manifest's SHA-256. Like every output, the map
+files are written once and a rerun refuses to overwrite a different existing file.
+
 ## First real run (2026-12-06, Release build)
 
 `p3fes-extract extract <Europe ISO> E:\Decomps\Ports\PS2\P3FES\P3FES-Extracted --hash-image`

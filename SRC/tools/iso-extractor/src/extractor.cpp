@@ -3,6 +3,7 @@
 #include "p3fes/crypto/sha256.hpp"
 #include "p3fes/disc/cvm.hpp"
 #include "p3fes/disc/iso9660.hpp"
+#include "p3fes/disc/sector_map.hpp"
 #include "p3fes/io/byte_source.hpp"
 #include "p3fes/json/json_writer.hpp"
 
@@ -318,6 +319,10 @@ ExtractReport runExtraction(const ExtractOptions& opts)
                           std::to_string(info.directoryCount) + " directories");
             report.containers.push_back(std::move(info));
         }
+    }
+    // --- Sector map: every non-file sector the runtime may read (CVM headers, ISO structures) ---
+    if (opts.mode == ExtractMode::Full && opts.unpackCvm) {
+        writeSectorMap(image, report, opts.outputDir, [&](const std::string& l) { log(opts, l); });
     }
     return report;
 }
