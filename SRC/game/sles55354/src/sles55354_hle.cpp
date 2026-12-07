@@ -91,4 +91,27 @@ void bindStandardKit(libsdr::Libsdr& sdr, sk::SoundFoundation& foundation)
     });
 }
 
+void bindSofdec(hle::FunctionHooks& hooks, sofdec::MwPlayer& player)
+{
+    using sofdec::MwPlayer;
+    auto bind = [&](std::uint32_t a, const char* name, hle::HookOutcome (MwPlayer::*fn)(ee::EEState&, runtime::GuestMemory&)) {
+        hooks.add(a, name, [&player, fn](ee::EEState& s, runtime::GuestMemory& m) { return (player.*fn)(s, m); });
+    };
+    // Named by the error strings inside each function ("mwPlyGetCurFrm: handle is invalid." and so
+    // on); every one is called only from the game's movie task (H_SfdPlay, 0x0010A8D0-0x0010C0F0)
+    // or its start helper 0x001023F0 (call sites in docs/video-playback.md).
+    bind(0x0057E8C0, "mwPlyCalcWorkCprmSfd", &MwPlayer::calcWorkCprmSfd);
+    bind(0x0057F818, "mwPlyCreateSofdec", &MwPlayer::createSofdec);
+    // No string names it; the task calls it with the handle when it tears the player down, after
+    // mwPlyReleaseLp (Hypothesis: mwPlyDestroy).
+    bind(0x0057FD98, "Sofdec destroy (Hypothesis: mwPlyDestroy)", &MwPlayer::destroy);
+    bind(0x005805B8, "mwPlySetFrmSync", &MwPlayer::setFrmSync);
+    bind(0x005825B8, "mwPlyStartFname", &MwPlayer::startFname);
+    bind(0x005864D0, "mwPlyStartFnameLp", &MwPlayer::startFnameLp);
+    bind(0x00586578, "mwPlyReleaseLp", &MwPlayer::releaseLp);
+    bind(0x00580770, "mwPlyGetCurFrm", &MwPlayer::getCurFrm);
+    bind(0x00581090, "mwPlyRelCurFrm", &MwPlayer::relCurFrm);
+    bind(0x00583A80, "mwPlyGetStat", &MwPlayer::getStat);
+}
+
 } // namespace p3fes::game::sles55354

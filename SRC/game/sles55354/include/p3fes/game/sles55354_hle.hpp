@@ -7,6 +7,7 @@
 #include "p3fes/libmc2/libmc2.hpp"
 #include "p3fes/libsdr/libsdr.hpp"
 #include "p3fes/sk/sound_foundation.hpp"
+#include "p3fes/sofdec/mw_player.hpp"
 
 namespace p3fes::game::sles55354 {
 
@@ -26,5 +27,10 @@ void bindLibsdr(hle::FunctionHooks& hooks, libsdr::Libsdr& sdr);
 // The game loads SKSOUND.IRX, which serves libsdr user command 0x90F0: route it to the native
 // Standard Kit command handler.
 void bindStandardKit(libsdr::Libsdr& sdr, sk::SoundFoundation& foundation);
+
+// Binds the CRI Sofdec movie player calls the game makes (docs/video-playback.md): movies are
+// decoded natively instead of by the library's IPU driver. The library's init and its per-frame
+// server stay original code; with no handle of the library's own, they never reach the IPU.
+void bindSofdec(hle::FunctionHooks& hooks, sofdec::MwPlayer& player);
 
 } // namespace p3fes::game::sles55354

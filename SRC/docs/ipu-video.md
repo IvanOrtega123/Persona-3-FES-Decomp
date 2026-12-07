@@ -1,7 +1,8 @@
 # Movies and the IPU (SLES-55354)
 
-Status: research only. Nothing is implemented; how movies are served is waiting on the project
-owner (options below).
+Status: superseded for movies. The project owner chose option 2 (native decoding) on 2026-12-07;
+see docs/video-playback.md. The IPU stays unmodelled; this page keeps the research that led to
+the decision.
 
 ## Where the boot meets the first movie
 
@@ -32,7 +33,7 @@ when the input FIFO runs low) and func_00504D48 (issue an IPU command) belong to
 library's IPU driver. The USA-derived symbols `H_SfdPlay_*` (0x0010A8D0-0x0010C0F0) are the
 game's own movie task wrapper above it. Neither is verified on the Europe ELF yet.
 
-## Options (owner decision pending)
+## Options (decided: option 2)
 
 1. IPU compatibility layer (`compatibility/ipu`): IPU commands (BCLR, IDEC, BDEC, VDEC, FDEC,
    SETIQ, SETVQ, SETTH, CSC, PACK), input FIFO fed by DMA channel 4, output by DMA channel 3,
@@ -44,5 +45,5 @@ game's own movie task wrapper above it. Neither is verified on the Europe ELF ye
 
 ## Unknown
 
-- Which MPEG profile the SFD files use (MPEG-1 or MPEG-2 elementary video).
+- Resolved: 39 movies are MPEG-1 video and three are MPEG-2 (docs/video-playback.md).
 - Whether the Koei logo can be skipped by the player on hardware.

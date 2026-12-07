@@ -47,7 +47,10 @@
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <cctype>
 #include <fstream>
+#include <iterator>
+#include <optional>
 #include <iostream>
 #include <map>
 #include <string>
@@ -58,6 +61,69 @@
 using namespace p3fes;
 
 namespace {
+
+// A movie name as the game gives it to the Sofdec player (Observed: "VOL:P3KOEI.SFD"; a path,
+// device or archive prefix is accepted too), looked up case-insensitively in the extracted CVM
+// archives (<package>/cvm/<archive>/...) and the disc tree. Decision: the longest trailing part of
+// the path that exists wins; the archive the game names is not checked.
+std::optional<std::vector<std::uint8_t>> openMovieFile(const std::filesystem::path& discDir, const std::string& guestName)
+{
+    if (discDir.empty()) return std::nullopt;
+    std::string name = guestName;
+    if (auto colon = name.rfind(':'); colon != std::string::npos) name = name.substr(colon + 1);
+    if (auto semi = name.find(';'); semi != std::string::npos) name = name.substr(0, semi);
+    std::vector<std::string> parts;
+    std::string cur;
+    for (char c : name) {
+        if (c == '\\' || c == '/') {
+            if (!cur.empty()) parts.push_back(cur);
+            cur.clear();
+        } else {
+            cur.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(c))));
+        }
+    }
+    if (!cur.empty()) parts.push_back(cur);
+    auto upper = [](std::string v) {
+        for (char& c : v) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        return v;
+    };
+    auto lookup = [&](std::filesystem::path dir, std::size_t from) -> std::optional<std::filesystem::path> {
+        std::error_code ec;
+        for (std::size_t i = from; i < parts.size(); ++i) {
+            bool found = false;
+            for (const auto& e : std::filesystem::directory_iterator(dir, ec)) {
+                if (upper(e.path().filename().string()) == parts[i]) {
+                    dir = e.path();
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) return std::nullopt;
+        }
+        return std::filesystem::is_regular_file(dir, ec) ? std::optional(dir) : std::nullopt;
+    };
+    std::vector<std::filesystem::path> roots;
+    std::error_code ec;
+    const auto cvm = discDir.parent_path() / "cvm";
+    for (const auto& e : std::filesystem::directory_iterator(cvm, ec))
+        if (e.is_directory()) roots.push_back(e.path());
+    roots.push_back(discDir);
+    auto read = [](const std::filesystem::path& path) {
+        std::ifstream f(path, std::ios::binary);
+        return std::vector<std::uint8_t>((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    };
+    for (std::size_t from = 0; from < parts.size(); ++from)
+        for (const auto& root : roots)
+            if (auto path = lookup(root, from)) return read(*path);
+    // The game names movies relative to a CRI volume it set up before ("VOL:P3KOEI.SFD", Observed),
+    // so the directory is not in the name. Decision: the first file of that name in the
+    // archives wins (every SFD name is unique in DATA.CVM).
+    if (parts.empty()) return std::nullopt;
+    for (const auto& root : roots)
+        for (const auto& e : std::filesystem::recursive_directory_iterator(root, ec))
+            if (e.is_regular_file() && upper(e.path().filename().string()) == parts.back()) return read(e.path());
+    return std::nullopt;
+}
 
 std::string hex32(std::uint32_t v)
 {
@@ -150,6 +216,7 @@ private:
     std::unique_ptr<libmc2::Libmc2> libmc2_;
     std::unique_ptr<libsdr::Libsdr> libsdr_;
     std::unique_ptr<sk::SoundFoundation> skFoundation_;
+    std::unique_ptr<sofdec::MwPlayer> sofdec_;
     std::shared_ptr<cri::DtxServer> criDtx_;
     std::unique_ptr<cri::Sjrmt> criSjrmt_;
     std::unique_ptr<cri::Ps2rnaIop> criRna_;
@@ -352,6 +419,15 @@ int Harness::run()
             return std::nullopt;
         });
         game::sles55354::bindStandardKit(*libsdr_, *skFoundation_);
+        sofdec::MwPlayerConfig mw;
+        auto discDir = std::filesystem::path(opt_.disc);
+        if (!discDir.empty() && !discDir.has_filename()) discDir = discDir.parent_path();
+        mw.openFile = [discDir](const std::string& name) { return openMovieFile(discDir, name); };
+        // Guest time: one retired instruction is one cycle of the 294.912 MHz EE (this harness's timing).
+        mw.guestSeconds = [this] { return static_cast<double>(executing_->retired) / 294'912'000.0; };
+        mw.log = [this](const std::string& l) { log(l); };
+        sofdec_ = std::make_unique<sofdec::MwPlayer>(std::move(mw));
+        game::sles55354::bindSofdec(hooks_, *sofdec_);
         log("bound " + std::to_string(hooks_.all().size()) + " native replacements for SLES-55354");
     } else if (!opt_.bindings.empty()) {
         throw std::invalid_argument("unknown bindings " + opt_.bindings);

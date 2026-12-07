@@ -76,5 +76,9 @@ add_subdirectory(compatibility/cri)
 # GS compatibility: privileged registers (docs/graphics-compatibility.md).
 add_subdirectory(compatibility/graphics)
 
+# Native movie decoding: SFD demultiplexing and MPEG video (docs/video-playback.md).
+add_subdirectory(engine/video)
+add_subdirectory(compatibility/sofdec)
+
 # Executable-specific bindings (game layer).
 add_subdirectory(game/sles55354)
