@@ -135,7 +135,8 @@ Services, in expected boot order:
 1. DMAC register model and channel semantics (chain/normal/interleave modes) for the channels the
    game uses (W2 log tells which). Preserve ordering; completion raises interrupts through W3.
 2. GIF: PATH1/2/3 arbitration, GIFtag parsing (PACKED/REGLIST/IMAGE) into a typed command stream.
-3. GS privileged registers (PMODE, DISPFB, DISPLAY, CSR) and the GS local-memory model (swizzled
+3. GS privileged registers (PMODE, DISPFB, DISPLAY, CSR; started: `compatibility/graphics`
+   `GsPrivileged`, docs/graphics-compatibility.md) and the GS local-memory model (swizzled
    PSMCT32/16/8/4 layouts, CLUT) as a **software reference** first.
 4. Acceptance: GS command streams captured from PCSX2 (GS dumps of the developer's own runs) render
    to the same framebuffer in the software reference. The D3D11 renderer (Phase 5) consumes the

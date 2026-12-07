@@ -824,9 +824,10 @@ SyscallResult Kernel::scGsGetIMR(ee::EEState& s, bool)
 
 SyscallResult Kernel::scGsPutIMR(ee::EEState& s, bool)
 {
-    // Stored here until the GS module owns IMR (docs/continuation-plan.md W5).
+    // Kept for GsGetIMR; the GS module owns the register itself (KernelConfig::gsPutImr).
     gsImr_ = arg(s, 0);
     log("GsPutIMR(" + hex(gsImr_) + ")");
+    if (config_.gsPutImr) config_.gsPutImr(gsImr_);
     return {};
 }
 

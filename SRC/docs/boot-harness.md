@@ -8,8 +8,11 @@ original code needs. It is a research tool: it does not render, play audio or re
 ```
 p3fes-run <elf> [--symbols <symbol_addrs.txt>] [--max <instructions>] [--out <dir>]
           [--cycles-per-vblank <n>] [--argv0 <path>] [--disc <extracted disc dir>]
-          [--bindings sles55354] [--memcard <folder>] [--quiet]
+          [--bindings sles55354] [--memcard <folder>] [--peek <addr>:<bytes>]... [--quiet]
 ```
+
+* `--peek` (repeatable): at the stop, the guest memory range is written to the log as 32-bit
+  words (`peek 0x...: ...`). For investigating a stall without a debugger.
 
 * `--bindings sles55354`: bind the native replacements for the SLES-55354 executable
   (docs/function-replacement.md). Without it every function runs as original code.
@@ -54,3 +57,17 @@ settings) → Standard Kit settings (effect, depth, master volume) → CRI DTX i
 PS2RNA engine init and set-up, 16 IOP stream joints with their remote mirrors, the ADX threads
 (docs/cri-adx-replacement.md) → CRI's file system looks for `\DATA.CVM;1` → stop at the bind to the
 CD search-file server 0x80000597. 6.80 M instructions. The report lists the libsdr commands under `libsdr_commands`.
+
+**Observed (sector reads, 2026-12-07):** with the search-file and N-command servers on the sector
+map (docs/iop-hle.md §5) the game mounts DATA, BGM and BTL (reads of their ISO headers) and then
+spun in its file-status poll: CRI's vsync handler (0x00199740 → 0x005430E8, which wakes the CRI file
+server threads 4 and 5) never ran. **Fact:** VBLANK-start handler 0x0019EA90, registered before it,
+returns -1 (ending the handler chain) unless GS CSR bit 13 (FIELD) is set, and nothing answered the
+GS CSR. With the GS privileged registers modelled (docs/graphics-compatibility.md: FIELD alternates
+each VBLANK in interlaced mode) the chain reaches CRI's handler every other field.
+
+**Observed (1.5 G instructions, 254 VBLANKs, 121 s on the interpreter):** 72 CD reads (up to 256
+sectors each); `sound/v450001.afs` is read one sector per CRI server tick through a 0x800-byte bounce
+buffer; then the message manager starts and the game loads `field/table/enemy.bin`,
+`field/table/comutbl.bin`, `field/script/npccomu.bf`. No stop: the run ends at the instruction
+limit.

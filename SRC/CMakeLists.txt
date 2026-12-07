@@ -73,5 +73,8 @@ add_subdirectory(compatibility/libsdr)
 add_subdirectory(compatibility/sk)
 add_subdirectory(compatibility/cri)
 
+# GS compatibility: privileged registers (docs/graphics-compatibility.md).
+add_subdirectory(compatibility/graphics)
+
 # Executable-specific bindings (game layer).
 add_subdirectory(game/sles55354)

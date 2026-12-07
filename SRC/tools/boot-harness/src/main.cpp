@@ -3,7 +3,9 @@
 //
 //   p3fes-run <elf> [--symbols <symbol_addrs.txt>] [--max <instructions>] [--out <dir>]
 //             [--cycles-per-vblank <n>] [--argv0 <path>] [--disc <extracted disc dir>]
-//             [--bindings sles55354] [--memcard <folder>] [--quiet]
+//             [--bindings sles55354] [--memcard <folder>] [--peek <addr>:<bytes>]... [--quiet]
+//
+// --peek (repeatable) writes the guest memory range as 32-bit words to the run log at the stop.
 //
 // This is a research instrument, not the game runtime: timing is "one retired instruction = one
 // cycle", VBLANK is the only interrupt source, and every hardware register access goes to the
@@ -22,6 +24,7 @@
 #include "p3fes/iop/sif.hpp"
 #include "p3fes/iop/virtual_disc.hpp"
 #include "p3fes/json/json_writer.hpp"
+#include "p3fes/graphics/gs_privileged.hpp"
 #include "p3fes/kernel/kernel.hpp"
 #include "p3fes/kernel/timers.hpp"
 #include "p3fes/kernel/syscall_names.hpp"
@@ -31,6 +34,7 @@
 #include "p3fes/cri/sjrmt.hpp"
 #include "p3fes/cri/ps2rna.hpp"
 #include "p3fes/cri/sjx.hpp"
+#include "p3fes/iop/cdvd_disc.hpp"
 #include "p3fes/runtime/elf_loader.hpp"
 #include "p3fes/runtime/guest_memory.hpp"
 #include "p3fes/symbols/symbol_file.hpp"
@@ -71,6 +75,7 @@ struct Options {
     std::string bindings;           // native replacements to bind: "sles55354" or empty (none)
     std::filesystem::path memcard;  // folder of the memory card in slot 1; empty: no card
     bool quiet = false;
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> peeks; // --peek address, byte count
 };
 
 struct MmioKey {
@@ -125,7 +130,9 @@ private:
     std::unique_ptr<kernel::Kernel> kernel_;
     std::unique_ptr<iop::Sif> sif_;
     std::shared_ptr<kernel::Timers> timers_;
+    std::shared_ptr<graphics::GsPrivileged> gs_;
     iop::VirtualDisc disc_;
+    std::optional<iop::DiscSectors> sectors_;
     // HLE IOP memory for iopheap allocations: an HLE choice, see docs/iop-hle.md.
     iop::IopHeap iopHeap_{0x00100000u, 0x001F0000u};
     std::shared_ptr<iop::LoadFileServer> loadfile_;
@@ -163,6 +170,7 @@ void Harness::raiseTimedInterrupts(std::uint64_t now)
     timers_->advance(now);
     while (now >= nextVblankStart_) {
         kernel_->intc().raise(kernel::IntcVblankStart);
+        if (gs_) gs_->vblankStart(); // CSR VSINT and the interlaced FIELD bit
         if (pad_) pad_->vblank(memory_); // the IOP pad manager refreshes the pad areas once per frame
         nextVblankEnd_ = nextVblankStart_ + opt_.cyclesPerVblank / 13; // placeholder blanking length
         nextVblankStart_ += opt_.cyclesPerVblank;
@@ -245,6 +253,9 @@ int Harness::run()
     kernel::KernelConfig kc;
     kc.arguments = {opt_.argv0};
     kc.log = [this](const std::string& l) { log("kernel: " + l); };
+    kc.gsPutImr = [this](std::uint64_t imr) {
+        if (gs_) gs_->setImr(imr);
+    };
     kc.tty = [this](const std::string& t) {
         ttyLine_ += t;
         for (auto nl = ttyLine_.find('\n'); nl != std::string::npos; nl = ttyLine_.find('\n')) {
@@ -256,6 +267,8 @@ int Harness::run()
     kernel_->install();
     timers_ = std::make_shared<kernel::Timers>(kernel_->intc(), [this] { return executing_->retired; });
     memory_.mapMmio(kernel::kTimerBase, kernel::kTimerRegionSize, timers_);
+    gs_ = std::make_shared<graphics::GsPrivileged>(kernel_->intc());
+    memory_.mapMmio(graphics::kGsPrivBase, graphics::kGsPrivSize, gs_);
     iop::SifConfig sc;
     sc.log = [this](const std::string& l) { log("sif: " + l); };
     sif_ = std::make_unique<iop::Sif>(memory_, kernel_->dmac(), sc);
@@ -268,6 +281,20 @@ int Harness::run()
     for (const auto id : {iop::kServerCdInit, iop::kServerCdDiskReady, iop::kServerCdDiskReady2})
         sif_->registerServer(id, std::make_shared<iop::CdvdStatusServer>(id));
     sif_->registerServer(iop::kServerCdSCmd, std::make_shared<iop::CdvdSCmdServer>());
+    // Sector map of the extracted package: <package>/sectors, next to the --disc directory.
+    if (!opt_.disc.empty()) {
+        std::string why;
+        auto discDir = std::filesystem::path(opt_.disc);
+        if (!discDir.has_filename()) discDir = discDir.parent_path(); // "…/disc/"
+        sectors_ = iop::DiscSectors::open(discDir.parent_path(), why);
+        if (!sectors_) log("disc: " + why);
+    }
+    sif_->registerServer(iop::kServerCdSearchFile,
+                         std::make_shared<iop::CdSearchFileServer>(sectors_ ? &*sectors_ : nullptr,
+                                                                   [this](const std::string& l) { log(l); }));
+    sif_->registerServer(iop::kServerCdNCmd,
+                         std::make_shared<iop::CdNCmdServer>(sectors_ ? &*sectors_ : nullptr,
+                                                             [this](const std::string& l) { log(l); }));
     pad_ = std::make_shared<iop::PadManager>(iop::kServerPad1);
     sif_->registerServer(iop::kServerPad1, pad_);
     sif_->registerServer(iop::kServerPad2, std::make_shared<iop::PadManager>(iop::kServerPad2));
@@ -403,6 +430,19 @@ int Harness::run()
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
 
     log("stop: " + stopReason + (stopDetail.empty() ? "" : ": " + stopDetail));
+    for (const auto& [addr, bytes] : opt_.peeks) {
+        for (std::uint32_t off = 0; off < bytes; off += 16) {
+            std::string line = "peek " + hex32(addr + off) + ":";
+            for (std::uint32_t w = off; w < std::min(bytes, off + 16u); w += 4) {
+                try {
+                    line += " " + hex32(memory_.load32(addr + w)).substr(2);
+                } catch (const std::exception&) {
+                    line += " ????????";
+                }
+            }
+            log(line);
+        }
+    }
     log("retired " + std::to_string(cpu_.retired) + " instructions in " + std::to_string(seconds) + " s, " +
         std::to_string(vblanks_) + " vblanks, " + std::to_string(entered_.size()) + " functions entered, " +
         std::to_string(mmio_.size()) + " distinct MMIO accesses");
@@ -545,13 +585,20 @@ int main(int argc, char** argv)
             else if (a == "--bindings") o.bindings = next();
             else if (a == "--memcard") o.memcard = next();
             else if (a == "--quiet") o.quiet = true;
+            else if (a == "--peek") {
+                const std::string v = next();
+                const auto colon = v.find(':');
+                if (colon == std::string::npos) throw std::invalid_argument("--peek wants <addr>:<bytes>");
+                o.peeks.emplace_back(static_cast<std::uint32_t>(std::stoul(v.substr(0, colon), nullptr, 0)),
+                                     static_cast<std::uint32_t>(std::stoul(v.substr(colon + 1), nullptr, 0)));
+            }
             else throw std::invalid_argument("unknown option " + a);
         }
         Harness h(o);
         return h.run();
     } catch (const std::exception& e) {
         std::cerr << "error: " << e.what() << "\nusage: p3fes-run <elf> [--symbols <file>] [--max <n>] [--out <dir>] "
-                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--quiet]\n";
+                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--peek <addr>:<bytes>] [--quiet]\n";
         return 1;
     }
 }

@@ -14,7 +14,8 @@ add_library(p3fes_disc STATIC
     iso-extractor/src/iso9660.cpp
     iso-extractor/src/cvm.cpp
     iso-extractor/src/system_cnf.cpp
-    iso-extractor/src/extractor.cpp)
+    iso-extractor/src/extractor.cpp
+    iso-extractor/src/sector_map.cpp)
 target_include_directories(p3fes_disc PUBLIC iso-extractor/include)
 target_link_libraries(p3fes_disc PUBLIC p3fes_tools_common PRIVATE p3fes_warnings)
 
@@ -55,4 +56,4 @@ target_link_libraries(p3fes-segments PRIVATE p3fes_funcanalysis p3fes_mips p3fes
 
 # --- p3fes-run: boot harness, original code on the reference interpreter + kernel HLE (docs/boot-harness.md) ---
 add_executable(p3fes-run boot-harness/src/main.cpp)
-target_link_libraries(p3fes-run PRIVATE p3fes_interpreter p3fes_vu p3fes_iop p3fes_cri p3fes_game_sles55354 p3fes_ee_kernel p3fes_guest_elf_loader p3fes_tools_common p3fes_warnings)
+target_link_libraries(p3fes-run PRIVATE p3fes_interpreter p3fes_vu p3fes_iop p3fes_cri p3fes_gs p3fes_game_sles55354 p3fes_ee_kernel p3fes_guest_elf_loader p3fes_tools_common p3fes_warnings)

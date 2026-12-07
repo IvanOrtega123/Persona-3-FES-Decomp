@@ -122,6 +122,8 @@ struct KernelConfig {
     std::function<void(const std::string&)> log;  // one line per kernel event; may be empty
     std::function<void(const std::string&)> tty;  // text the program sends to the debug console
     std::function<void(std::uint32_t interlaced, std::uint32_t mode, std::uint32_t frame)> setGsCrt;
+    // GsPutIMR: the GS IMR register value (the GS module owns the register).
+    std::function<void(std::uint64_t imr)> gsPutImr;
 };
 
 class Kernel {
