@@ -8,7 +8,9 @@
 //
 // Decisions (stated, checked against nothing yet): a pixel (x, y) is covered when its integer
 // coordinate lies inside the primitive with a top-left rule (x0 <= x < x1 for sprites); texture
-// sampling is point sampling (TEX1 filters, mipmapping and LOD ignored); fog, dithering,
+// sampling uses TEX1: LOD = K (LCM 1) or log2(1/Q) * 2^L + K (LCM 0, Q = 1 with FST), MMAG when
+// LOD <= 0 else MMIN, bilinear on the base level only (no mipmap levels are read: MMIN 2/4 act as
+// nearest, 3/5 as linear); bilinear uses texel centres (coordinate - 0.5) and 4-bit weights; fog, dithering,
 // anti-aliasing, SCANMSK and CSM2 (TEXCLUT) are not applied; FBMSK on 16-bit frames is applied in
 // 32-bit colour space before conversion. Unsupported cases are reported through unsupported().
 #include "p3fes/graphics/gs_core.hpp"
@@ -57,7 +59,7 @@ struct GsCore::Fragment {
 struct GsCore::DrawState {
     std::uint16_t attr = 0;
     bool tme = false, fst = false, abe = false, iip = false;
-    std::uint64_t frame = 0, zbuf = 0, test = 0, alpha = 0, tex0 = 0, clamp = 0, texa = 0;
+    std::uint64_t frame = 0, zbuf = 0, test = 0, alpha = 0, tex0 = 0, tex1 = 0, clamp = 0, texa = 0;
     std::int32_t sx0 = 0, sx1 = 0, sy0 = 0, sy1 = 0; // scissor, inclusive
     std::int32_t ofx = 0, ofy = 0;                   // 12.4
     Psm fpsm = Psm::Ct32, zpsm = Psm::Z32, tpsm = Psm::Ct32;
@@ -141,16 +143,36 @@ void GsCore::drawFragment(const DrawState& st, const Fragment& f)
     std::int32_t r = f.r, g = f.g, b = f.b, a = f.a;
 
     if (st.tme) {
-        std::int32_t tu, tv;
+        float fu, fv, q = 1.0f;
         if (st.fst) {
-            tu = static_cast<std::int32_t>(std::floor(f.u));
-            tv = static_cast<std::int32_t>(std::floor(f.v));
+            fu = f.u;
+            fv = f.v;
         } else {
-            const float q = f.q != 0.0f ? f.q : 1.0f;
-            tu = static_cast<std::int32_t>(std::floor(f.s / q * static_cast<float>(st.tw)));
-            tv = static_cast<std::int32_t>(std::floor(f.t / q * static_cast<float>(st.th)));
+            q = f.q != 0.0f ? f.q : 1.0f;
+            fu = f.s / q * static_cast<float>(st.tw);
+            fv = f.t / q * static_cast<float>(st.th);
         }
-        const std::uint32_t t = sampleTexture(st, tu, tv);
+        // LOD and filter (TEX1: LCM 0, MMAG 5, MMIN 8:6, L 20:19, K 43:32 signed 7.4).
+        const auto k = static_cast<float>(static_cast<std::int32_t>(bits(st.tex1, 32, 12) << 20) >> 20) / 16.0f;
+        float lod = k;
+        if (!bits(st.tex1, 0, 1) && !st.fst) lod = std::log2(1.0f / std::fabs(q)) * static_cast<float>(1u << bits(st.tex1, 19, 2)) + k;
+        const std::uint32_t mmin = bits(st.tex1, 6, 3);
+        const bool linear = lod <= 0.0f ? bits(st.tex1, 5, 1) != 0 : (mmin == 1 || mmin == 3 || mmin == 5);
+        std::uint32_t t;
+        if (!linear) {
+            t = sampleTexture(st, static_cast<std::int32_t>(std::floor(fu)), static_cast<std::int32_t>(std::floor(fv)));
+        } else {
+            const auto U = static_cast<std::int32_t>(std::floor(fu * 16.0f)) - 8, V = static_cast<std::int32_t>(std::floor(fv * 16.0f)) - 8;
+            const std::int32_t u0 = U >> 4, v0 = V >> 4, wu = U & 15, wv = V & 15;
+            const std::uint32_t c00 = sampleTexture(st, u0, v0), c10 = sampleTexture(st, u0 + 1, v0);
+            const std::uint32_t c01 = sampleTexture(st, u0, v0 + 1), c11 = sampleTexture(st, u0 + 1, v0 + 1);
+            t = 0;
+            for (unsigned sh = 0; sh < 32; sh += 8) {
+                auto ch = [&](std::uint32_t c) { return static_cast<std::int32_t>((c >> sh) & 0xFFu); };
+                const std::int32_t top = ch(c00) * (16 - wu) + ch(c10) * wu, bot = ch(c01) * (16 - wu) + ch(c11) * wu;
+                t |= static_cast<std::uint32_t>((top * (16 - wv) + bot * wv) >> 8) << sh;
+            }
+        }
         const std::int32_t tr = t & 0xFF, tg = (t >> 8) & 0xFF, tb = (t >> 16) & 0xFF, ta = t >> 24;
         const bool tcc = bits(st.tex0, 34, 1) != 0;
         switch (bits(st.tex0, 35, 2)) {
@@ -270,6 +292,7 @@ void GsCore::rasterise(const GsPrimitive& p)
     st.test = regs_[gsreg::Test_1 + ctx];
     st.alpha = regs_[gsreg::Alpha_1 + ctx];
     st.tex0 = regs_[gsreg::Tex0_1 + ctx];
+    st.tex1 = regs_[gsreg::Tex1_1 + ctx];
     st.clamp = regs_[gsreg::Clamp_1 + ctx];
     st.texa = regs_[gsreg::Texa];
     st.fba = bits(regs_[gsreg::Fba_1 + ctx], 0, 1) != 0;

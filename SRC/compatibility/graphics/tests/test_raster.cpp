@@ -152,3 +152,27 @@ TEST_CASE("raster: draw groups tally primitives and pixels by FRAME and TEX0")
     CHECK_EQ(g.fbw, 1u);
     CHECK(!g.textured);
 }
+
+TEST_CASE("raster: TEX1 MMAG bilinear blends the two nearest texel centres")
+{
+    GsCore gs;
+    setup(gs);
+    gs.memory().writePixel(Psm::Ct32, 0x100, 1, 0, 0, 0x80000000u);
+    gs.memory().writePixel(Psm::Ct32, 0x100, 1, 1, 0, 0x800000FEu);
+    const std::uint64_t tex0 = 0x100u | (1ull << 14) | (1ull << 26) | (1ull << 30) | (1ull << 34) | (1ull << 35); // 2x2, DECAL
+    gs.writeRegister(gsreg::Tex0_1, tex0);
+    gs.writeRegister(gsreg::Clamp_1, 1 | (1 << 2));
+    gs.writeRegister(gsreg::Tex1_1, 1 | (1 << 5)); // LCM 1, K 0, MMAG linear
+    gs.writeRegister(gsreg::Prim, 6 | (1 << 4) | (1 << 8));
+    gs.writeRegister(gsreg::Uv, 16u | (8u << 16)); // u = 1.0, v = 0.5: halfway between texel 0 and 1
+    gs.writeRegister(gsreg::Xyz2, xyz(0, 0));
+    gs.writeRegister(gsreg::Uv, 32u | (8u << 16));
+    gs.writeRegister(gsreg::Xyz2, xyz(1, 1));
+    CHECK_EQ(px(gs, 0, 0) & 0xFFu, 0x7Fu);
+    gs.writeRegister(gsreg::Tex1_1, 1); // nearest: texel 1
+    gs.writeRegister(gsreg::Uv, 16u | (8u << 16));
+    gs.writeRegister(gsreg::Xyz2, xyz(2, 0));
+    gs.writeRegister(gsreg::Uv, 32u | (8u << 16));
+    gs.writeRegister(gsreg::Xyz2, xyz(3, 1));
+    CHECK_EQ(px(gs, 2, 0) & 0xFFu, 0xFEu);
+}

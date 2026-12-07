@@ -192,8 +192,9 @@ not the renderer.
 | Z32/24/16/16S, ZTST, ZMSK; ZTE = 0 means no test and no Z write | applied (**Decision** for ZTE = 0, as PCSX2) |
 | Alpha test (ATST, AREF, AFAIL), destination alpha test (DATE/DATM) | applied |
 | Blending ((A-B)*C>>7)+D with ABE, PABE | applied |
-| Textures CT32/24/16/16S, T8/T4 (+8H/4HL/4HH) with CSM1 CLUT (CLD 0-5), TEXA, CLAMP modes, TFX, TCC, FST/STQ | applied, **point sampling** |
-| Bilinear filtering, mipmaps/LOD (TEX1, MIPTBP), CSM2 (TEXCLUT), fog, dithering, AA1, SCANMSK | not applied (CSM2 reported) |
+| Textures CT32/24/16/16S, T8/T4 (+8H/4HL/4HH) with CSM1 CLUT (CLD 0-5), TEXA, CLAMP modes, TFX, TCC, FST/STQ | applied |
+| TEX1 LOD (LCM, L, K), MMAG/MMIN nearest or bilinear on the base level | applied (**Decision**: no mipmap levels are read; MMIN 2/4 act as nearest, 3/5 as bilinear) |
+| Mipmap levels (MIPTBP), CSM2 (TEXCLUT), fog, dithering, AA1, SCANMSK | not applied (CSM2 reported) |
 | Coverage | integer sample positions, top-left rule (**Decision**; not yet compared with hardware/PCSX2 output) |
 
 Tests (`tests/test_raster.cpp`): sprite coverage and scissor, DECAL texturing, alpha blend, two
