@@ -145,10 +145,32 @@ and free space comes back on lane 0.
 **Decision:** the native tick runs at each vblank end in the harness; DTX exchanges are handled when
 the EE's data lands rather than at the next tick (the EE polls for the reply either way).
 
-**PLACEHOLDER:** the PSM mixer is not modelled: no SPU2 voices, no sound memory, nothing consumes
-PCM, no audio. Command 0 (and 2 with 1), which would start consuming, stops the run. A restart
-(0xB with the engine running), set-up with players present, more than 2 channels and functions
-0xD-0x11 stop the run too.
+### Playback (native, commit 3a8edc8)
+
+**Observed (PSM mixer 0x30A4):** for each of up to 32 inputs the mixer takes a 0x200-byte chunk
+from lane 1 of the input's joint (`getChunk(1, 0x200)`); a shorter chunk is put back and that
+input is silent for the block. The samples are read with `lh`, so the PCM on the joints is
+little-endian signed 16-bit, one joint per channel. Per input and output side, a level of 0xFF
+copies, 0 writes silence, 0x80 halves and 0x40 quarters; 0x2998 clamps the level to 0..255 and
+0x27E4 combines it with a pan from two 31-entry tables (.data 0xD310, 0xD38C). The output goes to
+SPU2 through libsd block transfer at 48 kHz with the core input volumes at 0x7FFF (0x5A68).
+
+**Native (Decision):** the SPU2 output path is replaced by the host mixer (docs/audio-output.md).
+At each vblank end a started player (command 0, or 2 with 1) owes `frequency x elapsed guest
+time` samples; for each 256 samples due it takes one 0x200-byte chunk per channel exactly like
+0x30A4, copies the PCM from IOP RAM into a host stream at the player's frequency and puts the
+chunk back on lane 0. Blocks due with no data on any channel are counted as starved and time
+moves on (the original plays silence). A guest stall is not caught up by more than one second.
+
+- Hypothesis: levels between 1 and 0xFE scale by level / 256.
+- PLACEHOLDER: pan (command 9 is a candidate; Unknown) and the output setting 0x2C38 are not
+  applied; a mono player plays on both sides. Volume values are logged.
+- Unknown: how PSM resamples players whose frequency is not 48 kHz before its mixer, and its
+  block granularity there. The native player paces whole 256-sample blocks at the player's rate.
+
+Still stopping the run: start without an audio output configured, a restart (0xB with the engine
+running), set-up with players present, more than 2 channels, a channel count change while
+playing, and functions 0xD-0x11.
 
 ## Current boot result
 

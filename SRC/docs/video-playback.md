@@ -1,7 +1,7 @@
 # Movie playback (native)
 
-Status: implemented for video. Movie audio (the ADX stream inside each SFD) is not played,
-like all audio in the project for now (docs/sound-replacement.md).
+Status: implemented for video and audio. Movie audio (the ADX stream inside each SFD) is decoded
+natively and played through the host mixer (docs/audio-output.md).
 
 **Decision (project owner, 2026-12-07):** movies are decoded natively on the host, replacing the
 game's movie library at its entry points, instead of modelling the IPU (option 2 of
@@ -141,4 +141,5 @@ console drops frames the same way).
 - The meaning of cprm +0x10, +0x14, +0x20, +0x24 and of SetFrmSync mode 0.
 - The frame object fields the game does not read.
 - Whether the original library delays the first frame (prebuffering) and by how much.
-- Movie audio: ADX in stream 0xC0, deferred with all audio.
+- Whether the original library delays audio against video; the native player starts both at the
+  start call and keeps one second of audio queued ahead.
