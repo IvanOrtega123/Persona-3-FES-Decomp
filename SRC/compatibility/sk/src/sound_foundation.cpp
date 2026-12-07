@@ -50,12 +50,24 @@ HookOutcome SoundFoundation::command(runtime::GuestMemory& m, std::uint32_t buff
         }
         std::array<std::uint32_t, 6> a{};
         for (unsigned i = 0; i < 6; ++i) a[i] = m.load32(buffer + 8 + i * 4);
-        return hsyn_->command(m.load32(buffer + 4), a, result);
+        return hsyn_->command(m.load32(buffer + 4), a, result, trackTable());
     }
     // On hardware SKHSYNTH and SKSESQ serve other modules (the game uses 1 and 4).
     std::string args;
     for (std::uint32_t off = 4; off < 0x20; off += 4) args += text(off == 4 ? " kind" : ",", m.load32(buffer + off));
     return HookOutcome::stop(text("Standard Kit: module not replaced (SKHSYNTH/SKSESQ),", module) + args);
+}
+
+Tracks* SoundFoundation::trackTable()
+{
+    if (!tracks_ && soundArgs_) {
+        if (const auto args = soundArgs_()) {
+            std::string warning;
+            tracks_.emplace(countFromModuleArgs(*args, "maxtrack=", "SKSOUND", &warning));
+            if (log_ && !warning.empty()) log_(warning);
+        }
+    }
+    return tracks_ ? &*tracks_ : nullptr;
 }
 
 HookOutcome SoundFoundation::module0(runtime::GuestMemory& m, std::uint32_t buffer, std::uint32_t& result)

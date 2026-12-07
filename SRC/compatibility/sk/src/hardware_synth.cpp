@@ -1,8 +1,6 @@
 #include "p3fes/sk/hardware_synth.hpp"
 
-#include <cctype>
 #include <cstdio>
-#include <cstdlib>
 
 namespace p3fes::sk {
 
@@ -24,33 +22,12 @@ std::string describe(const char* what, std::uint32_t kind, const std::array<std:
 
 HardwareSynth::HardwareSynth(unsigned maxEntry) : banks_(maxEntry) {}
 
-unsigned HardwareSynth::maxEntryFromArgs(std::string_view args, std::string* warning)
-{
-    unsigned result = kDefaultMaxEntry;
-    std::size_t pos = 0;
-    while (pos < args.size()) {
-        std::size_t end = args.find('\0', pos);
-        if (end == std::string_view::npos) end = args.size();
-        const std::string arg(args.substr(pos, end - pos));
-        pos = end + 1;
-        if (arg.size() <= 9 || arg.compare(0, 9, "maxentry=") != 0) continue;
-        if (!std::isdigit(static_cast<unsigned char>(arg[9]))) continue;
-        const long v = std::strtol(arg.c_str() + 9, nullptr, 10);
-        if (v >= 1 && v <= 16) {
-            result = static_cast<unsigned>(v);
-        } else {
-            if (warning) *warning = "SKHSYNTH: invalid maxentry " + std::to_string(v) + ", set to default=8";
-            result = kDefaultMaxEntry;
-        }
-    }
-    return result;
-}
-
-HookOutcome HardwareSynth::command(std::uint32_t kind, const std::array<std::uint32_t, 6>& a, std::uint32_t& result)
+HookOutcome HardwareSynth::command(std::uint32_t kind, const std::array<std::uint32_t, 6>& a, std::uint32_t& result,
+                                   Tracks* tracks)
 {
     switch (kind) {
     case 0:
-        return bank(a, result);
+        return bank(a, result, tracks);
     case 1:
     case 2:
     case 3:
@@ -61,11 +38,10 @@ HookOutcome HardwareSynth::command(std::uint32_t kind, const std::array<std::uin
     }
 }
 
-HookOutcome HardwareSynth::bank(const std::array<std::uint32_t, 6>& a, std::uint32_t& result)
+HookOutcome HardwareSynth::bank(const std::array<std::uint32_t, 6>& a, std::uint32_t& result, Tracks* tracks)
 {
     const std::uint32_t sub = a[0];
-    if (sub == 5)
-        return HookOutcome::stop(describe("Standard Kit: bank attach to a MODHSYN port not replaced (audio deferred)", 0, a));
+    if (sub == 5) return attach(a, result, tracks);
     if (sub < 1 || sub > 3) {
         result = kErrorUnknownCommand;
         return HookOutcome::returned();
@@ -94,6 +70,43 @@ HookOutcome HardwareSynth::bank(const std::array<std::uint32_t, 6>& a, std::uint
     }
     b.flags |= sub;
     result = slot;
+    return HookOutcome::returned();
+}
+
+HookOutcome HardwareSynth::attach(const std::array<std::uint32_t, 6>& a, std::uint32_t& result, Tracks* tracks)
+{
+    if (!tracks)
+        return HookOutcome::stop(describe("Standard Kit: bank attach needs SKSOUND's track table (its module arguments "
+                                          "were not provided)",
+                                          0, a));
+    std::uint32_t track = a[1];
+    if (track == 0xFFFFFFFFu) { // 0x0AE8: first track whose flags & 3 are 0
+        track = 0;
+        while (track < tracks->count() && (tracks->flags(track) & Tracks::kInUse) != 0) ++track;
+    }
+    if (track >= tracks->count()) { // 0x0B38
+        result = kErrorNoSlot;
+        return HookOutcome::returned();
+    }
+    const std::uint32_t oldFlags = tracks->flags(track); // 0x0B44: SKSOUND export 10
+    const std::uint32_t slot = a[2];
+    if (slot >= banks_.size()) { // 0x0B64
+        result = kErrorNoSlot;
+        return HookOutcome::returned();
+    }
+    if ((banks_[slot].flags & 3u) != 3u) { // 0x0B9C
+        result = kErrorBankIncomplete;
+        return HookOutcome::returned();
+    }
+    if (static_cast<std::int32_t>(a[3]) >= 16) { // 0x0BB8: signed compare
+        result = kErrorBadValue;
+        return HookOutcome::returned();
+    }
+    // 0x0C08: MODHSYN export 6. PLACEHOLDER: MODHSYN is not modelled; its result is taken as 0.
+    if (attachments_.size() < tracks->count()) attachments_.resize(tracks->count());
+    attachments_[track] = Attachment{true, slot, a[3]};
+    tracks->setFlags(track, oldFlags | 2u); // 0x0C34: SKSOUND export 9
+    result = track;
     return HookOutcome::returned();
 }
 

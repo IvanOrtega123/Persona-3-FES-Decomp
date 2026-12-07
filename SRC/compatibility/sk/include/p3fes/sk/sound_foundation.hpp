@@ -11,6 +11,7 @@
 #include "p3fes/audio/libsd.hpp"
 #include "p3fes/hle/function_hooks.hpp"
 #include "p3fes/sk/hardware_synth.hpp"
+#include "p3fes/sk/tracks.hpp"
 
 #include <cstdint>
 #include <functional>
@@ -38,7 +39,14 @@ public:
     void setHardwareSynthArgs(std::function<std::optional<std::string>()> provider) { hsynArgs_ = std::move(provider); }
     [[nodiscard]] const HardwareSynth* hardwareSynth() const noexcept { return hsyn_ ? &*hsyn_ : nullptr; }
 
+    // SKSOUND's own module arguments as LOADFILE received them; they size the track table
+    // (tracks.hpp). Asked once, when the table is first needed. Without a provider, or when it gives
+    // nothing, commands that need the table stop.
+    void setSoundArgs(std::function<std::optional<std::string>()> provider) { soundArgs_ = std::move(provider); }
+    [[nodiscard]] const Tracks* tracks() const noexcept { return tracks_ ? &*tracks_ : nullptr; }
+
 private:
+    Tracks* trackTable();
     hle::HookOutcome module0(runtime::GuestMemory& m, std::uint32_t buffer, std::uint32_t& result);
     hle::HookOutcome setting(std::uint32_t sub, std::uint32_t a1, std::uint32_t a2, std::uint32_t a3, std::uint32_t& result);
 
@@ -47,6 +55,8 @@ private:
     std::span<const std::uint8_t> iopRam_;
     std::function<std::optional<std::string>()> hsynArgs_;
     std::optional<HardwareSynth> hsyn_;
+    std::function<std::optional<std::string>()> soundArgs_;
+    std::optional<Tracks> tracks_;
 };
 
 } // namespace p3fes::sk

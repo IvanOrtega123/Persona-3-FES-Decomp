@@ -104,8 +104,47 @@ table: 4 Init, 5 SetParam, 9 SetAddr, 11 SetCoreAttr, 17 VoiceTrans, 19 VoiceTra
 | 1, 2 | functions on SKSOUND's track table (0x12B4, 0x1308), purpose unknown | stop |
 | other | -0x136 | yes |
 
-Tick count and modules other than 0 (SKHSYNTH, SKSESQ; the game uses modules 1 and
-4) stop the run.
+Tick count and modules other than 0 and 1 (SKSESQ is module 4 in the game) stop the run.
+
+### Module 1: SKHSYNTH (`compatibility/sk/hardware_synth`)
+
+**Fact (SKHSYNTH.IRX disassembly):** the module registers handler 0x1310 through SKSOUND
+export 17 (0xDEC). The handler dispatches on the command kind: 0 → 0x820, 1 → 0xC5C,
+2 → 0xE90, 3 → 0x119C, anything else returns -0x136.
+
+Kind 0 manages a bank table of `maxentry` slots. The default is 8, and the module argument
+`maxentry=` accepts 1–16. The game's LOADFILE line passes `maxentry=16`. Each slot is 0x14
+bytes: flags (bit 0 header set, bit 1 body set), header IOP address, body SPU address,
+header size and body size. Subcommands 1, 2 and 3 set the fields; slot -1 means the first
+free slot; a full table or a bad slot returns -0x65. Subcommand 5 attaches a bank to a
+MODHSYN port through modhsyn export 6.
+
+| Part | Native |
+|---|---|
+| Kind 0 table, subcommands 1–3 | yes (exact) |
+| Kind 0 subcommand 5 (attach a bank to a track) | bookkeeping yes; MODHSYN load PLACEHOLDER (assumed to succeed) |
+| Kinds 1–3 (drive the synthesizer) | stop: audio deferred |
+
+Subcommand 5 arguments are track, bank slot and a value. Tracks are SKSOUND's: SKSOUND keeps
+`maxtrack` track entries of 0x14 bytes (default 8, module argument `maxtrack=` 1–16; the game
+passes `maxtrack=16`), and SKHSYNTH sizes its ports with SKSOUND export 8 (track count). Track -1
+means the first track whose flags & 3 are 0; no free track or a track past the count returns
+-0x65; a bank slot past `maxentry` returns -0x65; a bank without both header and body returns
+-0xC9; a value of 16 or more (signed compare) returns -0x66. SKHSYNTH then calls MODHSYN export 6
+(work area, track, body SPU address, header IOP address, value); a non-zero result returns -0x192.
+On success the track's flags become old | 2 (SKSOUND export 9) and the result is the track.
+**Unknown:** what the value means, and the other 0x10 bytes of a track entry.
+**PLACEHOLDER:** MODHSYN is not modelled. The attach records track → bank and assumes export 6
+returns 0 (**Hypothesis:** MODHSYN accepts a bank the game built itself); nothing reads the bank
+header yet.
+
+**Decision (owner, 2026-12-07):** audio output is left for the end of the port. The Standard
+Kit pieces are modelled only as far as the boot needs, and anything that would make sound
+stops with "audio deferred" instead of pretending to play.
+
+**Observed boot use:** the first bank registration is subcommand 3, slot -1, header IOP
+0x146220 size 0x2860, body SPU 0x5010 size 0x8C180. The next command attaches it: subcommand 5,
+track -1, bank 0, value 0 (2.12G instructions).
 
 **Observed boot use:** S/PDIF mode 0; effect mode 0x105 (hall, clear work area), delay 0x3C,
 feedback 0; effect depth 0x3C/0x3C; effect enable 1; master volume 0x7F/0x7F.
