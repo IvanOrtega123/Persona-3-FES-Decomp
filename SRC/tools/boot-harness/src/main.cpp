@@ -351,6 +351,11 @@ int Harness::run()
                 if (mod.found && mod.source.find("SKHSYNTH.IRX") != std::string::npos) return mod.args;
             return std::nullopt;
         });
+        skFoundation_->setSoundArgs([this]() -> std::optional<std::string> {
+            for (const auto& mod : loadfile_->modules())
+                if (mod.found && mod.source.find("SKSOUND.IRX") != std::string::npos) return mod.args;
+            return std::nullopt;
+        });
         game::sles55354::bindStandardKit(*libsdr_, *skFoundation_);
         log("bound " + std::to_string(hooks_.all().size()) + " native replacements for SLES-55354");
     } else if (!opt_.bindings.empty()) {
