@@ -3,15 +3,18 @@
 PS2-specific, not game-specific, no platform code. Workstream W5 of
 [continuation-plan.md](continuation-plan.md). The module holds the GS privileged registers, the
 GS local memory (software reference), the GS general register file with image transfers and
-primitive assembly, and the GIF packet processor. Not written yet: rasterisation, PATH
-arbitration, the DMA channel feeding the GIF, the display read-out, and the renderer interface.
+primitive assembly, the GIF packet processor with its three PATHs, and VIF1 (DIRECT/MPG).
+`p3fes-run` feeds them from DMA channels 1 and 2 and the VIF1 FIFO. Not written yet:
+rasterisation, PATH arbitration, VIF1 UNPACK, VU1, the display read-out, and the renderer interface.
 
 | Piece | File | Status |
 |---|---|---|
 | Privileged registers (CSR, IMR, SIGLBLID, display regs) | `gs_privileged.hpp` | modelled, mapped by `p3fes-run` |
 | Local memory, every PSM layout | `gs_memory.hpp` | modelled, tested |
 | General registers, transfers, primitive assembly | `gs_core.hpp` | modelled, tested; **no rasteriser** |
-| GIFtag / PACKED / REGLIST / IMAGE | `gif.hpp` | modelled, tested; not yet fed by DMA |
+| GIFtag / PACKED / REGLIST / IMAGE | `gif.hpp` | modelled, tested |
+| GIF registers, PATH1-3 (`GifUnit`) | `gif_unit.hpp` | each PATH processed on arrival, no arbitration |
+| VIF1 command stream, MPG, DIRECT/DIRECTHL | `vif.hpp` | modelled, tested; UNPACK/MSCAL* skipped and counted |
 
 ## GS privileged registers (`GsPrivileged`)
 
@@ -111,11 +114,21 @@ Tests (`tests/test_gif.cpp`): CT32/CT24/T4 uploads, local → host round trip, l
 buffer, PACKED conversions and the Q latch, ADC, strip assembly, REGLIST padding, split packets,
 SIGNAL/FINISH/LABEL.
 
-## Observed GS traffic not yet consumed (SLES-55354)
+## VIF1 (`Vif1`) and the GIF unit (`GifUnit`)
+
+See the header comments for the facts. The VIFcode stream is cut into commands with their exact
+data sizes (UNPACK: `(n * (32 >> vl) * (vn + 1) + 31) / 32` words with n reduced for filling
+writes when CYCLE.WL > CL), so skipped commands keep the stream in step. MPG data goes to a VU1
+micro memory held in `Vif1` (moved to runtime/vu when VU1 exists). DIRECT/DIRECTHL quadwords go to
+GIF PATH2. UNPACK, MSCAL/MSCALF/MSCNT and the VIFcode interrupt bit are counted in `skipped()`
+and the first one is reported; nothing pretends they ran. VIF1_STAT and GIF_STAT read 0 (idle):
+everything is processed as it arrives (**Decision**).
+
+## Observed GS traffic (SLES-55354)
 
 From `boot-run.json` (unclaimed MMIO) of the 2026-12-07 boot runs: the game starts a **GIF DMA**
 (channel 2, CHCR 0x101 = normal mode, from memory) of 0x11 quadwords at 0x00966D60, and a **VIF1
 chain** (channel 1, CHCR 0x105, TADR 0x007B7300); it writes GIF_CTRL (0x10003000), VIF0/VIF1 FBRST
 and VIF1_ERR, and 16-byte stores to the VIF1 FIFO (0x10005000). It also runs ~80 scratchpad DMA
-transfers each way (channels 8/9). None of these transfers move data today (the DMAC models only
-its global registers, docs/dma.md); they are the next W5 step.
+transfers each way (channels 8/9). Since the channel transfers were added these all move data;
+see `boot-run.json` → `graphics` for what a run fed through.

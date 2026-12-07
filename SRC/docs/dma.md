@@ -14,5 +14,28 @@ D_PCR, D_SQWC, D_RBSR, D_RBOR, D_STADR (EE User's Manual, ps2tek). Channel regis
   `bc0t`/`bc0f`). Not yet wired to the interpreter's COP0 condition.
 * Partial or unaligned register writes are ignored (no observed use).
 
-Not implemented (W5): channel transfers themselves (VIF0/1, GIF, IPU, SIF2, SPR), chain modes,
-stall control, and their timing. Each will be added with the first boot step that needs it.
+## Channel transfers (`DmaChannel`, `channels.hpp`)
+
+`p3fes-run` maps the register blocks of channel 1 (VIF1, 0x10009000), 2 (GIF, 0x1000A000),
+8 (fromSPR, 0x1000D000) and 9 (toSPR, 0x1000D400). CHCR/MADR/QWC/TADR/ASR0/ASR1/SADR are stored;
+setting CHCR.STR runs the transfer.
+
+| Behaviour | Status |
+|---|---|
+| Normal mode (QWC quadwords from MADR) | modelled |
+| Source chain: refe, cnt, next, ref, refs, call, ret, end; ASP/ASR0/ASR1; CHCR.TAG | modelled (refs stall ignored) |
+| TTE on VIF1 (tag bits 127:64 sent as two VIFcodes) | modelled |
+| IRQ tag + CHCR.TIE ends the transfer | modelled |
+| Chain started with QWC > 0 (resume) | moves MADR data first, ends if CHCR.TAG was refe/end/IRQ+TIE (**Decision**, as PCSX2) |
+| Scratchpad: bit 31 of an address, SADR wraps at 16 KB | modelled |
+| fromSPR/toSPR normal mode, toSPR source chain | modelled |
+| Completion: STR clears, D_STAT bit set, inside the CHCR write | **Decision**: no bus timing |
+| D_CTRL.DMAE, stall control (STS/STD), MFIFO, interleave, destination chain, TTE on GIF | not modelled; interleave/dest chain/GIF TTE reported in `unsupported()` |
+| Channels 0 (VIF0), 3/4 (IPU), 5-7 (SIF, done at a high level by the SIF HLE) | registers not mapped |
+
+The receivers are `graphics::Vif1` (channel 1) and `graphics::GifUnit` PATH3 (channel 2), see
+docs/graphics-compatibility.md. `p3fes-run` writes per-channel counts and the first unsupported
+case to `boot-run.json` under `graphics`.
+
+Tests: `tests/test_channels.cpp` (normal mode, a chain using every tag kind with TTE, IRQ+TIE,
+scratchpad both ways).

@@ -24,7 +24,10 @@
 #include "p3fes/iop/sif.hpp"
 #include "p3fes/iop/virtual_disc.hpp"
 #include "p3fes/json/json_writer.hpp"
+#include "p3fes/dma/channels.hpp"
+#include "p3fes/graphics/gs_core.hpp"
 #include "p3fes/graphics/gs_privileged.hpp"
+#include "p3fes/graphics/vif.hpp"
 #include "p3fes/kernel/kernel.hpp"
 #include "p3fes/kernel/timers.hpp"
 #include "p3fes/kernel/syscall_names.hpp"
@@ -131,6 +134,12 @@ private:
     std::unique_ptr<iop::Sif> sif_;
     std::shared_ptr<kernel::Timers> timers_;
     std::shared_ptr<graphics::GsPrivileged> gs_;
+    // GS drawing core, GIF and VIF1 fed by DMA channels 1/2 and the scratchpad channels 8/9
+    // (docs/graphics-compatibility.md, docs/dma.md).
+    std::unique_ptr<graphics::GsCore> gsCore_;
+    std::shared_ptr<graphics::GifUnit> gif_;
+    std::shared_ptr<graphics::Vif1> vif1_;
+    std::vector<std::shared_ptr<dma::DmaChannel>> dmaChannels_;
     iop::VirtualDisc disc_;
     std::optional<iop::DiscSectors> sectors_;
     // HLE IOP memory for iopheap allocations: an HLE choice, see docs/iop-hle.md.
@@ -269,6 +278,17 @@ int Harness::run()
     memory_.mapMmio(kernel::kTimerBase, kernel::kTimerRegionSize, timers_);
     gs_ = std::make_shared<graphics::GsPrivileged>(kernel_->intc());
     memory_.mapMmio(graphics::kGsPrivBase, graphics::kGsPrivSize, gs_);
+    gsCore_ = std::make_unique<graphics::GsCore>(gs_.get());
+    gif_ = std::make_shared<graphics::GifUnit>(*gsCore_);
+    memory_.mapMmio(graphics::kGifRegBase, graphics::kGifRegSize, gif_);
+    vif1_ = std::make_shared<graphics::Vif1>(*gif_);
+    memory_.mapMmio(graphics::kVif1RegBase, graphics::kVif1RegSize, vif1_);
+    memory_.mapMmio(graphics::kVif1FifoBase, graphics::kVif1FifoSize, std::make_shared<graphics::Vif1::Fifo>(*vif1_));
+    for (const auto& [ch, sink] : std::initializer_list<std::pair<unsigned, dma::ChannelSink*>>{
+             {dma::ChVif1, vif1_.get()}, {dma::ChGif, gif_.get()}, {dma::ChFromSpr, nullptr}, {dma::ChToSpr, nullptr}}) {
+        dmaChannels_.push_back(std::make_shared<dma::DmaChannel>(ch, memory_, kernel_->dmac(), sink));
+        memory_.mapMmio(dma::kChannelBase[ch], dma::kChannelRegionSize, dmaChannels_.back());
+    }
     iop::SifConfig sc;
     sc.log = [this](const std::string& l) { log("sif: " + l); };
     sif_ = std::make_unique<iop::Sif>(memory_, kernel_->dmac(), sc);
@@ -565,6 +585,26 @@ void Harness::writeReport(const std::string& stopReason, const std::string& stop
         w.key("nonzero_bytes").value(nonzero);
         w.endObject();
     }
+    // Graphics path: what reached the GIF/GS and what was not carried out.
+    w.key("graphics").beginObject();
+    w.key("dma_channels").beginArray();
+    for (const auto& c : dmaChannels_) {
+        w.beginObject();
+        w.key("channel").value(c->name());
+        w.key("transfers").value(c->transfers());
+        w.key("quadwords").value(c->quadwords());
+        if (c->unsupported()) w.key("unsupported").value(*c->unsupported());
+        w.endObject();
+    }
+    w.endArray();
+    for (unsigned p = 1; p <= 3; ++p) w.key("gif_path" + std::to_string(p) + "_tags").value(gif_->path(p).tagsRead());
+    w.key("gs_primitives_assembled").value(gsCore_->primitivesAssembled());
+    if (gsCore_->unsupported()) w.key("gs_unsupported").value(*gsCore_->unsupported());
+    if (gif_->unsupported()) w.key("gif_unsupported").value(*gif_->unsupported());
+    w.key("vif1_skipped").beginObject();
+    for (const auto& [what, n] : vif1_->skipped()) w.key(what).value(n);
+    w.endObject();
+    w.endObject();
     w.key("functions_entered_in_order").beginArray();
     for (const auto& [pc, at] : firstEntries_) {
         w.beginObject();

@@ -49,6 +49,16 @@ public:
     void consume(std::span<const runtime::U128> qwords);
     void consume(runtime::U128 q) { consume(std::span<const runtime::U128>(&q, 1)); }
 
+    // Forgets any tag in progress (GIF_CTRL.RST).
+    void reset() noexcept
+    {
+        inTag_ = false;
+        eop_ = false;
+        loopsLeft_ = 0;
+        regIndex_ = 0;
+        q_ = 0x3F800000u;
+    }
+
     // No tag is in progress: the next quadword is read as a GIFtag.
     [[nodiscard]] bool betweenTags() const noexcept { return !inTag_; }
     // The last completed tag had EOP = 1 and no tag is in progress: the packet ended.
