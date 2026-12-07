@@ -8,7 +8,8 @@ original code needs. It is a research tool: it does not render, play audio or re
 ```
 p3fes-run <elf> [--symbols <symbol_addrs.txt>] [--max <instructions>] [--out <dir>]
           [--cycles-per-vblank <n>] [--argv0 <path>] [--disc <extracted disc dir>]
-          [--bindings sles55354] [--memcard <folder>] [--peek <addr>:<bytes>]... [--quiet]
+          [--bindings sles55354] [--memcard <folder>] [--peek <addr>:<bytes>]...
+          [--reference-interpreter] [--quiet]
 ```
 
 * `--peek` (repeatable): at the stop, the guest memory range is written to the log as 32-bit
@@ -35,6 +36,22 @@ idle time → run a native replacement if the PC is a bound entry (outside delay
 execute one instruction → hand `syscall` exceptions to the kernel. Nested guest calls
 (interrupt handlers, custom syscalls) run until they return to the sentinel, with a 50 M
 instruction limit each.
+
+"Execute one instruction" is, by default, a slice of the **fast interpreter**
+([interpreter.md](interpreter.md#fast-interpreter)): it runs up to the next timed event (VBLANK
+start or end, timer interrupt, `--gs-dump` point, `--max`) and stops early before any function
+start not yet entered, bound native replacement, the kernel callback return address, any MMIO load
+or store, and after COP0/`ctc2`/`vcallms` instructions and anything that stops. Everything the loop
+does per step therefore happens at the same retired counts as with one instruction per step, and
+the run is the same. While the HLE IOP reboots (`Sif::rebooting()`, counted per `pump()`), slices
+are one instruction long. `--reference-interpreter` runs one `Interpreter::step()` per loop pass
+instead, for comparisons. The run log ends with a `fast interpreter:` line (loop passes,
+instructions on the fast and reference paths, words decoded and re-decoded).
+
+**Observed (2026-12-07, SLES-55354, 1.5 G instructions, same machine):** reference 88 s
+(17 M instructions/s), fast interpreter 20 s (75 M instructions/s); `boot-run.log` (function
+entries with retired counts, MMIO first accesses, tty, final register dump, last 64 PCs),
+`boot-run.json` and a `--gs-dump` at 1.4 G are identical between the two apart from wall time.
 
 ## Assumptions (recorded, not verified)
 

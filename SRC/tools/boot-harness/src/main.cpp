@@ -4,7 +4,8 @@
 //   p3fes-run <elf> [--symbols <symbol_addrs.txt>] [--max <instructions>] [--out <dir>]
 //             [--cycles-per-vblank <n>] [--argv0 <path>] [--disc <extracted disc dir>]
 //             [--bindings sles55354] [--memcard <folder>] [--peek <addr>:<bytes>]...
-//             [--gs-dump <instructions>]... [--audio-out <wav>] [--audio-live] [--window] [--quiet]
+//             [--gs-dump <instructions>]... [--audio-out <wav>] [--audio-live] [--window]
+//             [--reference-interpreter] [--quiet]
 //
 // --peek (repeatable) writes the guest memory range as 32-bit words to the run log at the stop.
 // --gs-dump <instructions> (repeatable) writes <out>/gs-<n>/: gsmem.bin (4 MB GS local memory),
@@ -14,6 +15,8 @@
 // --audio-live also plays it on the default audio device (docs/audio-output.md).
 // --window shows the merged GS display picture in a Direct3D 11 window at every vblank
 // (docs/graphics-compatibility.md, "Live window"); closing the window stops the run.
+// --reference-interpreter runs every instruction through Interpreter::step() instead of the fast
+// interpreter's slices (docs/interpreter.md, "Fast interpreter"); both give the same run.
 //
 // This is a research instrument, not the game runtime: timing is "one retired instruction = one
 // cycle", VBLANK is the only interrupt source, and every hardware register access goes to the
@@ -26,6 +29,7 @@
 #include "p3fes/elf/elf32.hpp"
 #include "p3fes/game/sles55354_hle.hpp"
 #include "p3fes/hle/function_hooks.hpp"
+#include "p3fes/interp/fast_interpreter.hpp"
 #include "p3fes/interp/interpreter.hpp"
 #include "p3fes/iop/pad.hpp"
 #include "p3fes/iop/servers.hpp"
@@ -169,6 +173,7 @@ struct Options {
     std::filesystem::path audioOut; // --audio-out: WAV capture of everything the port plays
     bool audioLive = false;         // --audio-live: also play it on the default audio device
     bool window = false;            // --window: show the GS display picture live
+    bool referenceInterpreter = false; // --reference-interpreter: one Interpreter::step() per loop
 };
 
 struct MmioKey {
@@ -201,6 +206,7 @@ private:
     void notePc(const ee::EEState& s);
     bool runNested(ee::EEState& state, std::uint32_t returnAddress);
     void raiseTimedInterrupts(std::uint64_t now);
+    std::uint64_t instructionsToNextEvent(std::uint64_t now) const;
     void writeReport(const std::string& stopReason, const std::string& stopDetail);
     static interp::Environment environment()
     {
@@ -219,6 +225,12 @@ private:
     std::map<MmioKey, MmioStat> mmio_;
     std::array<std::uint32_t, 64> ring_{};
     std::size_t ringPos_ = 0;
+    // Fast interpreter (docs/interpreter.md): decode cache shared by the main and nested loops.
+    std::unique_ptr<interp::CodeCache> codeCache_;
+    std::unordered_set<std::uint32_t> keepStops_; // stop addresses that are not just function starts
+    std::uint64_t slices_ = 0;
+    std::uint64_t fastPath_ = 0;
+    std::uint64_t referencePath_ = 0;
     const ee::EEState* executing_ = nullptr;
     std::unique_ptr<kernel::Kernel> kernel_;
     std::unique_ptr<iop::Sif> sif_;
@@ -271,7 +283,22 @@ void Harness::notePc(const ee::EEState& s)
     if (functionStarts_.count(s.pc) != 0 && entered_.insert(s.pc).second) {
         firstEntries_.emplace_back(s.pc, s.retired);
         logFile_ << "enter " << where(s.pc) << " @" << s.retired << '\n';
+        // Entered once: notePc has nothing more to do there, so slices need not stop for it.
+        if (codeCache_ && keepStops_.count(s.pc) == 0) codeCache_->removeStop(s.pc);
     }
+}
+
+// Instructions the fast interpreter may run before the run loop has to look at the machine again:
+// up to the next VBLANK edge, timer interrupt, GS dump or the instruction limit, so every timed
+// event happens at the same retired count as with one Interpreter::step() per loop.
+std::uint64_t Harness::instructionsToNextEvent(std::uint64_t now) const
+{
+    if (opt_.referenceInterpreter || sif_->rebooting()) return 1; // the SIF reboot counts loop passes
+    std::uint64_t next = std::min(opt_.maxInstructions, nextVblankStart_);
+    if (nextVblankEnd_ != 0) next = std::min(next, nextVblankEnd_);
+    if (const auto t = timers_->nextInterrupt(now)) next = std::min(next, *t);
+    if (nextGsDump_ < opt_.gsDumps.size()) next = std::min(next, opt_.gsDumps[nextGsDump_]);
+    return next > now ? next - now : 1;
 }
 
 void Harness::raiseTimedInterrupts(std::uint64_t now)
@@ -300,6 +327,9 @@ bool Harness::runNested(ee::EEState& state, std::uint32_t returnAddress)
     const ee::EEState* saved = executing_;
     executing_ = &state;
     interp::Interpreter in(state, memory_, environment());
+    interp::FastInterpreter fast(state, memory_, *codeCache_, environment());
+    fast.setExtraStop(returnAddress);
+    fast.setTrace(ring_, &ringPos_);
     constexpr std::uint64_t kLimit = 50'000'000;
     const std::uint64_t start = state.retired;
     bool ok = false;
@@ -317,7 +347,7 @@ bool Harness::runNested(ee::EEState& state, std::uint32_t returnAddress)
                 break;
             }
         }
-        const auto r = in.step();
+        const auto r = opt_.referenceInterpreter ? in.step() : fast.run(kLimit - (state.retired - start)).result;
         if (r.ok()) continue;
         if (r.reason == interp::StopReason::Exception && r.exception == ee::ExcCode::Sys) {
             const auto k = kernel_->syscall(state, true);
@@ -328,6 +358,8 @@ bool Harness::runNested(ee::EEState& state, std::uint32_t returnAddress)
         log(std::string("interrupt handler stopped: ") + r.detail + " at " + where(r.pc) + ", address " + hex32(r.badVAddr));
         break;
     }
+    fastPath_ += fast.fastPathCount();
+    referencePath_ += fast.referenceCount();
     executing_ = saved;
     return ok;
 }
@@ -518,6 +550,15 @@ int Harness::run()
     nextVblankStart_ = opt_.cyclesPerVblank;
     executing_ = &cpu_;
     interp::Interpreter in(cpu_, memory_, environment());
+    // Slices stop wherever the loop below does something per instruction: function starts
+    // (notePc), native replacements, and the kernel callback return address.
+    codeCache_ = std::make_unique<interp::CodeCache>(memory_);
+    keepStops_.insert(kernel::Kernel::kCallbackReturn);
+    for (const auto& [address, hook] : hooks_.all()) keepStops_.insert(address);
+    for (const auto a : functionStarts_) codeCache_->addStop(a);
+    for (const auto a : keepStops_) codeCache_->addStop(a);
+    interp::FastInterpreter fast(cpu_, memory_, *codeCache_, environment());
+    fast.setTrace(ring_, &ringPos_);
     kernel_->setGuestCaller([this](ee::EEState& s, std::uint32_t ret) { return runNested(s, ret); });
 
     std::string stopReason = "instruction limit";
@@ -596,7 +637,8 @@ int Harness::run()
                 break;
             }
         }
-        const auto r = in.step();
+        ++slices_;
+        const auto r = opt_.referenceInterpreter ? in.step() : fast.run(instructionsToNextEvent(cpu_.retired)).result;
         if (r.ok()) continue;
         if (r.reason == interp::StopReason::Exception && r.exception == ee::ExcCode::Sys) {
             const auto k = kernel_->syscall(cpu_, false);
@@ -615,6 +657,8 @@ int Harness::run()
         break;
     }
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    fastPath_ += fast.fastPathCount();
+    referencePath_ += fast.referenceCount();
 
     if (mixer_) {
         mixer_->advanceTo(guestSeconds(cpu_.retired));
@@ -642,6 +686,12 @@ int Harness::run()
     log("retired " + std::to_string(cpu_.retired) + " instructions in " + std::to_string(seconds) + " s, " +
         std::to_string(vblanks_) + " vblanks, " + std::to_string(entered_.size()) + " functions entered, " +
         std::to_string(mmio_.size()) + " distinct MMIO accesses");
+    if (!opt_.referenceInterpreter) {
+        const auto& cs = codeCache_->stats();
+        log("fast interpreter: " + std::to_string(slices_) + " loop passes, " + std::to_string(fastPath_) +
+            " instructions on the fast path, " + std::to_string(referencePath_) + " on the reference path, " +
+            std::to_string(cs.decodes) + " words decoded, " + std::to_string(cs.invalidations) + " re-decoded");
+    }
     log("last instructions:");
     for (std::size_t i = 0; i < ring_.size(); ++i) {
         const auto pc = ring_[(ringPos_ + i) % ring_.size()];
@@ -901,6 +951,7 @@ int main(int argc, char** argv)
             else if (a == "--audio-out") o.audioOut = next();
             else if (a == "--audio-live") o.audioLive = true;
             else if (a == "--window") o.window = true;
+            else if (a == "--reference-interpreter") o.referenceInterpreter = true;
             else if (a == "--quiet") o.quiet = true;
             else if (a == "--gs-dump") {
                 o.gsDumps.push_back(std::stoull(next()));
@@ -919,7 +970,7 @@ int main(int argc, char** argv)
         return h.run();
     } catch (const std::exception& e) {
         std::cerr << "error: " << e.what() << "\nusage: p3fes-run <elf> [--symbols <file>] [--max <n>] [--out <dir>] "
-                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--peek <addr>:<bytes>] [--gs-dump <instructions>] [--audio-out <wav>] [--audio-live] [--window] [--quiet]\n";
+                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--peek <addr>:<bytes>] [--gs-dump <instructions>] [--audio-out <wav>] [--audio-live] [--window] [--reference-interpreter] [--quiet]\n";
         return 1;
     }
 }

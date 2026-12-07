@@ -180,6 +180,31 @@ Shared core: `ps2_float.hpp`.
 * `bc2f/bc2t` read `Environment::cpcond2`; without it VU0 is never busy, which is exact while
   `vcallms` is not supported.
 
+## Fast interpreter
+
+`FastInterpreter` (`fast_interpreter.hpp`) executes the same semantics faster; it is still an
+interpreter (C++ switching on decoded operations), **not** the JIT of [jit-design.md](jit-design.md).
+
+* **Decode cache** (`CodeCache`): decoded instructions for code in RDRAM's kuseg view, in 4 KiB
+  pages allocated on first use. Every fetch re-reads the guest word and compares it with the cached
+  one, so code changed by anyone (loaders, DMA, guest stores into code) is decoded again on its next
+  execution. Code outside RDRAM's kuseg view runs through `Interpreter::step()`, one instruction
+  per slice.
+* **Fast path**: shifts, 32/64-bit add/subtract without traps, logic, `lui`, set-less-than,
+  `movz/movn`, `mfhi/mflo/mult/multu`, `pand/por/pxor/pnor/pcpyld/pcpyud`, all branches and jumps
+  except the linking branches and `bc*`, `lb..ld/lq` and `sb..sd/sq` to RDRAM and the scratchpad,
+  `sync`, `pref`. Everything else, every misaligned or non-RAM access and every branch in a delay
+  slot goes to `Interpreter::execute()` unchanged.
+* **Slices**: `run(budget)` executes at least one instruction and stops after `budget`, before a
+  stop address (`CodeCache::addStop`, plus one per-interpreter address honoured outside delay
+  slots), before leaving RDRAM's kuseg view, before a load/store whose address is MMIO, after an
+  MMIO access, after COP0 operations, `ctc2`, `vcallms/vcallmsr`, and after an instruction that
+  stops. The first instruction of a slice is never held back.
+* **Tests**: `tests/test_fast.cpp` runs 300 random programs (fast-path and reference-path
+  operations, RDRAM/scratchpad/uncached-mirror/MMIO accesses, branches, jumps, overflow traps,
+  random slice budgets and stop addresses) on two machines and requires identical EEState, data
+  memory and step results after every slice; plus the slice rules, re-decoding and exceptions.
+
 ## Open items
 
 * Hardware measurements for: FPU/VU add and multiply last-bit deviations, `pmaddw/pmsubw`

@@ -107,6 +107,9 @@ public:
 
     // Delivers the next queued IOP -> EE packet if the EE is ready for it. Call regularly.
     void pump();
+    // True while the HLE IOP reboot counts down: pump() counts it once per call, so a run loop that
+    // pumps less often than once per instruction keeps pumping per instruction while this is set.
+    [[nodiscard]] bool rebooting() const noexcept { return rebootCountdown_ > 0; }
     [[nodiscard]] bool hasPendingPackets() const noexcept { return !queue_.empty(); }
     [[nodiscard]] const std::optional<std::string>& blocked() const noexcept { return blocked_; }
     // The HLE IOP's RAM: data the EE sends to plain IOP addresses lands here (servers may use it).
