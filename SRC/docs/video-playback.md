@@ -118,6 +118,11 @@ file, a decoding error or a picture larger than the player.
 
 ## Presenting frames
 
+**Observed (graphics thread, --gs-dump, commit a290876):** at 3.2G and 3.8G instructions the
+Koei logo is intact in GS memory, a 640x448 PSMCT32 buffer at BP 0x2E80, BW 10. This confirms
+the 16-pixel column layout and the colour conversion end to end. The displayed framebuffer
+stays empty until the GS rasteriser exists (graphics thread).
+
 Nothing movie-specific happens on the graphics side: the game copies each frame to its own
 buffer and uploads it to its texture through its normal GS path (func_001934D0), which the
 graphics compatibility layer already models.
