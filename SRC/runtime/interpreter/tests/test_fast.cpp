@@ -97,6 +97,11 @@ struct Generator {
         case 29: return cop(0, 0, dst(), 12);  // mfc0 Status
         case 30: return regimm(std::array<u32, 2>{0x10, 0x11}[pick(2)], src(), branchOff()); // bltzal/bgezal
         case 31: return r(0x0F, 0, 0, 0); // sync
+        case 32: return cop(1, std::array<u32, 2>{0, 4}[pick(2)], dst(), pick(32)); // mfc1 / mtc1
+        case 33: return fpu(0x06, 0, pick(32), pick(32)) | (16u << 21); // mov.s
+        case 34: return cop(1, 8, pick(4), 0) | (branchOff() & 0xFFFFu); // bc1f/bc1t/bc1fl/bc1tl
+        case 35: return fpu(std::array<u32, 3>{0x00, 0x32, 0x34}[pick(3)], pick(32), pick(32), pick(32)); // add.s, c.eq.s, c.lt.s
+        case 36: return i(47, ramBase(), 0, pick(0x1000)); // cache
         default: return kNop + (pick(4) == 0 ? 0 : r(0x21, src(), src(), dst()));
         }
     }

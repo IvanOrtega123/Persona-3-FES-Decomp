@@ -40,6 +40,8 @@ bool fastOp(Op op) noexcept
     case Op::Sb: case Op::Sh: case Op::Sw: case Op::Sd: case Op::Sq:
     case Op::Sync: case Op::Pref:
     case Op::Pand: case Op::Por: case Op::Pxor: case Op::Pnor: case Op::Pcpyld: case Op::Pcpyud:
+    case Op::Lwc1: case Op::Swc1: case Op::Mfc1: case Op::Mtc1: case Op::MovS:
+    case Op::Bc1f: case Op::Bc1t: case Op::Bc1fl: case Op::Bc1tl:
         return true;
     default:
         return false;
@@ -51,8 +53,10 @@ std::uint8_t classify(const mips::Instruction& insn) noexcept
     const std::uint32_t flags = insn.flags();
     std::uint8_t kind = 0;
     if ((flags & (mips::kLoad | mips::kStore)) != 0) kind |= kMem;
-    if ((flags & mips::kCop0) != 0 || insn.op == Op::Ctc2 || insn.op == Op::Vcallms || insn.op == Op::Vcallmsr)
-        kind |= kEffect;
+    // mfc0 and cache are COP0 operations that change nothing outside the EE core (no caches are
+    // modelled), so they need not end a slice.
+    const bool cop0Effect = (flags & mips::kCop0) != 0 && insn.op != Op::Mfc0 && insn.op != Op::Cache;
+    if (cop0Effect || insn.op == Op::Ctc2 || insn.op == Op::Vcallms || insn.op == Op::Vcallmsr) kind |= kEffect;
     if (fastOp(insn.op)) kind |= kFast;
     if ((flags & mips::kDelaySlot) != 0) kind |= kSlotOp;
     if ((flags & mips::kLikely) != 0) kind |= kLikelyOp;
@@ -332,6 +336,23 @@ P3FES_FORCE_INLINE bool FastInterpreter::fastStep(const mips::Instruction& i, st
     case Op::Sq: { auto* p = ram(addr & ~15u, 16); if (!p) return false; std::memcpy(p, g[i.rt].ud, 16); break; }
 
     case Op::Sync: case Op::Pref: break;
+
+    // COP1 transfers and branches; the reference path raises "coprocessor unusable" without CU1.
+    case Op::Lwc1: case Op::Swc1: case Op::Mfc1: case Op::Mtc1: case Op::MovS:
+    case Op::Bc1f: case Op::Bc1t: case Op::Bc1fl: case Op::Bc1tl: {
+        if ((s.cop0[ee::Cop0Reg::Status] & ee::status::CU1) == 0) return false;
+        ee::FpuState& f = s.fpu;
+        switch (i.op) {
+        case Op::Lwc1: { const auto* p = ram(addr, 4); if (!p) return false; std::memcpy(&f.fpr[i.rt], p, 4); break; }
+        case Op::Swc1: { auto* p = ram(addr, 4); if (!p) return false; std::memcpy(p, &f.fpr[i.rt], 4); break; }
+        case Op::Mfc1: rt = sext32(f.fpr[i.rd]); break;
+        case Op::Mtc1: f.fpr[i.rd] = rt32; break;
+        case Op::MovS: f.fpr[i.sa] = f.fpr[i.rd]; break;
+        case Op::Bc1f: case Op::Bc1fl: branch((f.fcr31 & ee::fcr31::C) == 0); break;
+        default: branch((f.fcr31 & ee::fcr31::C) != 0); break;
+        }
+        break;
+    }
 
     default:
         return false;

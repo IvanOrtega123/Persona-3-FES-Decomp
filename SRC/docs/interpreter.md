@@ -192,13 +192,14 @@ interpreter (C++ switching on decoded operations), **not** the JIT of [jit-desig
   per slice.
 * **Fast path**: shifts, 32/64-bit add/subtract without traps, logic, `lui`, set-less-than,
   `movz/movn`, `mfhi/mflo/mult/multu`, `pand/por/pxor/pnor/pcpyld/pcpyud`, all branches and jumps
-  except the linking branches and `bc*`, `lb..ld/lq` and `sb..sd/sq` to RDRAM and the scratchpad,
-  `sync`, `pref`. Everything else, every misaligned or non-RAM access and every branch in a delay
+  except the linking branches and `bc0*/bc2*`, `lb..ld/lq` and `sb..sd/sq` to RDRAM and the
+  scratchpad, `sync`, `pref`, and with COP1 usable `lwc1/swc1/mfc1/mtc1/mov.s/bc1*`. Everything else, every misaligned or non-RAM access and every branch in a delay
   slot goes to `Interpreter::execute()` unchanged.
 * **Slices**: `run(budget)` executes at least one instruction and stops after `budget`, before a
   stop address (`CodeCache::addStop`, plus one per-interpreter address honoured outside delay
   slots), before leaving RDRAM's kuseg view, before a load/store whose address is MMIO, after an
-  MMIO access, after COP0 operations, `ctc2`, `vcallms/vcallmsr`, and after an instruction that
+  MMIO access, after COP0 operations other than `mfc0` and `cache` (which change nothing outside
+  the core in this model), `ctc2`, `vcallms/vcallmsr`, and after an instruction that
   stops. The first instruction of a slice is never held back.
 * **Tests**: `tests/test_fast.cpp` runs 300 random programs (fast-path and reference-path
   operations, RDRAM/scratchpad/uncached-mirror/MMIO accesses, branches, jumps, overflow traps,
