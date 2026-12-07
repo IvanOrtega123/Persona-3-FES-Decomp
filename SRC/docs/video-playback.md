@@ -122,6 +122,15 @@ Nothing movie-specific happens on the graphics side: the game copies each frame 
 buffer and uploads it to its texture through its normal GS path (func_001934D0), which the
 graphics compatibility layer already models.
 
+## Boot result
+
+**Observed (p3fes-run, 7G instructions, commit c000549):** at `##### MOVIE START #####` the task
+creates a 640x448 player, starts `VOL:P3KOEI.SFD`, receives 125 of the movie's 150 frames, sees
+status 3, destroys the player and goes on loading (CDVD reads continue). 125 = 5 s at 25 Hz:
+the game's update loop runs every second PAL field, so it asks for a frame 25 times a second
+and the 29.97 fps movie loses about one frame in six (Hypothesis: the original library on a PAL
+console drops frames the same way).
+
 ## Unknown
 
 - The meaning of cprm +0x10, +0x14, +0x20, +0x24 and of SetFrmSync mode 0.
