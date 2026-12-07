@@ -68,6 +68,8 @@ add_subdirectory(compatibility/iop)
 # (docs/function-replacement.md, docs/libmc2-replacement.md).
 add_subdirectory(compatibility/hle)
 add_subdirectory(compatibility/libmc2)
+add_subdirectory(compatibility/audio)
+add_subdirectory(compatibility/libsdr)
 
 # Executable-specific bindings (game layer).
 add_subdirectory(game/sles55354)

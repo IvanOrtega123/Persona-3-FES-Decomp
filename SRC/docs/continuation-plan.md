@@ -111,7 +111,8 @@ otherwise; that would be recorded as a decision.
 **Decided 2026-12-07 (owner):** for services behind Sony-only drivers (memory card through
 DBCMAN/MC2_S1, sound), replace the **EE libraries** linked into the game at their entry points
 (`compatibility/hle`, docs/function-replacement.md), not the IRX modules. Done for libmc2
-(docs/libmc2-replacement.md); the sound libraries follow when the boot reaches them.
+(docs/libmc2-replacement.md); libsdr is replaced too (docs/sound-replacement.md); the Standard
+Kit commands and CRI ADX are next.
 
 Services, in expected boot order:
 

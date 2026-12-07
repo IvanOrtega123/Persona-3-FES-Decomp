@@ -26,6 +26,7 @@
 #include "p3fes/kernel/timers.hpp"
 #include "p3fes/kernel/syscall_names.hpp"
 #include "p3fes/libmc2/libmc2.hpp"
+#include "p3fes/libsdr/libsdr.hpp"
 #include "p3fes/runtime/elf_loader.hpp"
 #include "p3fes/runtime/guest_memory.hpp"
 #include "p3fes/symbols/symbol_file.hpp"
@@ -127,6 +128,7 @@ private:
     std::shared_ptr<iop::PadManager> pad_;
     hle::FunctionHooks hooks_;
     std::unique_ptr<libmc2::Libmc2> libmc2_;
+    std::unique_ptr<libsdr::Libsdr> libsdr_;
     ee::EEState cpu_{};
     std::uint64_t nextVblankStart_ = 0;
     std::uint64_t nextVblankEnd_ = 0;
@@ -269,6 +271,10 @@ int Harness::run()
         mc.log = [this](const std::string& l) { log(l); };
         libmc2_ = std::make_unique<libmc2::Libmc2>(std::move(mc));
         game::sles55354::bindLibmc2(hooks_, *libmc2_);
+        auto sdr = game::sles55354::libsdrConfig();
+        sdr.log = [this](const std::string& l) { log(l); };
+        libsdr_ = std::make_unique<libsdr::Libsdr>(std::move(sdr));
+        game::sles55354::bindLibsdr(hooks_, *libsdr_);
         log("bound " + std::to_string(hooks_.all().size()) + " native replacements for SLES-55354");
     } else if (!opt_.bindings.empty()) {
         throw std::invalid_argument("unknown bindings " + opt_.bindings);
@@ -466,6 +472,16 @@ void Harness::writeReport(const std::string& stopReason, const std::string& stop
         w.endObject();
     }
     w.endArray();
+    if (libsdr_) {
+        w.key("libsdr_commands").beginArray();
+        for (const auto& [cmd, n] : libsdr_->commandCounts()) {
+            w.beginObject();
+            w.key("command").value(hex32(cmd));
+            w.key("calls").value(n);
+            w.endObject();
+        }
+        w.endArray();
+    }
     w.key("functions_entered_in_order").beginArray();
     for (const auto& [pc, at] : firstEntries_) {
         w.beginObject();

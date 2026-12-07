@@ -138,4 +138,5 @@ modules stay "loaded, not executed".
 VBLANK): the game's sound initialisation (0x0010CC70) calls `sceSdRemoteInit` (0x00514AA8, named by
 its error string; the library identifies as `PsIIlibsdr  3100`), which binds server 0x80000701 of
 SDRDRV.IRX. Following the 2026-12-07 decision, libsdr and the sound libraries above it
-(0x0051F7F0 onwards) are the next EE libraries to replace natively.
+(0x0051F7F0 onwards) are the next EE libraries to replace natively. libsdr is replaced since then;
+see docs/sound-replacement.md for where the boot stops now.

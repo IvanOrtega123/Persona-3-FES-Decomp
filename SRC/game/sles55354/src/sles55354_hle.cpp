@@ -57,4 +57,30 @@ void bindLibmc2(hle::FunctionHooks& hooks, libmc2::Libmc2& mc)
     stopAt(0x00516838, "libmc2 thread");
 }
 
+libsdr::LibsdrConfig libsdrConfig()
+{
+    libsdr::LibsdrConfig c;
+    c.endFunctionWord = 0x00784A08;   // written by 0x00514BE0, cleared by remote init
+    c.endFunctionGpWord = 0x00784A0C;
+    return c;
+}
+
+void bindLibsdr(hle::FunctionHooks& hooks, libsdr::Libsdr& sdr)
+{
+    using libsdr::Libsdr;
+    auto bind = [&](std::uint32_t a, const char* name, hle::HookOutcome (Libsdr::*fn)(ee::EEState&, runtime::GuestMemory&)) {
+        hooks.add(a, name, [&sdr, fn](ee::EEState& s, runtime::GuestMemory& m) { return (sdr.*fn)(s, m); });
+    };
+    // Named by the error string "sceSdRemoteInit() RPC bind error!" in the function.
+    bind(0x00514AA8, "libsdr remote init (sceSdRemoteInit)", &Libsdr::remoteInit);
+    bind(0x00514C00, "libsdr remote call", &Libsdr::remote);
+    bind(0x00514F88, "libsdr callback thread init", &Libsdr::callbackInit);
+    bind(0x00515088, "libsdr callback thread quit", &Libsdr::callbackQuit);
+    hooks.add(0x00514B58, "libsdr EE-to-IOP transfer", Libsdr::notReplaced(at("libsdr EE-to-IOP transfer", 0x00514B58)));
+    // Reached only through the replaced callback init: guard anyway.
+    hooks.add(0x005151C0, "libsdr callback thread", Libsdr::notReplaced(at("libsdr callback thread", 0x005151C0)));
+    hooks.add(0x00515230, "libsdr callback server function",
+              Libsdr::notReplaced(at("libsdr callback server function", 0x00515230)));
+}
+
 } // namespace p3fes::game::sles55354

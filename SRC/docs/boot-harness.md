@@ -49,4 +49,6 @@ init → iopheap, CDVD → IOP reboot with IOPRP310 → 14 module loads → pad 
 libmc2 init and port registration → graphics initialisation (VIF/GIF resets, VU resets through
 FBRST, GS privileged registers at 0x12000000–0x120000E0 written, tty `--->camera raster depth`) →
 CDVD init, S-commands and DiskReady (0x8000059C) → CRI file system messages (`### hdd fs get file
-object`) → stop at the bind to 0x80000701, the libsdr sound server (docs/iop-hle.md §6).
+object`) → game sound init: native libsdr (remote init, callback init, master volumes and mixer
+settings) → stop at the first Standard Kit command, libsdr user command 0x90F0
+(docs/sound-replacement.md). The report lists the libsdr commands under `libsdr_commands`.
