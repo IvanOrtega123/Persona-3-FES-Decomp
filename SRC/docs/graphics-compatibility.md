@@ -166,7 +166,9 @@ see `boot-run.json` → `graphics` for what a run fed through.
 Research instrument. At each given instruction count `p3fes-run` writes `<out>/gs-<n>/gsmem.bin`
 (the 4 MB local memory, little-endian words), one BMP per buffer that host → local transfers
 wrote colour pixels into (`GsCore::uploadTargets()`: bounding rectangle per DBP/DBW/DPSM), and
-`displayN.bmp` for each read circuit PMODE enables (DISPFB/DISPLAY, unscaled, no merge), and
+`displayN.bmp` for each read circuit PMODE enables (DISPFB/DISPLAY, unscaled, no merge),
+`frame.bmp`, both circuits merged as on screen (`composeDisplay`, see `gs_image.hpp` for the
+PCRTC facts and the hypotheses taken), and
 `draws.txt`: the privileged display registers and every primitive drawn so far grouped by FRAME
 (FBP/FBW/PSM) and TEX0 (TBP/TBW/PSM), with primitive and pixel counts (`GsCore::drawGroups()`). Indexed
 buffers are skipped (no CLUT lookup yet). The images come from the user's own disc: they stay

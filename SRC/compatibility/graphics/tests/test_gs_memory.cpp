@@ -122,3 +122,31 @@ TEST_CASE("gs image: RGBA readout of CT32/CT16 and a BMP header")
     CHECK_EQ(bmp[54 + 3], 0x11u); // second pixel in BGR order: blue 0x11 first
     CHECK_EQ(bmp[54 + 5], 0x33u);
 }
+
+TEST_CASE("gs image: PCRTC merge blends circuit 1 over circuit 2 with ALP, offset by DBY")
+{
+    GsLocalMemory m;
+    // One CT32 buffer at FBP 0, FBW 1: row 0 white, row 1 black.
+    for (std::uint32_t x = 0; x < 4; ++x) {
+        m.writePixel(Psm::Ct32, 0, 1, x, 0, 0x80FFFFFFu);
+        m.writePixel(Psm::Ct32, 0, 1, x, 1, 0x80000000u);
+    }
+    std::uint64_t regs[15] = {};
+    regs[0] = 3 | (1u << 2) | (1u << 5) | (0x80u << 8); // EN1 EN2 CRTMD 1 MMOD ALP 0x80
+    const std::uint64_t disp = (3ull << 23) | (15ull << 32) | (1ull << 44); // MAGH x4, DW 16 -> 4 px, DH 2 lines
+    regs[7] = 1u << 9;                       // FBW 1
+    regs[8] = disp;
+    regs[9] = (1u << 9) | (1ull << 43);      // DBY 1
+    regs[10] = disp;
+    const auto img = graphics::composeDisplay(m, regs);
+    CHECK_EQ(img.width, 4u);
+    CHECK_EQ(img.height, 2u);
+    // Row 0: white (circuit 1) over black (circuit 2 row 1) at 128/255.
+    CHECK_EQ(img.rgba[0], 128u);
+    // Circuit 1 alone with SLBG and BGCOLOR red.
+    regs[0] = 1 | (1u << 7) | (1u << 5) | (0xFFu << 8);
+    regs[14] = 0xFF;
+    const auto one = graphics::composeDisplay(m, regs);
+    CHECK_EQ(one.rgba[4 * 4 + 0], 0u); // row 1 black, alpha 1
+    CHECK_EQ(one.rgba[0], 255u);
+}

@@ -668,6 +668,16 @@ void Harness::dumpGs()
                                       static_cast<std::uint32_t>((fb >> 43) & 0x7FF), w, h));
         list += " " + name;
     }
+    // The merged picture of both read circuits (PCRTC), as shown on screen.
+    {
+        std::uint64_t regs[15];
+        for (unsigned r = 0; r < 15; ++r) regs[r] = gs_->display(r);
+        const auto frame = graphics::composeDisplay(gsCore_->memory(), regs);
+        if (frame.width != 0) {
+            save("frame.bmp", frame);
+            list += " frame.bmp";
+        }
+    }
     // Draw groups (FRAME / TEX0 per primitive) and the display registers, as text.
     {
         std::ofstream t(dir / "draws.txt", std::ios::binary);
