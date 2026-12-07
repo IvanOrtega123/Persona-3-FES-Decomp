@@ -1,5 +1,7 @@
 #include "p3fes/cri/ps2rna.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -50,8 +52,9 @@ Ps2rnaIop::Player* Ps2rnaIop::player(std::uint32_t handle)
     return i < kPlayers && players_[i].used ? &players_[i] : nullptr;
 }
 
-Ps2rnaIop::Ps2rnaIop(DtxServer& dtx, StreamJoints& joints, std::function<void(const std::string&)> logger)
-    : dtx_(dtx), joints_(joints), log_(std::move(logger))
+Ps2rnaIop::Ps2rnaIop(DtxServer& dtx, StreamJoints& joints, std::function<void(const std::string&)> logger,
+                     PcmOutput output)
+    : dtx_(dtx), joints_(joints), log_(std::move(logger)), output_(std::move(output))
 {
     for (const unsigned n : {0xDu, 0xEu, 0xFu, 0x10u, 0x11u})
         dtx.setUserFunction(n, [n](std::vector<std::uint8_t>&) { return notReplaced(n); });
@@ -97,6 +100,7 @@ Ps2rnaIop::Ps2rnaIop(DtxServer& dtx, StreamJoints& joints, std::function<void(co
     dtx.setUserFunction(9, [this](std::vector<std::uint8_t>& b) {
         auto* p = player(word(std::span<const std::uint8_t>(b), 0));
         if (!p) return stop("destroy of unknown player " + hex(word(std::span<const std::uint8_t>(b), 0)));
+        if (p->stream) p->stream->close();
         *p = Player{};
         return iop::RpcResult{};
     });
@@ -169,17 +173,31 @@ std::optional<std::string> Ps2rnaIop::commands(std::span<const std::uint8_t> dat
         if (!p) return "cri ps2rna: command " + std::to_string(cmd) + " for unknown player " + hex(word(data, at + 4));
         switch (cmd) {
         case 0: // PSM start (0x265C)
-            return "cri ps2rna: player start (PSM mixer and output) not replaced";
-        case 1: p->playing = false; break; // PSM stop (0x26DC)
-        case 2:
-            if (a == 1) return "cri ps2rna: player start (PSM mixer and output) not replaced";
-            p->playing = false;
+            if (auto err = start(*p, word(data, at + 4))) return err;
             break;
-        case 3: p->channels = a; break;                // +8 and 0x2DC4
-        case 4: p->frequency = a; break;               // 0x2768
+        case 1: // PSM stop (0x26DC)
+        case 2:
+            if (cmd == 2 && a == 1) {
+                if (auto err = start(*p, word(data, at + 4))) return err;
+                break;
+            }
+            p->playing = false;
+            if (p->stream) p->stream->clear();
+            break;
+        case 3:                                        // +8 and 0x2DC4
+            if (a > kMaxChannels) return "cri ps2rna: channel count " + std::to_string(a) + " not replaced";
+            if (p->playing && a != p->channels) return "cri ps2rna: channel count change while playing not replaced";
+            p->channels = a;
+            break;
+        case 4:                                        // 0x2768
+            p->frequency = a;
+            if (p->stream) p->stream->setRate(a);
+            break;
         case 5:                                        // +0x18 and 0x2998 for every channel
             p->volume = b;
             for (unsigned c = 0; c < p->channels && c < kMaxChannels; ++c) p->channelVolume[c] = b;
+            applyVolume(*p);
+            log("cri ps2rna: player " + hex(word(data, at + 4)) + " volume " + std::to_string(static_cast<std::int32_t>(b)));
             break;
         case 8: p->discard = static_cast<std::uint8_t>(a); break;
         case 9: p->command9 = {a, b}; break;           // 0x2A24
@@ -192,6 +210,7 @@ std::optional<std::string> Ps2rnaIop::commands(std::span<const std::uint8_t> dat
                 // The original passes channel 0 for every channel (a1 is cleared in the delay slot).
                 if (p->channels > 0) p->channelVolume[0] = p->volume;
             }
+            applyVolume(*p);
             break;
         }
         case 12:
@@ -205,8 +224,93 @@ std::optional<std::string> Ps2rnaIop::commands(std::span<const std::uint8_t> dat
     return std::nullopt;
 }
 
-std::optional<std::string> Ps2rnaIop::vblank()
+std::optional<std::string> Ps2rnaIop::start(Player& p, std::uint32_t handle)
 {
+    if (!output_.open) return "cri ps2rna: player start without an audio output (PSM mixer and output) not replaced";
+    if (p.channels == 0 || p.frequency == 0)
+        return "cri ps2rna: player start with " + std::to_string(p.channels) + " channel(s) at " +
+               std::to_string(p.frequency) + " Hz not replaced";
+    if (!p.stream || p.stream->channels() != p.channels) {
+        if (p.stream) p.stream->close();
+        p.stream = output_.open("cri player " + hex(handle), p.channels, p.frequency);
+        if (!p.stream) return "cri ps2rna: the host mixer refused a stream";
+        log("cri ps2rna: player " + hex(handle) + " started, " + std::to_string(p.channels) + " channel(s) at " +
+            std::to_string(p.frequency) + " Hz");
+    }
+    // PSM start (0x265C) stops first, so a restart begins from the data now queued.
+    p.stream->clear();
+    p.stream->setRate(p.frequency);
+    applyVolume(p);
+    p.playing = true;
+    p.owed = 0;
+    p.last = -1;
+    return std::nullopt;
+}
+
+void Ps2rnaIop::applyVolume(Player& p) const
+{
+    if (!p.stream) return;
+    // 0x2998 clamps the level to 0..255. The mixer (0x30A4) copies at 0xFF, writes silence at 0,
+    // halves at 0x80 and quarters at 0x40 (Observed); Hypothesis: level / 256 in between.
+    // PLACEHOLDER: pan (0x27E4 tables at .data 0xD310/0xD38C, command 9) and the output setting
+    // are not applied; mono plays on both sides.
+    auto gain = [](std::uint32_t v) {
+        const auto l = std::clamp(static_cast<std::int32_t>(v), 0, 0xFF);
+        return l == 0xFF ? 1.0f : static_cast<float>(l) / 256.0f;
+    };
+    const float l = gain(p.channelVolume[0]);
+    const float r = p.channels >= 2 ? gain(p.channelVolume[1]) : l;
+    p.stream->setVolume(l, r);
+}
+
+std::optional<std::string> Ps2rnaIop::play(Player& p, double seconds)
+{
+    if (p.last < 0) p.last = seconds;
+    p.owed += std::max(0.0, seconds - p.last) * p.frequency;
+    p.last = seconds;
+    constexpr int kSamples = kBlockBytes / 2;
+    // A stall in the guest does not make the player catch up more than a second.
+    p.owed = std::min(p.owed, static_cast<double>(p.frequency));
+    std::vector<std::int16_t> block(static_cast<std::size_t>(kSamples) * p.channels);
+    while (p.owed >= kSamples) {
+        p.owed -= kSamples;
+        bool any = false;
+        std::fill(block.begin(), block.end(), std::int16_t{0});
+        for (unsigned c = 0; c < p.channels; ++c) {
+            auto* j = joints_.find(p.joints[c]);
+            if (!j) return "cri ps2rna: player names no stream joint " + hex(p.joints[c]);
+            Chunk ck;
+            if (auto err = j->getChunk(1, kBlockBytes, ck)) return err;
+            if (ck.size <= 0) continue;
+            if (ck.size < kBlockBytes) { // like 0x30A4: a short chunk goes back and the input is silent
+                if (auto err = j->ungetChunk(1, ck)) return err;
+                continue;
+            }
+            if (static_cast<std::uint64_t>(ck.address) + kBlockBytes > output_.iopRam.size())
+                return "cri ps2rna: PCM chunk " + hex(ck.address) + " outside IOP RAM";
+            // Little-endian signed 16-bit samples (the mixer reads them with lh).
+            const std::uint8_t* src = output_.iopRam.data() + ck.address;
+            for (int i = 0; i < kSamples; ++i)
+                block[static_cast<std::size_t>(i) * p.channels + c] =
+                    static_cast<std::int16_t>(src[2 * i] | (src[2 * i + 1] << 8));
+            if (auto err = j->putChunk(0, ck)) return err;
+            any = true;
+        }
+        if (!any) {
+            ++p.starved;
+            continue;
+        }
+        ++p.blocks;
+        p.stream->push(block);
+    }
+    return std::nullopt;
+}
+
+std::optional<std::string> Ps2rnaIop::vblank(double seconds)
+{
+    for (auto& p : players_)
+        if (p.used && p.playing && p.stream)
+            if (auto err = play(p, seconds)) return err;
     // 0x1234 / 0x1140: for every player with the discard setting 1, move every chunk on lane 1 of
     // each of its channels' joints back to lane 0 until all are empty.
     for (auto& p : players_) {

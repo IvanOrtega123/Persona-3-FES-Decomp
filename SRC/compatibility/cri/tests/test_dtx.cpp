@@ -177,6 +177,9 @@ TEST_CASE("cri sjrmt: the exchange hands lane chunks to the EE and puts returned
 }
 
 #include "p3fes/cri/ps2rna.hpp"
+#include "p3fes/sound/mixer.hpp"
+
+#include <memory>
 
 TEST_CASE("cri ps2rna: engine init returns the output mode; mode 0xB accepts 0-2")
 {
@@ -240,11 +243,82 @@ TEST_CASE("cri ps2rna: players, settings commands on channel 1 and the vblank di
     CHECK_EQ(n, 0);
     joints.find(j1)->numData(0, n);
     CHECK_EQ(n, 0x800);
-    // Start is not replaced.
+    // Without an audio output, start is not replaced.
     r.mem.store32(kEeBuf, 1);
     cmd(0, 0, 0, 0);
     r.eeSend(0x880, 3);
     CHECK(r.sif.blocked().has_value());
     CHECK(done(r.rpc(0x409, {h}, 0)));
     CHECK(!rna.players()[0].used);
+}
+
+TEST_CASE("cri ps2rna: a started player plays lane 1 PCM at its frequency and returns the chunks")
+{
+    Rig r;
+    cri::StreamJoints joints;
+    sound::Mixer mixer;
+    std::shared_ptr<sound::PcmStream> opened;
+    cri::PcmOutput out;
+    out.iopRam = std::span<const std::uint8_t>(r.sif.iopRam());
+    out.open = [&](const std::string& name, unsigned ch, std::uint32_t rate) {
+        opened = mixer.open(name, ch, rate);
+        return opened;
+    };
+    cri::Ps2rnaIop rna(r.dtx, joints, {}, out);
+    CHECK(done(r.rpc(0x40C, {48000})));
+    r.rpc(2, {1, kEeBuf, kIopBuf, 0x880});
+    CHECK(done(r.rpc(0x40A, {16, 0x100, 0x200}, 0)));
+    const auto j0 = joints.createUnified(1, 0x100), j1 = joints.createUnified(1, 0x100);
+    CHECK(done(r.rpc(0x408, {2, 0, j0, j1})));
+    const auto h = r.mem.load32(kRecv);
+    // Left samples 1000 + i, right -1000 - i, 0x400 bytes (512 samples) each.
+    auto& ram = r.sif.iopRam();
+    for (int i = 0; i < 512; ++i) {
+        const auto l = static_cast<std::uint16_t>(1000 + i), rr = static_cast<std::uint16_t>(-1000 - i);
+        ram[0x90000 + 2 * i] = static_cast<std::uint8_t>(l);
+        ram[0x90001 + 2 * i] = static_cast<std::uint8_t>(l >> 8);
+        ram[0xA0000 + 2 * i] = static_cast<std::uint8_t>(rr);
+        ram[0xA0001 + 2 * i] = static_cast<std::uint8_t>(rr >> 8);
+    }
+    joints.find(j0)->putChunk(1, {0x90000, 0x400});
+    joints.find(j1)->putChunk(1, {0xA0000, 0x400});
+    auto cmd = [&](unsigned i, std::uint32_t c, std::uint32_t a, std::uint32_t b) {
+        r.mem.store32(kEeBuf + 0x10 + i * 0x10, c);
+        r.mem.store32(kEeBuf + 0x14 + i * 0x10, h);
+        r.mem.store32(kEeBuf + 0x18 + i * 0x10, a);
+        r.mem.store32(kEeBuf + 0x1C + i * 0x10, b);
+    };
+    r.mem.store32(kEeBuf, 2);
+    cmd(0, 4, 24000, 0);
+    cmd(1, 0, 0, 0);
+    r.eeSend(0x880, 1);
+    CHECK(!r.sif.blocked().has_value());
+    CHECK(rna.players()[0].playing);
+    CHECK(opened != nullptr);
+    CHECK(!rna.vblank(1.0).has_value()); // first tick only sets the clock
+    CHECK_EQ(opened->framesQueued(), 0u);
+    // 0.015 s at 24 kHz = 360 samples due: one 256-sample block.
+    CHECK(!rna.vblank(1.015).has_value());
+    CHECK_EQ(opened->framesQueued(), 256u);
+    CHECK_EQ(rna.players()[0].blocks, 1u);
+    std::int32_t n = 0;
+    joints.find(j0)->numData(0, n);
+    CHECK_EQ(n, 0x200);
+    joints.find(j1)->numData(1, n);
+    CHECK_EQ(n, 0x200);
+    // 0.1 s more: two blocks are left, the rest of what is due is starved.
+    CHECK(!rna.vblank(1.115).has_value());
+    CHECK_EQ(rna.players()[0].blocks, 2u);
+    CHECK(rna.players()[0].starved >= 7u);
+    // The stream holds left/right interleaved samples in order.
+    mixer.render(1);
+    CHECK(mixer.peak() >= 1000);
+    // Stop clears; destroy closes the stream.
+    r.mem.store32(kEeBuf, 1);
+    cmd(0, 1, 0, 0);
+    r.eeSend(0x880, 3);
+    CHECK(!rna.players()[0].playing);
+    CHECK_EQ(opened->framesQueued(), 0u);
+    CHECK(done(r.rpc(0x409, {h}, 0)));
+    CHECK(opened->closed());
 }

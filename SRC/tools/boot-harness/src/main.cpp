@@ -282,7 +282,7 @@ void Harness::raiseTimedInterrupts(std::uint64_t now)
         kernel_->intc().raise(kernel::IntcVblankEnd);
         nextVblankEnd_ = 0;
         // CRI's IOP main thread ticks once per vblank end (docs/cri-adx-replacement.md).
-        if (criRna_ && !iopError_) iopError_ = criRna_->vblank();
+        if (criRna_ && !iopError_) iopError_ = criRna_->vblank(guestSeconds(now));
     }
 }
 
@@ -417,7 +417,16 @@ int Harness::run()
     criDtx_ = std::make_shared<cri::DtxServer>(*sif_, memory_, [this](const std::string& l) { log(l); });
     sif_->registerServer(cri::kServerDtx, criDtx_);
     criSjrmt_ = std::make_unique<cri::Sjrmt>(*criDtx_, criJoints_, [this](const std::string& l) { log(l); });
-    criRna_ = std::make_unique<cri::Ps2rnaIop>(*criDtx_, criJoints_, [this](const std::string& l) { log(l); });
+    // PS2RNA players play into the host mixer (docs/audio-output.md); mixer_ is created below and
+    // only used once a player starts.
+    cri::PcmOutput rnaOut;
+    rnaOut.iopRam = std::span<const std::uint8_t>(sif_->iopRam());
+    rnaOut.open = [this](const std::string& name, unsigned channels, std::uint32_t rate) {
+        log("audio: open '" + name + "', " + std::to_string(channels) + " channel(s) at " + std::to_string(rate) + " Hz");
+        return mixer_->open(name, channels, rate);
+    };
+    criRna_ = std::make_unique<cri::Ps2rnaIop>(*criDtx_, criJoints_, [this](const std::string& l) { log(l); },
+                                               std::move(rnaOut));
     criSjx_ = std::make_unique<cri::SjxIop>(*criDtx_, criJoints_, [this](const std::string& l) { log(l); });
     sif_->setDataListener([this](std::uint32_t dst, std::uint32_t size) { return criDtx_->onIopData(dst, size); });
 
