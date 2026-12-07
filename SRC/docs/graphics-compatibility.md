@@ -1,8 +1,17 @@
 # Graphics compatibility (`compatibility/graphics`)
 
 PS2-specific, not game-specific, no platform code. Workstream W5 of
-[continuation-plan.md](continuation-plan.md). Today the module holds only the GS privileged
-registers; GIF processing, GS local memory and the renderer interface are not written yet.
+[continuation-plan.md](continuation-plan.md). The module holds the GS privileged registers, the
+GS local memory (software reference), the GS general register file with image transfers and
+primitive assembly, and the GIF packet processor. Not written yet: rasterisation, PATH
+arbitration, the DMA channel feeding the GIF, the display read-out, and the renderer interface.
+
+| Piece | File | Status |
+|---|---|---|
+| Privileged registers (CSR, IMR, SIGLBLID, display regs) | `gs_privileged.hpp` | modelled, mapped by `p3fes-run` |
+| Local memory, every PSM layout | `gs_memory.hpp` | modelled, tested |
+| General registers, transfers, primitive assembly | `gs_core.hpp` | modelled, tested; **no rasteriser** |
+| GIFtag / PACKED / REGLIST / IMAGE | `gif.hpp` | modelled, tested; not yet fed by DMA |
 
 ## GS privileged registers (`GsPrivileged`)
 
@@ -39,3 +48,74 @@ game's file system never progresses (docs/boot-harness.md).
 
 Tests: `compatibility/graphics/tests/test_gs_privileged.cpp` (field alternation, write-only display
 registers, VSINT clear, IMR-gated interrupt edge, RESET).
+
+## GS local memory (`GsLocalMemory`)
+
+4 MB, addressed by block pointer (BP, 256-byte blocks) and buffer width (BW, 64-pixel units).
+
+**Fact** (GS User's Manual ch. 8, ps2tek): 512 pages of 8 KB; a page is 32 blocks of 256 bytes; a
+block is 4 columns of 64 bytes. Page sizes in pixels: PSMCT32/24 64×32, PSMCT16/16S 64×64, PSMT8
+128×64, PSMT4 128×128 (Z formats as their colour counterparts). PSMT8H/4HL/4HH store in bits
+31:24 / 27:24 / 31:28 of a PSMCT32 word.
+
+The in-page block order and in-block pixel order are generated from their bit structure
+(`gs_memory.cpp`) rather than typed in as tables. **Verified**: on 2026-12-07 every entry of the
+generated orders was compared with PCSX2's `GSTables.cpp` (blockTable32/16/16S/8/4,
+columnTable32/16/8/4): all equal. PCSX2 is GPL; nothing was copied from it.
+
+**Decisions** (same as PCSX2): x and y wrap at 2048; block numbers wrap at 16384 (4 MB); BP is
+added to (not ORed with) the in-page block number; Z formats XOR the in-page block number with 0x18.
+
+Tests (`tests/test_gs_memory.cpp`): spot addresses for every layout, a no-collision check that each
+layout maps one page of pixels onto exactly one 8 KB page, and the shared-word modes keeping each
+other's bits.
+
+## GS general registers (`GsCore`)
+
+All general registers 0x00–0x62 are stored as written; a write to an address that names no
+register is reported through `unsupported()` and has no effect.
+
+| Behaviour | Status |
+|---|---|
+| Vertex queue: XYZ2/XYZF2 queue and kick, XYZ3/XYZF3 queue only, PRIM empties the queue | modelled |
+| Point / line / line strip / triangle / strip / fan / sprite assembly, attributes from PRIM or PRMODE (PRMODECONT.AC) | modelled, handed to a listener |
+| Reserved primitive type 7 | reported, vertex dropped |
+| Rasterisation (drawing into local memory) | **not implemented** |
+| Host → local (TRXDIR 0, data through HWREG / GIF IMAGE), all PSMs incl. 24-bit packing | modelled |
+| Local → host (TRXDIR 1): pixels queued packed as 64-bit words (`popHostRead`) | modelled; not yet readable by the guest (needs the VIF1/GIF FIFO and BUSDIR) |
+| Local → local (TRXDIR 2), DIR order | modelled for equal pixel sizes; different sizes reported |
+| HWREG data after a transfer's last pixel, or with no transfer active | dropped (**Decision**) |
+| Last local → host word of an odd-sized transfer | padded with zero bits (**Decision**) |
+| SIGNAL / LABEL update SIGLBLID; SIGNAL and FINISH set their CSR events | modelled (`GsPrivileged::signal/label/finish`) |
+| A second SIGNAL stalls the GS until CSR.SIGNAL is cleared | not modelled (write applied) |
+| FINISH timing | immediate (drawing is synchronous here) |
+
+## GIF packets (`GifUnpacker`)
+
+**Fact** (EE User's Manual ch. 7, ps2tek): GIFtag NLOOP 14:0, EOP 15, PRE 46, PRIM 57:47, FLG 59:58,
+NREG 63:60 (0 = 16), REGS 127:64. PACKED descriptors convert as follows (bit positions in the
+128-bit data): RGBAQ R 7:0, G 39:32, B 71:64, A 103:96 with the latched Q; ST S/T 63:0 and Q 95:64
+latched; UV U 13:0, V 45:32; XYZF2 X 15:0, Y 47:32, Z 91:68, F 107:100; XYZ2 X, Y, Z 95:64; ADC
+(bit 111) turns XYZF2/XYZ2 into XYZF3/XYZ3; FOG F 107:100; A+D writes 63:0 to the register at
+71:64; TEX0/CLAMP/XYZF3/XYZ3 take 63:0. Q resets to 1.0 at each tag. REGLIST writes 64-bit words,
+an odd count pads the last quadword. IMAGE and FLG 3 send quadwords to HWREG.
+
+* PRE is honoured for PACKED tags only (**Decision**, as PCSX2; the manual's wording does not settle
+  REGLIST/IMAGE).
+* Descriptor 0xB (reserved) writes nothing (**Unknown** what hardware does). In REGLIST, A+D (0xE)
+  writes nothing (**Hypothesis**: the manual says REGLIST cannot use it).
+* One `GifUnpacker` per PATH keeps the tag state across calls, so DMA slices may split packets.
+  PATH1/2/3 arbitration (IMAGE-mode slicing of PATH3, PATH priority) is not implemented yet.
+
+Tests (`tests/test_gif.cpp`): CT32/CT24/T4 uploads, local → host round trip, local → local into a Z
+buffer, PACKED conversions and the Q latch, ADC, strip assembly, REGLIST padding, split packets,
+SIGNAL/FINISH/LABEL.
+
+## Observed GS traffic not yet consumed (SLES-55354)
+
+From `boot-run.json` (unclaimed MMIO) of the 2026-12-07 boot runs: the game starts a **GIF DMA**
+(channel 2, CHCR 0x101 = normal mode, from memory) of 0x11 quadwords at 0x00966D60, and a **VIF1
+chain** (channel 1, CHCR 0x105, TADR 0x007B7300); it writes GIF_CTRL (0x10003000), VIF0/VIF1 FBRST
+and VIF1_ERR, and 16-byte stores to the VIF1 FIFO (0x10005000). It also runs ~80 scratchpad DMA
+transfers each way (channels 8/9). None of these transfers move data today (the DMAC models only
+its global registers, docs/dma.md); they are the next W5 step.

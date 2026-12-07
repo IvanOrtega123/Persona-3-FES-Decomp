@@ -13,9 +13,10 @@
 //
 // Modelled: VSINT is set at every VBLANK start; FIELD alternates at every VBLANK start while
 // SMODE2.INT (bit 0) selects interlaced output; RESET clears the event flags; event interrupts
-// follow IMR. Decisions: FIFO reads as empty (01): nothing here ever queues GIF data; REV/ID read
-// as 0 (the real values are unknown here). Not modelled (stated, not faked): SIGNAL/FINISH (no GIF
-// packet processing yet), HSINT, EDWINT, NFIELD and FLUSH stay 0. Display registers are stored as
+// follow IMR; SIGNAL/FINISH events and SIGLBLID come from GsCore's SIGNAL/FINISH/LABEL writes.
+// Decisions: FIFO reads as empty (01): GIF data is consumed as it arrives; REV/ID read as 0 (the
+// real values are unknown here). Not modelled (stated, not faked): HSINT, EDWINT, NFIELD and
+// FLUSH stay 0. Display registers are stored as
 // written; reading one returns 0 (Hypothesis: write-only registers read as 0; unverified).
 #pragma once
 
@@ -58,6 +59,10 @@ public:
     void vblankStart();
     // GsPutIMR (kernel call) writes IMR as the IMR register would.
     void setImr(std::uint64_t imr);
+    // Effects of the SIGNAL, FINISH and LABEL general registers (written by GsCore).
+    void signal(std::uint32_t id, std::uint32_t mask);
+    void finish() { setEvents(csr::Finish); }
+    void label(std::uint32_t id, std::uint32_t mask);
 
     [[nodiscard]] std::uint64_t csr() const noexcept { return events_ | field_ | csr::FifoEmpty; }
     [[nodiscard]] std::uint64_t imr() const noexcept { return imr_; }

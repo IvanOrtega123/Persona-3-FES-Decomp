@@ -66,6 +66,19 @@ void GsPrivileged::setImr(std::uint64_t imr)
     imr_ = imr & 0x7F00u;
 }
 
+void GsPrivileged::signal(std::uint32_t id, std::uint32_t mask)
+{
+    const auto sig = static_cast<std::uint32_t>(sigLblId_);
+    sigLblId_ = (sigLblId_ & ~std::uint64_t{0xFFFFFFFFu}) | ((sig & ~mask) | (id & mask));
+    setEvents(csr::Signal);
+}
+
+void GsPrivileged::label(std::uint32_t id, std::uint32_t mask)
+{
+    const auto lbl = static_cast<std::uint32_t>(sigLblId_ >> 32);
+    sigLblId_ = (sigLblId_ & 0xFFFFFFFFu) | (std::uint64_t{(lbl & ~mask) | (id & mask)} << 32);
+}
+
 void GsPrivileged::vblankStart()
 {
     if (display_[2] & 1u) field_ ^= csr::Field; // SMODE2.INT: interlaced output alternates fields
