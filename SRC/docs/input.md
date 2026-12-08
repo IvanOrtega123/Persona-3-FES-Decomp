@@ -56,7 +56,11 @@ p3fes-run <main.elf> --symbols config/symbol_addrs_sles55354.txt --disc <P3FES-E
 
 With `--window`, p3fes-run polls the controller at every vblank and holds the run to real time
 (50 vblanks per second, PAL). When the host is slower than real time the game simply runs slower;
-it never rushes to catch up. `--no-pace` removes the limit. `boot-run.json` → `input` records the
+it never rushes to catch up. `--no-pace` removes the limit. **Hold Tab** in the window to
+fast-forward: no pacing while it is held and only every 4th frame is shown (the game itself runs
+every frame; logos, movies and loading pass at whatever speed the host reaches). Releasing Tab
+returns to real time from that moment. The log has a `window: fast-forward on/off` line per change
+and `boot-run.json` → `input.fast_forward_changes` counts them. Tab is not part of the pad layout. `boot-run.json` → `input` records the
 controller and how often the buttons changed; the log has a `pad:` line per change (first 10,000).
 
 ## Pad scripts (`--pad-script <file>`)

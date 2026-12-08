@@ -16,7 +16,8 @@
 // --window shows the merged GS display picture in a Direct3D 11 window at every vblank
 // (docs/graphics-compatibility.md, "Live window"); closing the window stops the run. With the
 // window open, the controller and keyboard drive the DualShock 2 in port 0 (docs/input.md) and
-// the run is held to real time (50 vblanks per second) unless --no-pace is given.
+// the run is held to real time (50 vblanks per second) unless --no-pace is given; holding Tab
+// fast-forwards (no pacing, every 4th frame shown).
 // --pad-script <file> presses DualShock 2 buttons at given vblanks, for repeatable runs (docs/input.md).
 // GS drawing happens on the GPU (Direct3D 11, docs/graphics-compatibility.md, "GPU renderer");
 // the window and --gs-dump read the GPU's local memory back. The run refuses to start without it.
@@ -300,6 +301,9 @@ private:
     // Real-time pacing of a windowed run: vblank n is not presented before paceStart_ + n / 50 s.
     std::optional<std::chrono::steady_clock::time_point> paceStart_;
     std::uint64_t paceVblanks_ = 0;
+    // Tab held in the window: no real-time pacing, and only every 4th vblank is presented.
+    bool fastForward_ = false;
+    std::uint64_t fastForwardChanges_ = 0;
     void pace();
     // The GS renderer; gsCore_->memory() is its local memory as last read back.
     std::unique_ptr<graphics::GsGpu> gpu_;
@@ -352,7 +356,7 @@ void Harness::raiseTimedInterrupts(std::uint64_t now)
         kernel_->intc().raise(kernel::IntcVblankStart);
         if (gs_) gs_->vblankStart(); // CSR VSINT and the interlaced FIELD bit
         if (gif_) gif_->runPath3();  // a frame's time has passed: an unmasked PATH3 has sent what it held
-        if (presenter_) presentFrame();
+        if (presenter_ && (!fastForward_ || vblanks_ % 4 == 0)) presentFrame();
         if (presenter_ && paceStart_) pace();
         if (pad_) {
             updatePad();
@@ -795,7 +799,15 @@ const graphics::GsLocalMemory& Harness::gpuReadback()
 void Harness::updatePad()
 {
     input::Ds2Report r;
-    if (input_) r = input::mapToDualShock2(input_->poll());
+    if (input_) {
+        const input::HostInputState host = input_->poll();
+        r = input::mapToDualShock2(host);
+        if (host.key(input::Key::Tab) != fastForward_) {
+            fastForward_ = !fastForward_;
+            if (++fastForwardChanges_ <= 10000)
+                log(std::string("window: fast-forward ") + (fastForward_ ? "on" : "off") + " at vblank " + std::to_string(vblanks_));
+        }
+    }
     if (padScript_) {
         r.buttons |= padScript_->buttonsAt(vblanks_);
         input::fillPressureFromButtons(r);
@@ -824,6 +836,11 @@ void Harness::updatePad()
 void Harness::pace()
 {
     using clock = std::chrono::steady_clock;
+    if (fastForward_) { // pacing starts again from the moment Tab is released
+        paceStart_ = clock::now();
+        paceVblanks_ = 0;
+        return;
+    }
     ++paceVblanks_;
     const double seconds = static_cast<double>(paceVblanks_) * static_cast<double>(opt_.cyclesPerVblank) / 294'912'000.0;
     const auto due = *paceStart_ + std::chrono::duration_cast<clock::duration>(std::chrono::duration<double>(seconds));
@@ -1029,6 +1046,7 @@ void Harness::writeReport(const std::string& stopReason, const std::string& stop
     w.key("live").value(input_ ? std::string(input_->describe()) : std::string("none"));
     w.key("pad_script").value(opt_.padScript.string());
     w.key("button_changes").value(padChanges_);
+    w.key("fast_forward_changes").value(fastForwardChanges_);
     w.endObject();
     w.key("graphics").beginObject();
     w.key("dma_channels").beginArray();
