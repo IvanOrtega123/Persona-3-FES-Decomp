@@ -146,6 +146,19 @@ store to the VIF1 FIFO, polls GIF_STAT.M3P, starts a GIF chain, polls GIF_STAT.F
 a VIF1 chain whose MSKPATH3 releases PATH3. Without M3P/FQC the boot spun there from ~2.135G
 instructions. **Decision:** the GIF DMA itself completes at once instead of stalling on a full FIFO.
 
+**Mask at packet end.** **Fact** (EE User's Manual, MSKPATH3): a mask set while PATH3 transfers
+takes effect at the end of the current GIF packet. **Observed (SLES-55354 title screen,
+2026-12-08):** each frame the game holds a GIF chain of 16 texture packets (88,607 quadwords)
+behind the mask, then its VIF1 chain repeats `MSKPATH3 0, MSKPATH3 1` back to back, each pair
+followed by the VU1 draws that use that texture. Releasing everything at the first unmask let the
+later textures overwrite the shared texture pool (0x3200-0x3FFF) before the earlier draws read
+it: the title screen showed a font sheet and garbage blocks instead of the window background.
+**Decision (model):** clearing MSKPATH3 marks held data as running; setting it again before any
+other VIFcode (NOP aside) sends exactly one packet, to its EOP; any other VIFcode, a GIF_STAT
+read, a GIF_MODE write, new GIF DMA data or the next vblank sends the rest. A packet that the DMA
+had not finished when the mask came is completed when its data arrives. With this, the title
+screen matches the original's layout; the movie-phase dump at 10.5G is byte-identical to before.
+
 A+D writes to register address 0x7F are ignored silently: **Observed** as packet padding in this
 game; no register exists there. Other unknown addresses are reported.
 

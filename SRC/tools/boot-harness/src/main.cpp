@@ -334,6 +334,7 @@ void Harness::raiseTimedInterrupts(std::uint64_t now)
     while (now >= nextVblankStart_) {
         kernel_->intc().raise(kernel::IntcVblankStart);
         if (gs_) gs_->vblankStart(); // CSR VSINT and the interlaced FIELD bit
+        if (gif_) gif_->runPath3();  // a frame's time has passed: an unmasked PATH3 has sent what it held
         if (presenter_) presentFrame();
         if (presenter_ && paceStart_) pace();
         if (pad_) {

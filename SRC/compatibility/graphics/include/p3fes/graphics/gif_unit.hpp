@@ -12,10 +12,22 @@
 // PATH3 at the point in the VIF stream where the texture/packet upload may proceed.
 //
 // Decisions (stated): every PATH is processed as soon as data arrives, so no arbitration or IMAGE
-// slicing is needed. While PATH3 is masked (M3R or M3P) its DMA data is held in order and fed to
-// the GS when the mask clears (the real GIF also stops PATH3 at a packet boundary and stalls the
-// DMA once its 16-quadword FIFO is full; here the DMA completes at once). GIF_CTRL.RST resets the
-// PATHs' tag state and drops held data. PSE (pause) is stored, not obeyed (reported if set).
+// slicing is needed. While PATH3 is masked (M3R or M3P) its DMA data is held in order (the real
+// GIF stalls the DMA once its 16-quadword FIFO is full; here the DMA completes at once).
+// GIF_CTRL.RST resets the PATHs' tag state and drops held data. PSE (pause) is stored, not obeyed
+// (reported if set).
+//
+// Fact (EE User's Manual, VIFcode MSKPATH3): a mask set while PATH3 is transferring takes effect
+// at the end of the GIF packet being transferred (the packet ends with the EOP tag's data).
+// Observed (SLES-55354, title screen, 2026-12-08): each frame the game holds a GIF chain of 16
+// texture packets behind MSKPATH3, then its VIF1 chain repeats "MSKPATH3 0, MSKPATH3 1" with no
+// VIFcode in between, each pair followed by the VU1 draws that use one texture. The hardware lets
+// exactly one packet through per pair; releasing all 16 at the first unmask overwrote the
+// texture pool before the draws read it (font sheet and garbage blocks on the title screen).
+// Model (Decision): VIF1 clearing MSKPATH3 only marks held data as running. If VIF1 sets the mask
+// again before its next VIFcode other than NOP, PATH3 finishes the packet it started (one packet,
+// to its EOP) and keeps the rest held. Any other VIFcode, a GIF_STAT read, a GIF_MODE write or
+// new GIF DMA data lets time pass, so everything held goes to the GS (runPath3()).
 #pragma once
 
 #include "p3fes/dma/channels.hpp"
@@ -44,6 +56,8 @@ public:
     void receive(std::span<const runtime::U128> qwords) override;
     // VIF1 MSKPATH3.
     void setPath3MaskedByVif(bool masked);
+    // Time passes for PATH3 (a VIFcode other than NOP/MSKPATH3): an unmasked PATH3 sends all it holds.
+    void runPath3();
     [[nodiscard]] bool path3Masked() const noexcept { return m3p_ || (mode_ & 1u) != 0; }
     [[nodiscard]] std::size_t path3Held() const noexcept { return held_.size(); }
 
@@ -56,9 +70,13 @@ private:
     GsCore& gs_;
     std::array<GifUnpacker, 3> paths_;
     void releasePath3();
+    // Sends held data up to the end of the packet in progress (or all of it, if shorter).
+    void releaseOnePacket();
 
     std::uint32_t ctrl_ = 0, mode_ = 0;
     bool m3p_ = false;
+    bool running_ = false;      // unmasked with held data that has not gone to the GS yet
+    bool finishPacket_ = false; // masked in the middle of a packet whose rest has not arrived
     std::vector<runtime::U128> held_;
     std::optional<std::string> unsupported_;
 };

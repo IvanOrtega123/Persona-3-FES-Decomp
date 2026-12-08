@@ -25,6 +25,7 @@ runtime::U128 GifUnit::read(const runtime::MmioAccess& a)
     case 0x10: return {mode_, 0};
     case 0x20: // GIF_STAT
     {
+        runPath3(); // the EE polling GIF_STAT lets a running PATH3 finish
         // FQC (28:24): PATH3 data waiting behind a mask fills the 16-quadword FIFO.
         const auto fqc = static_cast<std::uint32_t>(std::min<std::size_t>(held_.size(), 16u));
         return {(mode_ & 1u) | (m3p_ ? 2u : 0u) | (mode_ & 4u) | (ctrl_ & 8u) | (fqc << 24), 0};
@@ -35,22 +36,60 @@ runtime::U128 GifUnit::read(const runtime::MmioAccess& a)
 
 void GifUnit::receive(std::span<const runtime::U128> qwords)
 {
-    if (path3Masked()) held_.insert(held_.end(), qwords.begin(), qwords.end());
-    else paths_[2].consume(qwords);
+    if (path3Masked()) {
+        std::size_t n = 0;
+        // A packet the mask caught in the middle is finished first (the mask applies at its end).
+        if (finishPacket_ && held_.empty()) {
+            while (n < qwords.size()) {
+                paths_[2].consume(qwords[n++]);
+                if (paths_[2].packetEnded()) {
+                    finishPacket_ = false;
+                    break;
+                }
+            }
+        }
+        held_.insert(held_.end(), qwords.begin() + static_cast<std::ptrdiff_t>(n), qwords.end());
+        return;
+    }
+    runPath3();
+    paths_[2].consume(qwords);
 }
 
 void GifUnit::releasePath3()
 {
+    running_ = false;
     if (path3Masked() || held_.empty()) return;
     const auto held = std::move(held_);
     held_.clear();
     paths_[2].consume(held);
 }
 
+void GifUnit::releaseOnePacket()
+{
+    std::size_t n = 0;
+    while (n < held_.size()) {
+        paths_[2].consume(held_[n++]);
+        if (paths_[2].packetEnded()) break;
+    }
+    finishPacket_ = !paths_[2].packetEnded();
+    held_.erase(held_.begin(), held_.begin() + static_cast<std::ptrdiff_t>(n));
+}
+
+void GifUnit::runPath3()
+{
+    if (running_) releasePath3();
+}
+
 void GifUnit::setPath3MaskedByVif(bool masked)
 {
-    m3p_ = masked;
-    releasePath3();
+    if (masked) {
+        if (running_ && !m3p_) releaseOnePacket();
+        running_ = false;
+        m3p_ = true;
+        return;
+    }
+    m3p_ = false;
+    running_ = !path3Masked() && !held_.empty();
 }
 
 void GifUnit::write(const runtime::MmioAccess& a, runtime::U128 value)
@@ -62,6 +101,7 @@ void GifUnit::write(const runtime::MmioAccess& a, runtime::U128 value)
         if (v & 1u) {
             for (auto& p : paths_) p.reset();
             held_.clear();
+            running_ = finishPacket_ = false;
         }
         if ((v & 8u) && !unsupported_) unsupported_ = "GIF_CTRL.PSE (pause) set; transfers are not paused";
         break;
@@ -179,6 +219,8 @@ void Vif1::receiveTag(std::uint64_t upper)
 
 void Vif1::start(std::uint32_t code)
 {
+    // Every VIFcode but NOP and MSKPATH3 lets PATH3 run (gif_unit.hpp).
+    if (const std::uint32_t c = (code >> 24) & 0x7Fu; c != 0x00 && c != 0x06) gif_.runPath3();
     code_ = code;
     lastCode_ = code;
     pos_ = 0;

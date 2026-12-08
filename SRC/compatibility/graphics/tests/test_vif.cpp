@@ -102,6 +102,49 @@ TEST_CASE("gif unit: MSKPATH3 shows in GIF_STAT.M3P and holds PATH3 data until u
     CHECK_EQ(gif.read(stat).lo >> 24, 0u);
 }
 
+TEST_CASE("gif unit: MSKPATH3 0 then 1 lets one held PATH3 packet through; other VIFcodes run the rest")
+{
+    graphics::GsCore gs;
+    graphics::GifUnit gif(gs);
+    graphics::Vif1 vif(gif);
+    vif.word(vifcode(0x06, 0, 0x8000)); // mask
+    // Three packets of PATH3 data: two FOGCOL writes (two tags, EOP on the second), then one
+    // FOGCOL write, then one more.
+    const std::uint64_t ad1 = 1 | (1ull << 60), ad1Eop = ad1 | (1ull << 15);
+    gif.receive(std::vector<U128>{U128{ad1, 0xE}, U128{1, graphics::gsreg::FogCol}, U128{ad1Eop, 0xE},
+                                  U128{2, graphics::gsreg::FogCol}, U128{ad1Eop, 0xE}, U128{3, graphics::gsreg::FogCol},
+                                  U128{ad1Eop, 0xE}, U128{4, graphics::gsreg::FogCol}});
+    CHECK_EQ(gif.path3Held(), 8u);
+    // As SLES-55354's title screen does: unmask and mask again with nothing in between.
+    vif.word(vifcode(0x06, 0, 0));
+    vif.word(vifcode(0x06, 0, 0x8000));
+    CHECK_EQ(gs.reg(graphics::gsreg::FogCol), 2u); // the first packet (both tags), no more
+    CHECK_EQ(gif.path3Held(), 4u);
+    vif.word(vifcode(0x06, 0, 0));
+    vif.word(vifcode(0x00)); // NOP takes no time
+    vif.word(vifcode(0x06, 0, 0x8000));
+    CHECK_EQ(gs.reg(graphics::gsreg::FogCol), 3u);
+    CHECK_EQ(gif.path3Held(), 2u);
+    // Unmasked across another VIFcode (FLUSHA): PATH3 sends everything.
+    vif.word(vifcode(0x06, 0, 0));
+    vif.word(vifcode(0x13));
+    CHECK_EQ(gs.reg(graphics::gsreg::FogCol), 4u);
+    CHECK_EQ(gif.path3Held(), 0u);
+
+    // A packet cut by the DMA: the mask waits for its end, which arrives later.
+    vif.word(vifcode(0x06, 0, 0x8000));
+    gif.receive(std::vector<U128>{U128{ad1, 0xE}, U128{5, graphics::gsreg::FogCol}});
+    vif.word(vifcode(0x06, 0, 0));
+    vif.word(vifcode(0x06, 0, 0x8000));
+    CHECK_EQ(gs.reg(graphics::gsreg::FogCol), 5u);
+    gif.receive(std::vector<U128>{U128{ad1Eop, 0xE}, U128{6, graphics::gsreg::FogCol}, U128{ad1Eop, 0xE},
+                                  U128{7, graphics::gsreg::FogCol}});
+    CHECK_EQ(gs.reg(graphics::gsreg::FogCol), 6u); // the rest of the cut packet, then held
+    CHECK_EQ(gif.path3Held(), 2u);
+    gif.runPath3(); // still masked: nothing moves
+    CHECK_EQ(gif.path3Held(), 2u);
+}
+
 TEST_CASE("vif: UNPACK formats, skipping write, STMOD offset, STMASK, FLG with the double buffer")
 {
     graphics::GsCore gs;
