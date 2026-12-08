@@ -22,17 +22,31 @@
 // 11 (track, slot, 0xA) and export 9 (flags | 1), then SKHSYNTH export 9 = kind 2 (track, 2, 1, 1)
 // (negative: -0x66). The result is the track.
 //
-// Implemented natively: the sequence-data table and the attach bookkeeping. PLACEHOLDER: MODSESQ is
-// not modelled; its load is assumed to succeed (Hypothesis: it accepts sequence data the game
-// built itself) and the player state at 0x1A0C is not kept. Kinds 1-3 drive MODSESQ and stop the
-// run with their arguments, since audio is deferred (owner, 2026-12-07).
+// After a successful load SKSESQ sets the player's MODSESQ instance (0x1A0C + player * 0xA48): port
+// +0xC = the player, volume 0x7F, pan 0x40, tempo 1000 (0x0A5C-0x0AE0).
+//
+// Kind 2 (0x0CFC): arguments track, subcommand, then a tag that must be 0xA (else the result is
+// 0) and the subcommand's own words. The track must be below the track count (else -0x65), have
+// flags & 3 == 3 (else -0xC9) and SKSOUND word +8 == 0xA (export 15; else -0x66); the player
+// holding it is searched (none: -0x65).
+//   Subcommands 0 and 7 (play): set, sequence. MODSESQ export 7 selects them (negative: -0x66),
+//   export 9 starts the state with mode 0x101 (subcommand 0: freed when it ends) or 1
+//   (subcommand 7; non-zero: -0x12F); the track's flags gain 0x80010. The result is the state id.
+//   Subcommand 2 (stop): the id. Needs track flag 0x80000 (else -0x66); export 9 mode 0 (non-zero:
+//   -0x130), then export 8 frees it (non-zero: -0x12E). The result is 0.
+//   Other subcommands: -0x136.
+//
+// Implemented natively: the sequence-data table, the attach, kind 2, and MODSESQ itself
+// (se_engine.hpp) ticked at SKSOUND's rate. Kinds 1 and 3 still stop the run with their arguments.
 #pragma once
 
 #include "p3fes/hle/function_hooks.hpp"
 #include "p3fes/sk/hardware_synth.hpp"
+#include "p3fes/sk/se_engine.hpp"
 #include "p3fes/sk/tracks.hpp"
 
 #include <array>
+#include <span>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -54,7 +68,15 @@ public:
     static constexpr std::uint32_t kErrorSynth = 0xFFFFFF9Au; // -0x66
     static constexpr std::uint32_t kFreePlayer = 0xFFFFFFFFu;
 
-    explicit SeSequencer(unsigned maxEntry = kDefaultCount, unsigned players = kDefaultCount);
+    static constexpr std::uint32_t kErrorNotPlayable = 0xFFFFFF37u; // -0xC9
+    static constexpr std::uint32_t kErrorLoad = 0xFFFFFE6Eu;        // -0x192
+    static constexpr std::uint32_t kErrorStart = 0xFFFFFED1u;       // -0x12F
+    static constexpr std::uint32_t kErrorStop = 0xFFFFFED0u;        // -0x130
+    static constexpr std::uint32_t kErrorFree = 0xFFFFFED2u;        // -0x12E
+
+    // `iopRam`: the HLE IOP RAM, where the sequence data lives.
+    explicit SeSequencer(unsigned maxEntry = kDefaultCount, unsigned players = kDefaultCount,
+                         std::span<const std::uint8_t> iopRam = {}, SeEngine::Log log = {});
 
     // The slot count from SKSESQ's module arguments ("maxentry=").
     static unsigned maxEntryFromArgs(std::string_view args, std::string* warning = nullptr)
@@ -72,6 +94,12 @@ public:
     hle::HookOutcome command(std::uint32_t kind, const std::array<std::uint32_t, 6>& a, std::uint32_t& result,
                              Tracks* tracks = nullptr, HardwareSynth* synth = nullptr);
 
+    // One SKSOUND tick of `intervalMicros` for MODSESQ.
+    void tick(std::uint32_t intervalMicros) { engine_.tick(intervalMicros); }
+    // Where MODSESQ's SE packets go (the synth); without a sink they are counted only.
+    void setSink(SeEngine::Sink sink) { engine_.setSink(std::move(sink)); }
+    [[nodiscard]] const SeEngine& engine() const noexcept { return engine_; }
+
     [[nodiscard]] const std::vector<Sequence>& sequences() const noexcept { return sequences_; }
     // The track each player holds, kFreePlayer when free.
     [[nodiscard]] const std::vector<std::uint32_t>& players() const noexcept { return players_; }
@@ -79,9 +107,11 @@ public:
 private:
     hle::HookOutcome attach(const std::array<std::uint32_t, 6>& a, std::uint32_t& result, Tracks* tracks,
                             HardwareSynth* synth);
+    void play(const std::array<std::uint32_t, 6>& a, std::uint32_t& result, Tracks* tracks);
 
     std::vector<Sequence> sequences_;
     std::vector<std::uint32_t> players_;
+    SeEngine engine_;
 };
 
 } // namespace p3fes::sk

@@ -3,6 +3,7 @@
 
 #include "p3fes/sk/se_sequencer.hpp"
 #include "p3fes/sk/sound_foundation.hpp"
+#include "sq_builder.hpp"
 
 using namespace p3fes;
 using hle::HookOutcome;
@@ -40,9 +41,10 @@ TEST_CASE("sksesq: sequence-data slots, as the game's boot registers its first s
     CHECK_EQ(r, sk::kErrorUnknown);
     CHECK(sesqReturned(sq.command(4, {}, r)));
     CHECK_EQ(r, sk::kErrorUnknown);
-    // Playing is deferred: stop.
+    // The attach needs the track table and SKHSYNTH; kinds 1 and 3 are not replaced.
     CHECK(!sesqReturned(sq.command(0, {5, 0xFFFFFFFF, 0, 0, 0, 0}, r)));
-    CHECK(!sesqReturned(sq.command(2, {}, r)));
+    CHECK(!sesqReturned(sq.command(1, {}, r)));
+    CHECK(!sesqReturned(sq.command(3, {}, r)));
 }
 
 TEST_CASE("sksesq: module 4 through SKSOUND's dispatch, with and without SKSESQ loaded")
@@ -74,7 +76,8 @@ TEST_CASE("sksesq: module 4 through SKSOUND's dispatch, with and without SKSESQ 
 
 TEST_CASE("sksesq: attaching sequence data to a track, as the game's boot attaches its first one")
 {
-    sk::SeSequencer sq(2, 1);
+    const std::vector<std::uint8_t> ram = sqtest::iopWith(sqtest::build({sqtest::Set{0x7F, 0x40, 1000, {sqtest::Seq{}}, {}}}), 0x153240);
+    sk::SeSequencer sq(2, 1, ram);
     sk::HardwareSynth hs(2);
     sk::Tracks tracks(2);
     tracks.setFlags(0, 2); // SKHSYNTH's bank attach marked track 0

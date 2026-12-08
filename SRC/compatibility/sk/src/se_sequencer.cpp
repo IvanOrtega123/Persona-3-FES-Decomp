@@ -20,12 +20,19 @@ std::string describe(const char* what, std::uint32_t kind, const std::array<std:
 
 } // namespace
 
-SeSequencer::SeSequencer(unsigned maxEntry, unsigned players) : sequences_(maxEntry), players_(players, kFreePlayer) {}
+SeSequencer::SeSequencer(unsigned maxEntry, unsigned players, std::span<const std::uint8_t> iopRam, SeEngine::Log log)
+    : sequences_(maxEntry), players_(players, kFreePlayer), engine_(players, iopRam, std::move(log))
+{
+}
 
 HookOutcome SeSequencer::command(std::uint32_t kind, const std::array<std::uint32_t, 6>& a, std::uint32_t& result,
                                  Tracks* tracks, HardwareSynth* synth)
 {
-    if (kind >= 1 && kind <= 3)
+    if (kind == 2) {
+        play(a, result, tracks);
+        return HookOutcome::returned();
+    }
+    if (kind == 1 || kind == 3)
         return HookOutcome::stop(describe("Standard Kit: SE sequence player command not replaced (audio deferred)", kind, a));
     if (kind != 0) {
         result = kErrorUnknownCommand;
@@ -86,7 +93,16 @@ HookOutcome SeSequencer::attach(const std::array<std::uint32_t, 6>& a, std::uint
         result = kErrorNoSlot;
         return HookOutcome::returned();
     }
-    // 0x0A0C: MODSESQ export 6. PLACEHOLDER: MODSESQ is not modelled; its result is taken as 0.
+    // 0x0A0C: MODSESQ export 6 loads the sequence data into the player's instance.
+    if (engine_.load(player, sequences_[slot].iop) != 0) {
+        result = kErrorLoad;
+        return HookOutcome::returned();
+    }
+    SeEngine::Instance& in = engine_.instance(player); // 0x0A5C
+    in.port = player;
+    in.vol = 0x7F;
+    in.pan = 0x40;
+    in.tempo = 1000;
     players_[player] = track;                  // 0x0AE8
     tracks->setWords(track, slot, 0xA);        // 0x0AE4: SKSOUND export 11
     tracks->setFlags(track, oldFlags | 1u);    // 0x0AF0: SKSOUND export 9
@@ -95,6 +111,66 @@ HookOutcome SeSequencer::attach(const std::array<std::uint32_t, 6>& a, std::uint
     if (outcome.action != hle::HookOutcome::Action::Return) return outcome;
     result = static_cast<std::int32_t>(synthResult) < 0 ? kErrorSynth : track;
     return HookOutcome::returned();
+}
+
+void SeSequencer::play(const std::array<std::uint32_t, 6>& a, std::uint32_t& result, Tracks* tracks)
+{
+    const std::uint32_t track = a[0], sub = a[1];
+    if (!tracks || track >= tracks->count()) { // 0x0D3C
+        result = kErrorNoSlot;
+        return;
+    }
+    const std::uint32_t flags = tracks->flags(track); // SKSOUND export 10
+    if ((flags & 3) != 3) {
+        result = kErrorNotPlayable;
+        return;
+    }
+    if (tracks->entry(track).word8 != 0xA) { // SKSOUND export 15
+        result = kErrorSynth;
+        return;
+    }
+    std::uint32_t player = 0; // 0x0D8C
+    while (player < players_.size() && players_[player] != track) ++player;
+    if (player >= players_.size()) {
+        result = kErrorNoSlot;
+        return;
+    }
+    if (sub == 2) { // 0x0F08: stop
+        if (a[2] != 0xA) {
+            result = 0;
+            return;
+        }
+        if ((flags & 0x80000) == 0) {
+            result = kErrorSynth;
+            return;
+        }
+        const std::uint32_t id = a[3];
+        if (engine_.control(player, id, 0) != 0) { // export 9
+            result = kErrorStop;
+            return;
+        }
+        result = engine_.release(player, id) != 0 ? kErrorFree : 0; // export 8
+        return;
+    }
+    if (sub != 0 && sub != 7) {
+        result = kErrorUnknownCommand;
+        return;
+    }
+    if (a[2] != 0xA) { // 0x0E18
+        result = 0;
+        return;
+    }
+    const std::int32_t id = engine_.select(player, static_cast<std::uint8_t>(a[3]), static_cast<std::uint8_t>(a[4]));
+    if (id < 0) { // 0x0E6C
+        result = kErrorSynth;
+        return;
+    }
+    if (engine_.control(player, static_cast<std::uint32_t>(id), sub == 7 ? 1u : 0x101u) != 0) { // 0x0EBC
+        result = kErrorStart;
+        return;
+    }
+    tracks->setFlags(track, flags | 0x80010u); // 0x0EF8: SKSOUND export 9
+    result = static_cast<std::uint32_t>(id);
 }
 
 } // namespace p3fes::sk

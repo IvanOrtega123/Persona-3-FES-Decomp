@@ -168,14 +168,83 @@ export 16 (first free track); track in use (flags & 1) → -0xCA; slot without d
 player → -0x65; MODSESQ export 6 failing → -0x192; on success the track's flags gain bit 0 and
 SKHSYNTH export 9 is called (negative → -0x66).
 
+After a successful load SKSESQ sets the player's MODSESQ instance (0x1A0C + player × 0xA48):
+output port +0xC = the player, volume 0x7F, pan 0x40, tempo 1000.
+
+Kind 2 (0x0CFC) takes track, subcommand, then a tag that must be 0xA (otherwise the result is 0
+and nothing happens) and the subcommand's words. The track must be below SKSOUND's track count
+(-0x65), have flags & 3 == 3 (-0xC9) and SKSOUND word +8 == 0xA (export 15, -0x66); the player
+holding the track is searched (-0x65).
+
+| Subcommand | Words after the tag | Does | Result |
+|---|---|---|---|
+| 0, 7 (play) | set, sequence | MODSESQ export 7 selects (negative → -0x66); export 9 starts with mode 0x101 (sub 0: freed at its end) or 1 (sub 7) (non-zero → -0x12F); track flags \|= 0x80010 | the state id |
+| 2 (stop) | id | needs track flag 0x80000 (-0x66); export 9 mode 0 (non-zero → -0x130), export 8 frees (non-zero → -0x12E) | 0 |
+| others | | | -0x136 |
+
 | Part | Native |
 |---|---|
 | Kind 0 sequence-data table (subcommands 0, 0xA) | yes (exact) |
-| Kind 0 subcommand 5 (attach to a track) | bookkeeping yes; MODSESQ load PLACEHOLDER (assumed to succeed), player state at 0x1A0C not kept |
-| Kinds 1–3 | stop: audio deferred |
+| Kind 0 subcommand 5 (attach to a track) | yes, with MODSESQ's load |
+| Kind 2 (play, stop) | yes |
+| MODSESQ (sequencer, `se_engine`) | yes, ticked by SKSOUND's timer; its SE packets go to a sink (below) |
+| Kinds 1, 3 | stop with their arguments |
 
 **Observed boot use:** subcommand 0, slot -1, IOP 0x153240, size 0xF40 (2.12G instructions,
-right after the SKHSYNTH bank attach), then subcommand 5, track 0, slot 0.
+right after the SKHSYNTH bank attach), then subcommand 5, track 0, slot 0. Pressing Start on the
+title screen sends kind 2: track 0, play, tag 0xA, set 0, sequence 1 (COMSE.SQ).
+
+### MODSESQ: the SE sequencer (`compatibility/sk/se_engine`)
+
+The game loads `cdrom0:\LIB31\MODSESQ.IRX`; SKSESQ calls its exports 4-9. It is reimplemented
+natively from its disassembly (owner decision "3": no IOP emulation). Offsets below are its .text.
+
+**Fact: sequence data (SQ).** Chunks start with "SCEI" and a name, each word stored
+byte-reversed. Vers at the file start; Sequ at Vers +8; Sequ +0x18 is the SeSq chunk's offset
+(-1: none), +0x1C an optional "Sesg" chunk. SeSq: +0xC highest set number, +0x10 header size
+(0x10) with {u8 volume, u8 pan, u16 tempo} at +0x14, then one offset per set (relative to the
+chunk, -1: none). A set: +0 highest sequence number, +4 header size (0xC) with {volume, pan,
+tempo} at +8, then one offset per sequence. A sequence: +0 header size (0x10), +4 volume, +5 pan,
++6 tempo, +8 data length; its data follows the header. COMSE.SQ (0xF40 bytes) has 7 sets.
+
+**Fact: data.** [variable-length delta][event], repeated. A byte without bit 7 where a status is
+expected ends the sequence (no running status). Events (0x0C9C):
+
+| Status | Bytes after it | Sent to the synth |
+|---|---|---|
+| 0x9n, 0xAn | b1, b2, velocity | status, b1, b2, scaled velocity, pan (7 bytes) |
+| 0xBn | b1, b2, control, then by control (table at 0x2A80) | the bytes read; control 7's last byte is a velocity, scaled; unknown controls end the sequence |
+| 0xCn 00/01 | loop id, offset (LE16), count | nothing: jumps to sequence + offset (00: to a delta, 01: to a status); count 0 = endless, otherwise the count of jumps |
+| 0xCn 10/11/12/13/20/30/31 | 6 / 3 / 3 / 4 / 2 / 2 / varlen + 2 | the bytes read |
+| 0xCn 1F | set, sequence | C0 1F for every state of this instance playing that set and sequence |
+| 0xCn 7F | | nothing |
+| 0xFF | | nothing: the sequence ended |
+| 0x8n, 0xDn, 0xEn | | nothing: logged, the sequence stops |
+
+Velocity (0x0BB0) = velocity × instance volume × SeSq volume / 127² × set volume × sequence volume
+/ 127², at most 127. Pan (0x0C44) = 0x40 + instance pan + SeSq pan + set pan + sequence pan −
+0x100 (signed bytes), clamped to ±127.
+
+**Fact: timing.** SKSOUND's hard timer ticks every 0x1047 µs (240 Hz; `tickresolution=N` sets
+1,000,000/N). Each tick SKSESQ calls export 5, which adds interval << 7 to every playing state's
+accumulator and plays sequence ticks while it covers their length: 128,000,000 / tempo, where
+tempo is the product of the state's four tempo words, the SeSq tempo and the instance tempo, each
+step divided by 1000 (0x07F4). At tempo 1000 a sequence tick is 1 ms. The harness runs the ticks
+due by guest time at each vblank end (no more than one second of catch-up).
+
+**Fact: ids and states.** Export 7 takes the first free id after the last one chosen (one
+counter for all instances, starting so the first id is 1). A state ending with 0xFF stops
+quietly; any other end first sends C0 1F. Stopping a playing state (export 9 mode 0) sends C0 1F.
+
+**Fact: SE packets.** MODSESQ writes 0xFE, 1, a 4-byte id, then the message to the player's output
+buffer; MODHSYN reads them. The id is the state's +0x38 word, or, when -1 (always so far),
+{port, player, state id, 0xF1}.
+
+**Not modelled:** the output buffer's capacity (MODSESQ drops a packet that does not fit), the
+set-to-port table at instance +0x10 (nothing seen fills it), exports 10–14.
+
+**PLACEHOLDER:** MODHSYN, the synth that turns these packets into SPU2 voices, is not reimplemented
+yet. The sequencer runs and its packets are counted; no sound effect is heard.
 
 ## CRI ADX
 
@@ -184,6 +253,7 @@ docs/cri-adx-replacement.md.
 
 ## Tests
 
-`compatibility.sk`: the game's boot settings through module 0, scaling, error results and stops.
+`compatibility.sk`: the game's boot settings through module 0, scaling, error results and stops;
+MODSESQ on synthetic SQ data (chunk checks, ids, timing, loops, velocity and pan, kind 2).
 `compatibility.libsdr`: libsd entry validation, stored values and refusals; libsdr init, libsd
 commands, handler commands, user command dispatch, callback init/quit return values.

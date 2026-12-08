@@ -372,6 +372,8 @@ void Harness::raiseTimedInterrupts(std::uint64_t now)
         nextVblankEnd_ = 0;
         // CRI's IOP main thread ticks once per vblank end (docs/cri-adx-replacement.md).
         if (criRna_ && !iopError_) iopError_ = criRna_->vblank(guestSeconds(now));
+        // SKSOUND's 240 Hz tick runs the native SE sequencer (docs/sound-replacement.md).
+        if (skFoundation_) skFoundation_->advance(guestSeconds(now));
     }
 }
 

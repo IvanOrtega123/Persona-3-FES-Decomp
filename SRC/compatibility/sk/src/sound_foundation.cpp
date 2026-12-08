@@ -61,7 +61,9 @@ HookOutcome SoundFoundation::command(runtime::GuestMemory& m, std::uint32_t buff
                 return HookOutcome::returned();
             }
             std::string warning2;
-            sesq_.emplace(SeSequencer::maxEntryFromArgs(*args, &warning), SeSequencer::playersFromArgs(*args, &warning2));
+            sesq_.emplace(SeSequencer::maxEntryFromArgs(*args, &warning), SeSequencer::playersFromArgs(*args, &warning2),
+                          iopRam_, log_);
+            if (seSink_) sesq_->setSink(seSink_);
             if (log_ && !warning2.empty()) log_(warning2);
         }
         if (log_ && !warning.empty()) log_(warning);
@@ -75,6 +77,38 @@ HookOutcome SoundFoundation::command(runtime::GuestMemory& m, std::uint32_t buff
     std::string args;
     for (std::uint32_t off = 4; off < 0x20; off += 4) args += text(off == 4 ? " kind" : ",", m.load32(buffer + off));
     return HookOutcome::stop(text("Standard Kit: module not replaced (SKHSYNTH/SKSESQ),", module) + args);
+}
+
+std::uint32_t SoundFoundation::tickInterval()
+{
+    if (tickInterval_ == 0) {
+        tickInterval_ = kDefaultTickInterval;
+        if (moduleArgs_) {
+            if (const auto args = moduleArgs_("SKSOUND.IRX")) tickInterval_ = tickIntervalFromArgs(*args);
+        }
+    }
+    return tickInterval_;
+}
+
+void SoundFoundation::advance(double guestSeconds)
+{
+    if (!sesq_ || guestSeconds <= 0) return;
+    const std::uint32_t interval = tickInterval();
+    const auto due = static_cast<std::uint64_t>(guestSeconds * 1e6 / interval);
+    if (due <= ticks_) return;
+    // A host stall longer than a second is not replayed tick by tick.
+    const std::uint64_t maxCatchUp = 1000000u / interval + 1;
+    if (due - ticks_ > maxCatchUp) ticks_ = due - maxCatchUp;
+    while (ticks_ < due) {
+        sesq_->tick(interval);
+        ++ticks_;
+    }
+}
+
+void SoundFoundation::setSeSink(SeEngine::Sink sink)
+{
+    seSink_ = std::move(sink);
+    if (sesq_) sesq_->setSink(seSink_);
 }
 
 Tracks* SoundFoundation::trackTable()
