@@ -11,8 +11,10 @@
 // * SIGNAL: SIGLBLID.SIGID = (SIGID & ~IDMSK) | (ID & IDMSK) and CSR.SIGNAL is set. FINISH sets
 //   CSR.FINISH when drawing is complete. LABEL updates SIGLBLID.LBLID the same way.
 //
-// Primitives are drawn into local memory by the software rasteriser (gs_raster.cpp, see
-// docs/graphics-compatibility.md for what it covers) and also handed to a listener. A second SIGNAL
+// Drawing happens only on the GPU: primitives, CLUT loads and transfers go to the GsGpu backend
+// attached with setGpu() (gs_gpu.hpp; docs/graphics-compatibility.md, "GPU renderer"), which
+// owns the drawn local memory. Without a backend primitives are assembled, counted and handed to
+// the listener, but nothing is drawn. A second SIGNAL
 // while CSR.SIGNAL is still set stalls the real GS until the CPU clears it; that stall is not
 // modelled (the write is applied).
 #pragma once
@@ -84,14 +86,13 @@ public:
     [[nodiscard]] GsLocalMemory& memory() noexcept { return memory_; }
     [[nodiscard]] const GsLocalMemory& memory() const noexcept { return memory_; }
 
-    // Primitives the core assembled (the future rasteriser and the renderer consume them).
+    // Primitives the core assembled (also handed to the GPU backend).
     void setPrimitiveListener(std::function<void(const GsPrimitive&)> l) { primitiveListener_ = std::move(l); }
     [[nodiscard]] std::uint64_t primitivesAssembled() const noexcept { return primitives_; }
-    [[nodiscard]] std::uint64_t pixelsWritten() const noexcept { return pixels_; }
-    // Turns the software rasteriser off (primitives are then only handed to the listener).
-    void setRasterise(bool on) noexcept { rasterise_ = on; }
-    // Hands every draw, CLUT load, upload and local -> local copy to a GPU backend as well
-    // (gs_gpu.hpp). With the software rasteriser off, local -> host reads come from the backend.
+    // The renderer: every draw, CLUT load, upload and local -> local copy goes to it, and from then
+    // on memory() is only a copy that the backend refreshes (download) for local -> host reads and
+    // for whoever reads it back. Without a backend, transfers are applied to memory() directly
+    // (transfer tests, tools) and draws are dropped.
     void setGpu(GsGpu* gpu) noexcept { gpu_ = gpu; }
 
     // First behaviour met that is not implemented (unknown register, reserved PRIM, mixed-depth
@@ -115,14 +116,14 @@ public:
     [[nodiscard]] const std::map<std::uint64_t, UploadTarget>& uploadTargets() const noexcept { return uploads_; }
 
     // Primitives drawn, grouped by what they draw into and from (diagnostics: which buffers a
-    // frame is built in). Pixels counts the fragments that reached the frame buffer.
+    // frame is built in).
     struct DrawGroup {
         PrimType type = PrimType::Point;
         bool textured = false, blended = false;
         std::uint32_t fbp = 0, fbw = 0; // FRAME.FBP in blocks (x32), FBW
         std::uint32_t fpsm = 0;         // FRAME.PSM field
         std::uint32_t tbp = 0, tbw = 0, tpsm = 0; // TEX0 when textured
-        std::uint64_t primitives = 0, pixels = 0;
+        std::uint64_t primitives = 0;
     };
     [[nodiscard]] const std::map<std::uint64_t, DrawGroup>& drawGroups() const noexcept { return draws_; }
 
@@ -143,27 +144,18 @@ private:
     void localToHost();
     void queueVertex(std::uint64_t xyz, bool fog, bool kick);
     void note(std::string what);
-    void noteDraw(const GsPrimitive& p, std::uint64_t pixels);
+    void noteDraw(const GsPrimitive& p);
     // gs_gpu.cpp
     void gpuDraw(const GsPrimitive& p);
     void flushGpuUpload();
     [[nodiscard]] std::uint16_t attributes() const noexcept;
-    // gs_raster.cpp
     void loadClut(std::uint64_t tex0);
-    void rasterise(const GsPrimitive& p);
-    struct Fragment;
-    struct DrawState;
-    void drawFragment(const DrawState& st, const Fragment& f);
-    [[nodiscard]] std::uint32_t sampleTexture(const DrawState& st, std::int32_t u, std::int32_t v) const;
 
     GsPrivileged* privileged_;
     GsLocalMemory memory_;
     std::array<std::uint64_t, gsreg::kCount> regs_{};
-    // CLUT buffer (entries as stored in memory: 32-bit or 16-bit values) and CBP0/CBP1.
-    std::array<std::uint32_t, 512> clut_{};
+    // CBP0/CBP1 of the TEX0 CLD rules (the CLUT buffer itself lives in the GPU backend).
     std::uint32_t cbp0_ = 0, cbp1_ = 0;
-    bool rasterise_ = true;
-    std::uint64_t pixels_ = 0;
     Transfer xfer_;
     std::deque<std::uint64_t> hostOut_;
     std::array<GsVertex, 3> queue_{};

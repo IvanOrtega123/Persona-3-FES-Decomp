@@ -55,7 +55,8 @@ entries with retired counts, MMIO first accesses, tty, final register dump, last
 `boot-run.json` and a `--gs-dump` at 1.4 G are identical between the two apart from wall time.
 The same holds for a 6 G run (to the Atlus logo, `--gs-dump` at 5.9 G): reference 204 s, fast
 43 s. In the movie phase (12 G) the interpreter is no longer the main cost: the software GS
-rasteriser takes about 70 % of the wall time, the fast interpreter about 15 %.
+rasteriser takes about 70 % of the wall time, the fast interpreter about 15 %. (The software
+rasteriser has since been replaced by the GPU renderer, see graphics-compatibility.md.)
 
 ## Assumptions (recorded, not verified)
 

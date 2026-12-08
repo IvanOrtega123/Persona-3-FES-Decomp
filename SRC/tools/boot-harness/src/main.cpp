@@ -5,7 +5,7 @@
 //             [--cycles-per-vblank <n>] [--argv0 <path>] [--disc <extracted disc dir>]
 //             [--bindings sles55354] [--memcard <folder>] [--peek <addr>:<bytes>]...
 //             [--gs-dump <instructions>]... [--audio-out <wav>] [--audio-live] [--window]
-//             [--gpu | --gpu-only] [--reference-interpreter] [--quiet]
+//             [--reference-interpreter] [--quiet]
 //
 // --peek (repeatable) writes the guest memory range as 32-bit words to the run log at the stop.
 // --gs-dump <instructions> (repeatable) writes <out>/gs-<n>/: gsmem.bin (4 MB GS local memory),
@@ -15,10 +15,8 @@
 // --audio-live also plays it on the default audio device (docs/audio-output.md).
 // --window shows the merged GS display picture in a Direct3D 11 window at every vblank
 // (docs/graphics-compatibility.md, "Live window"); closing the window stops the run.
-// --gpu also draws every GS primitive on the GPU (Direct3D 11) and, at each --gs-dump, counts the
-// 32-bit words of GS memory where it differs from the software rasteriser and writes
-// gpu-frame.bmp; the window then shows the GPU's picture. --gpu-only turns the software
-// rasteriser off (docs/graphics-compatibility.md, "GPU renderer").
+// GS drawing happens on the GPU (Direct3D 11, docs/graphics-compatibility.md, "GPU renderer");
+// the window and --gs-dump read the GPU's local memory back. The run refuses to start without it.
 // --reference-interpreter runs every instruction through Interpreter::step() instead of the fast
 // interpreter's slices (docs/interpreter.md, "Fast interpreter"); both give the same run.
 //
@@ -179,7 +177,6 @@ struct Options {
     std::filesystem::path audioOut; // --audio-out: WAV capture of everything the port plays
     bool audioLive = false;         // --audio-live: also play it on the default audio device
     bool window = false;            // --window: show the GS display picture live
-    int gpu = 0;                    // 1 --gpu (GPU next to the software rasteriser), 2 --gpu-only
     bool referenceInterpreter = false; // --reference-interpreter: one Interpreter::step() per loop
 };
 
@@ -268,11 +265,9 @@ private:
     std::unique_ptr<render::FramePresenter> presenter_;
     bool windowClosed_ = false;
     void presentFrame();
-    // GPU renderer (--gpu / --gpu-only) and the memory it is read back into.
+    // The GS renderer; gsCore_->memory() is its local memory as last read back.
     std::unique_ptr<graphics::GsGpu> gpu_;
-    std::unique_ptr<graphics::GsLocalMemory> gpuMem_;
     std::string gpuAdapter_;
-    std::uint64_t gpuDiffWords_ = 0, gpuCompares_ = 0;
     const graphics::GsLocalMemory& gpuReadback();
     std::unique_ptr<sofdec::MwPlayer> sofdec_;
     std::shared_ptr<cri::DtxServer> criDtx_;
@@ -500,21 +495,19 @@ int Harness::run()
         log("graphics: no live window backend on this platform");
 #endif
     }
-    if (opt_.gpu) {
+    {
 #ifdef _WIN32
         std::string why;
         platform::D3d11GsInfo info;
         gpu_ = platform::openD3d11Gs(false, &why, &info);
         if (!gpu_) throw std::runtime_error("no GPU renderer: " + why);
         gpuAdapter_ = info.adapter + (info.rasterizerOrdered ? "" : " (no rasterizer-ordered views: one draw per primitive)") +
-                      (info.exactDivision ? "" : " (no double division: may differ from the software rasteriser)");
+                      (info.exactDivision ? "" : " (no double division: edges and texel picks may differ by an ulp)");
         gpu_->uploadAll(gsCore_->memory());
         gsCore_->setGpu(gpu_.get());
-        if (opt_.gpu == 2) gsCore_->setRasterise(false);
-        else gpuMem_ = std::make_unique<graphics::GsLocalMemory>();
-        log("graphics: GPU renderer on " + gpuAdapter_ + (opt_.gpu == 2 ? ", software rasteriser off" : ""));
+        log("graphics: GPU renderer on " + gpuAdapter_);
 #else
-        throw std::runtime_error("--gpu: no GPU renderer backend on this platform");
+        throw std::runtime_error("no GPU renderer backend on this platform");
 #endif
     }
     if (opt_.audioLive) {
@@ -732,20 +725,18 @@ int Harness::run()
     return 0;
 }
 
-// The GPU's local memory, read back: into the core's own memory with --gpu-only (the software
-// rasteriser is off, so the GPU holds the drawn pixels), else into a separate copy.
+// The GPU's local memory, read back into the core's copy.
 const graphics::GsLocalMemory& Harness::gpuReadback()
 {
-    graphics::GsLocalMemory& into = gpuMem_ ? *gpuMem_ : gsCore_->memory();
-    gpu_->download(into);
-    return into;
+    gpu_->download(gsCore_->memory());
+    return gsCore_->memory();
 }
 
 void Harness::presentFrame()
 {
     std::uint64_t regs[15];
     for (unsigned r = 0; r < 15; ++r) regs[r] = gs_->display(r);
-    const auto frame = graphics::composeDisplay(gpu_ ? gpuReadback() : gsCore_->memory(), regs);
+    const auto frame = graphics::composeDisplay(gpuReadback(), regs);
     if (!presenter_->present(frame.width, frame.height, frame.rgba)) windowClosed_ = true;
 }
 
@@ -753,26 +744,7 @@ void Harness::dumpGs()
 {
     const auto dir = opt_.out / ("gs-" + std::to_string(cpu_.retired));
     std::filesystem::create_directories(dir);
-    std::string gpuNote;
-    if (gpu_) {
-        const graphics::GsLocalMemory& g = gpuReadback();
-        if (gpuMem_) { // --gpu: compare with the software rasteriser
-            std::uint64_t diff = 0;
-            for (std::uint32_t i = 0; i < graphics::kGsMemoryBytes / 4u; ++i) diff += g.word(i) != gsCore_->memory().word(i);
-            gpuDiffWords_ = diff;
-            ++gpuCompares_;
-            gpuNote = ", GPU differs from software in " + std::to_string(diff) + " words";
-            std::uint64_t regs[15];
-            for (unsigned r = 0; r < 15; ++r) regs[r] = gs_->display(r);
-            const auto frame = graphics::composeDisplay(g, regs);
-            if (frame.width != 0) {
-                const auto bmp = graphics::encodeBmp(frame);
-                std::ofstream(dir / "gpu-frame.bmp", std::ios::binary)
-                    .write(reinterpret_cast<const char*>(bmp.data()), static_cast<std::streamsize>(bmp.size()));
-                gpuNote += ", gpu-frame.bmp";
-            }
-        }
-    }
+    gpuReadback();
     const auto& words = gsCore_->memory().words();
     std::ofstream(dir / "gsmem.bin", std::ios::binary)
         .write(reinterpret_cast<const char*>(words.data()), static_cast<std::streamsize>(words.size() * 4u));
@@ -828,14 +800,13 @@ void Harness::dumpGs()
         }
         for (const auto& [key, g] : gsCore_->drawGroups()) {
             std::snprintf(line, sizeof line,
-                          "prim %u tme %d abe %d fbp 0x%04X fbw %u fpsm 0x%02X tbp 0x%04X tbw %u tpsm 0x%02X: %llu prims, %llu px\n",
+                          "prim %u tme %d abe %d fbp 0x%04X fbw %u fpsm 0x%02X tbp 0x%04X tbw %u tpsm 0x%02X: %llu prims\n",
                           static_cast<unsigned>(g.type), g.textured ? 1 : 0, g.blended ? 1 : 0, g.fbp, g.fbw, g.fpsm,
-                          g.tbp, g.tbw, g.tpsm, static_cast<unsigned long long>(g.primitives),
-                          static_cast<unsigned long long>(g.pixels));
+                          g.tbp, g.tbw, g.tpsm, static_cast<unsigned long long>(g.primitives));
             t << line;
         }
     }
-    log("gs dump at " + std::to_string(cpu_.retired) + ": " + dir.string() + ":" + list + " draws.txt" + gpuNote);
+    log("gs dump at " + std::to_string(cpu_.retired) + ": " + dir.string() + ":" + list + " draws.txt");
 }
 
 void Harness::writeReport(const std::string& stopReason, const std::string& stopDetail)
@@ -973,12 +944,7 @@ void Harness::writeReport(const std::string& stopReason, const std::string& stop
     if (gpu_) {
         w.key("gpu_renderer").beginObject();
         w.key("adapter").value(gpuAdapter_);
-        w.key("software_rasteriser").value(opt_.gpu == 1);
         w.key("draw_calls").value(gpu_->drawCalls());
-        if (gpuMem_) {
-            w.key("compared_dumps").value(gpuCompares_);
-            w.key("differing_words_last_dump").value(gpuDiffWords_);
-        }
         w.endObject();
     }
     if (vif1_->vu1().unsupported()) w.key("vu1_unsupported").value(*vif1_->vu1().unsupported());
@@ -1021,8 +987,6 @@ int main(int argc, char** argv)
             else if (a == "--audio-out") o.audioOut = next();
             else if (a == "--audio-live") o.audioLive = true;
             else if (a == "--window") o.window = true;
-            else if (a == "--gpu") o.gpu = 1;
-            else if (a == "--gpu-only") o.gpu = 2;
             else if (a == "--reference-interpreter") o.referenceInterpreter = true;
             else if (a == "--quiet") o.quiet = true;
             else if (a == "--gs-dump") {
@@ -1042,7 +1006,7 @@ int main(int argc, char** argv)
         return h.run();
     } catch (const std::exception& e) {
         std::cerr << "error: " << e.what() << "\nusage: p3fes-run <elf> [--symbols <file>] [--max <n>] [--out <dir>] "
-                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--peek <addr>:<bytes>] [--gs-dump <instructions>] [--audio-out <wav>] [--audio-live] [--window] [--gpu | --gpu-only] [--reference-interpreter] [--quiet]\n";
+                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--peek <addr>:<bytes>] [--gs-dump <instructions>] [--audio-out <wav>] [--audio-live] [--window] [--reference-interpreter] [--quiet]\n";
         return 1;
     }
 }

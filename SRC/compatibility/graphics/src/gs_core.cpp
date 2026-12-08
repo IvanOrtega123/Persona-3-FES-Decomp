@@ -100,7 +100,7 @@ void GsCore::note(std::string what)
     if (!unsupported_) unsupported_ = std::move(what);
 }
 
-void GsCore::noteDraw(const GsPrimitive& p, std::uint64_t pixels)
+void GsCore::noteDraw(const GsPrimitive& p)
 {
     const unsigned ctx = (p.attributes >> 9) & 1u;
     const std::uint64_t frame = regs_[gsreg::Frame_1 + ctx], tex0 = regs_[gsreg::Tex0_1 + ctx];
@@ -123,7 +123,6 @@ void GsCore::noteDraw(const GsPrimitive& p, std::uint64_t pixels)
                               (std::uint64_t{g.tpsm} << 46);
     auto [it, inserted] = draws_.try_emplace(key, g);
     ++it->second.primitives;
-    it->second.pixels += pixels;
 }
 
 std::uint16_t GsCore::attributes() const noexcept
@@ -194,13 +193,11 @@ void GsCore::queueVertex(std::uint64_t xyz, bool fog, bool kick)
         p.vertices = queue_;
         p.vertexCount = need;
         ++primitives_;
-        const std::uint64_t before = pixels_;
-        if (rasterise_) rasterise(p);
         if (gpu_) {
             flushGpuUpload(); // pixels of a transfer still in progress come first
             gpuDraw(p);
         }
-        noteDraw(p, pixels_ - before);
+        noteDraw(p);
         if (primitiveListener_) primitiveListener_(p);
     }
     switch (type) {
@@ -272,9 +269,11 @@ void GsCore::hostWrite(std::uint64_t data)
         xfer_.pending |= ((data >> (n * 4u)) & 0xFu) << xfer_.pendingBits;
         xfer_.pendingBits += 4;
         if (xfer_.pendingBits < bpp) continue;
-        memory_.writePixel(xfer_.psm, xfer_.bp, xfer_.bw, xfer_.x0 + xfer_.x, xfer_.y0 + xfer_.y,
-                           static_cast<std::uint32_t>(xfer_.pending));
-        if (gpu_) xferPixels_.push_back(static_cast<std::uint32_t>(xfer_.pending));
+        if (gpu_)
+            xferPixels_.push_back(static_cast<std::uint32_t>(xfer_.pending));
+        else
+            memory_.writePixel(xfer_.psm, xfer_.bp, xfer_.bw, xfer_.x0 + xfer_.x, xfer_.y0 + xfer_.y,
+                               static_cast<std::uint32_t>(xfer_.pending));
         xfer_.pending = 0;
         xfer_.pendingBits = 0;
         if (++xfer_.x == xfer_.w) {
@@ -297,7 +296,7 @@ void GsCore::localToHost()
     const std::uint32_t sx = bits(pos, 0, 11), sy = bits(pos, 16, 11);
     const std::uint32_t w = bits(size, 0, 12), h = bits(size, 32, 12);
     const unsigned bpp = transferBits(*psm);
-    if (gpu_ && !rasterise_) gpu_->download(memory_); // the backend holds the drawn pixels
+    if (gpu_) gpu_->download(memory_); // the backend holds the drawn pixels
     std::uint64_t word = 0;
     unsigned filled = 0;
     for (std::uint32_t y = 0; y < h; ++y) {
@@ -346,7 +345,10 @@ void GsCore::localToLocal()
     const std::uint32_t dx = bits(pos, 32, 11), dy = bits(pos, 48, 11);
     const std::uint32_t dir = bits(pos, 59, 2);
     const std::uint32_t w = bits(size, 0, 12), h = bits(size, 32, 12);
-    if (gpu_) gpu_->copy(blt, pos, size);
+    if (gpu_) {
+        gpu_->copy(blt, pos, size);
+        return;
+    }
     // DIR: bit 0 runs bottom to top, bit 1 right to left (matters only when the areas overlap).
     for (std::uint32_t j = 0; j < h; ++j) {
         const std::uint32_t y = (dir & 1u) ? h - 1u - j : j;
@@ -355,6 +357,32 @@ void GsCore::localToLocal()
             memory_.writePixel(*dpsm, dbp, dbw, dx + x, dy + y, memory_.readPixel(*spsm, sbp, sbw, sx + x, sy + y));
         }
     }
+}
+
+// TEX0 CLD (GS User's Manual ch. 3, "CLUT buffer"): whether this TEX0 write loads the CLUT, and
+// CBP0/CBP1 for the compare modes. The load itself (CSM1 layout, CSA) is the backend's.
+void GsCore::loadClut(std::uint64_t tex0)
+{
+    const std::uint32_t cld = bits(tex0, 61, 3), cbp = bits(tex0, 37, 14);
+    bool load = false;
+    switch (cld) {
+    case 1: load = true; break;
+    case 2: load = true; cbp0_ = cbp; break;
+    case 3: load = true; cbp1_ = cbp; break;
+    case 4: load = cbp != cbp0_; cbp0_ = cbp; break;
+    case 5: load = cbp != cbp1_; cbp1_ = cbp; break;
+    default: break;
+    }
+    if (!load) return;
+    const auto tpsm = psmFromField(bits(tex0, 20, 6));
+    const auto cpsm = psmFromField(bits(tex0, 51, 4));
+    if (!tpsm || !cpsm) return;
+    if (bits(tex0, 55, 1)) {
+        note("CLUT storage mode CSM2 (TEXCLUT) is not implemented");
+        return;
+    }
+    const bool t8 = *tpsm == Psm::T8 || *tpsm == Psm::T8H;
+    if (gpu_) gpu_->loadClut(*cpsm, cbp, t8, bits(tex0, 56, 5));
 }
 
 } // namespace p3fes::graphics
