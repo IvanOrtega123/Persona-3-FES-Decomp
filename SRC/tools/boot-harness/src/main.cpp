@@ -214,6 +214,7 @@ struct Options {
     bool referenceInterpreter = false; // --reference-interpreter: one Interpreter::step() per loop
     hle::NativeMode decomp = hle::NativeMode::Off; // --decomp: readable C++ game functions
     hle::VerifyPolicy decompVerify;                // --decomp-verify-*: which calls verify mode compares
+    std::filesystem::path profile;                 // --profile: sampled guest instructions per PC, as CSV
 };
 
 struct MmioKey {
@@ -264,6 +265,11 @@ private:
     symbols::SymbolTable symbols_;
     std::unordered_set<std::uint32_t> functionStarts_;
     std::unordered_set<std::uint32_t> entered_;
+    // --profile: sampled guest time per PC. Slices are cut to kProfileStride instructions and each
+    // slice's instructions are counted at the PC where it ends (a sample every ~1,000 instructions).
+    static constexpr std::uint64_t kProfileStride = 1009;
+    std::unordered_map<std::uint32_t, std::pair<std::uint64_t, std::uint64_t>> profile_;
+    void writeProfile();
     std::vector<std::pair<std::uint32_t, std::uint64_t>> firstEntries_;
     std::map<MmioKey, MmioStat> mmio_;
     std::array<std::uint32_t, 64> ring_{};
@@ -825,7 +831,15 @@ int Harness::run()
             }
         }
         ++slices_;
-        const auto r = opt_.referenceInterpreter ? in.step() : fast.run(instructionsToNextEvent(cpu_.retired)).result;
+        const std::uint64_t sliceStart = cpu_.retired;
+        std::uint64_t sliceLimit = instructionsToNextEvent(cpu_.retired);
+        if (!opt_.profile.empty()) sliceLimit = std::min(sliceLimit, kProfileStride);
+        const auto r = opt_.referenceInterpreter ? in.step() : fast.run(sliceLimit).result;
+        if (!opt_.profile.empty() && cpu_.retired != sliceStart) {
+            auto& p = profile_[cpu_.pc];
+            p.first += cpu_.retired - sliceStart;
+            ++p.second;
+        }
         if (r.ok()) continue;
         if (r.reason == interp::StopReason::Exception && r.exception == ee::ExcCode::Sys) {
             const auto k = kernel_->syscall(cpu_, false);
@@ -890,7 +904,21 @@ int Harness::run()
     }
     log(ee::formatState(cpu_));
     writeReport(stopReason, stopDetail);
+    if (!opt_.profile.empty()) writeProfile();
     return 0;
+}
+
+// --profile: one line per sampled PC: pc, instructions (those of the slices that ended there),
+// samples. Instructions run inside native replacements' guest calls and in nested runs (interrupt
+// handlers, kernel callbacks) are not counted.
+void Harness::writeProfile()
+{
+    std::vector<std::pair<std::uint32_t, std::pair<std::uint64_t, std::uint64_t>>> rows(profile_.begin(), profile_.end());
+    std::sort(rows.begin(), rows.end());
+    std::ofstream f(opt_.profile);
+    f << "pc,instructions,samples\n";
+    for (const auto& [pc, v] : rows) f << hex32(pc) << ',' << v.first << ',' << v.second << '\n';
+    log("profile: " + std::to_string(rows.size()) + " sampled PCs written to " + opt_.profile.string());
 }
 
 // The GPU's local memory, read back into the core's copy.
@@ -1227,6 +1255,7 @@ int main(int argc, char** argv)
             else if (a == "--pad-script") o.padScript = next();
             else if (a == "--reference-interpreter") o.referenceInterpreter = true;
             else if (a == "--quiet") o.quiet = true;
+            else if (a == "--profile") o.profile = next();
             else if (a == "--decomp") {
                 const std::string m = next();
                 if (m == "native") o.decomp = hle::NativeMode::Native;
@@ -1254,7 +1283,7 @@ int main(int argc, char** argv)
         return h.run();
     } catch (const std::exception& e) {
         std::cerr << "error: " << e.what() << "\nusage: p3fes-run <elf> [--symbols <file>] [--max <n>] [--out <dir>] "
-                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--peek <addr>:<bytes>] [--gs-dump <instructions>] [--audio-out <wav>] [--audio-live] [--window] [--no-pace] [--pad-script <file>] [--reference-interpreter] [--quiet] [--decomp native|verify] [--decomp-verify-first <n>] [--decomp-verify-every <n>] [--decomp-stop-on-mismatch]\n";
+                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--peek <addr>:<bytes>] [--gs-dump <instructions>] [--audio-out <wav>] [--audio-live] [--window] [--no-pace] [--pad-script <file>] [--reference-interpreter] [--quiet] [--decomp native|verify] [--decomp-verify-first <n>] [--decomp-verify-every <n>] [--decomp-stop-on-mismatch] [--profile <csv>]\n";
         return 1;
     }
 }

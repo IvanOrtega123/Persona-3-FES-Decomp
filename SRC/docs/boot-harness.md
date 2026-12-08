@@ -11,12 +11,17 @@ p3fes-run <elf> [--symbols <symbol_addrs.txt>] [--max <instructions>] [--out <di
           [--bindings sles55354] [--memcard <folder>] [--peek <addr>:<bytes>]...
           [--reference-interpreter] [--quiet]
           [--decomp native|verify] [--decomp-verify-first <n>] [--decomp-verify-every <n>]
-          [--decomp-stop-on-mismatch]
+          [--decomp-stop-on-mismatch] [--profile <csv>]
 ```
 
 * `--decomp` (needs `--bindings sles55354`): binds the game functions rewritten as readable C++.
   `native` runs them instead of the original code; `verify` compares sampled calls with the
   original and keeps the original's result ([native-game-code.md](native-game-code.md)).
+* `--profile <csv>`: samples where guest time goes. Slices are cut to 1,009 instructions and each
+  slice's instructions are counted at the PC where it ends; the CSV lists `pc,instructions,samples`.
+  Code run in nested runs (interrupt handlers, kernel callbacks) and inside native replacements is
+  not counted. It does not change what the guest does (the New Game peeks are identical); the run
+  takes about 25% longer.
 * `--peek` (repeatable): at the stop, the guest memory range is written to the log as 32-bit
   words (`peek 0x...: ...`). For investigating a stall without a debugger.
 
