@@ -5,7 +5,7 @@
 //             [--cycles-per-vblank <n>] [--argv0 <path>] [--disc <extracted disc dir>]
 //             [--bindings sles55354] [--memcard <folder>] [--peek <addr>:<bytes>]...
 //             [--gs-dump <instructions>]... [--audio-out <wav>] [--audio-live] [--window]
-//             [--reference-interpreter] [--quiet]
+//             [--no-pace] [--pad-script <file>] [--reference-interpreter] [--quiet]
 //
 // --peek (repeatable) writes the guest memory range as 32-bit words to the run log at the stop.
 // --gs-dump <instructions> (repeatable) writes <out>/gs-<n>/: gsmem.bin (4 MB GS local memory),
@@ -14,7 +14,10 @@
 // --audio-out writes everything the port plays (48 kHz stereo, in guest time) to a WAV file;
 // --audio-live also plays it on the default audio device (docs/audio-output.md).
 // --window shows the merged GS display picture in a Direct3D 11 window at every vblank
-// (docs/graphics-compatibility.md, "Live window"); closing the window stops the run.
+// (docs/graphics-compatibility.md, "Live window"); closing the window stops the run. With the
+// window open, the controller and keyboard drive the DualShock 2 in port 0 (docs/input.md) and
+// the run is held to real time (50 vblanks per second) unless --no-pace is given.
+// --pad-script <file> presses DualShock 2 buttons at given vblanks, for repeatable runs (docs/input.md).
 // GS drawing happens on the GPU (Direct3D 11, docs/graphics-compatibility.md, "GPU renderer");
 // the window and --gs-dump read the GPU's local memory back. The run refuses to start without it.
 // --reference-interpreter runs every instruction through Interpreter::step() instead of the fast
@@ -33,6 +36,8 @@
 #include "p3fes/hle/function_hooks.hpp"
 #include "p3fes/interp/fast_interpreter.hpp"
 #include "p3fes/interp/interpreter.hpp"
+#include "p3fes/input/dualshock2.hpp"
+#include "p3fes/input/pad_script.hpp"
 #include "p3fes/iop/pad.hpp"
 #include "p3fes/iop/servers.hpp"
 #include "p3fes/iop/sif.hpp"
@@ -42,6 +47,7 @@
 #ifdef _WIN32
 #include "p3fes/platform/d3d11_gs.hpp"
 #include "p3fes/platform/d3d11_presenter.hpp"
+#include "p3fes/platform/windows_input.hpp"
 #include "p3fes/platform/wasapi_output.hpp"
 #endif
 #include "p3fes/render/presenter.hpp"
@@ -78,6 +84,7 @@
 #include <iostream>
 #include <map>
 #include <string>
+#include <thread>
 #include <tuple>
 #include <unordered_set>
 #include <vector>
@@ -177,6 +184,8 @@ struct Options {
     std::filesystem::path audioOut; // --audio-out: WAV capture of everything the port plays
     bool audioLive = false;         // --audio-live: also play it on the default audio device
     bool window = false;            // --window: show the GS display picture live
+    bool noPace = false;            // --no-pace: let a windowed run go faster than real time
+    std::filesystem::path padScript; // --pad-script: scripted DualShock 2 presses by vblank
     bool referenceInterpreter = false; // --reference-interpreter: one Interpreter::step() per loop
 };
 
@@ -265,6 +274,16 @@ private:
     std::unique_ptr<render::FramePresenter> presenter_;
     bool windowClosed_ = false;
     void presentFrame();
+    // Controller (docs/input.md): live host input with the window, and/or a pad script.
+    std::unique_ptr<input::InputSource> input_;
+    std::optional<input::PadScript> padScript_;
+    std::uint16_t padButtons_ = 0; // last buttons sent to the pad manager
+    std::uint64_t padChanges_ = 0; // times they changed
+    void updatePad();
+    // Real-time pacing of a windowed run: vblank n is not presented before paceStart_ + n / 50 s.
+    std::optional<std::chrono::steady_clock::time_point> paceStart_;
+    std::uint64_t paceVblanks_ = 0;
+    void pace();
     // The GS renderer; gsCore_->memory() is its local memory as last read back.
     std::unique_ptr<graphics::GsGpu> gpu_;
     std::string gpuAdapter_;
@@ -316,7 +335,11 @@ void Harness::raiseTimedInterrupts(std::uint64_t now)
         kernel_->intc().raise(kernel::IntcVblankStart);
         if (gs_) gs_->vblankStart(); // CSR VSINT and the interlaced FIELD bit
         if (presenter_) presentFrame();
-        if (pad_) pad_->vblank(memory_); // the IOP pad manager refreshes the pad areas once per frame
+        if (presenter_ && paceStart_) pace();
+        if (pad_) {
+            updatePad();
+            pad_->vblank(memory_); // the IOP pad manager refreshes the pad areas once per frame
+        }
         if (mixer_) mixer_->advanceTo(guestSeconds(nextVblankStart_));
         nextVblankEnd_ = nextVblankStart_ + opt_.cyclesPerVblank / 13; // placeholder blanking length
         nextVblankStart_ += opt_.cyclesPerVblank;
@@ -486,11 +509,26 @@ int Harness::run()
         if (!wav_->ok()) throw std::runtime_error("cannot write " + opt_.audioOut.string());
         mixer_->addSink([this](std::span<const std::int16_t> s) { wav_->write(s); });
     }
+    if (!opt_.padScript.empty()) {
+        std::ifstream f(opt_.padScript, std::ios::binary);
+        if (!f) throw std::runtime_error("cannot read " + opt_.padScript.string());
+        const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        padScript_.emplace();
+        std::string why;
+        if (!padScript_->parse(text, &why)) throw std::runtime_error(opt_.padScript.string() + ": " + why);
+        log("input: pad script " + opt_.padScript.string() + ", " + std::to_string(padScript_->presses().size()) +
+            " press(es)");
+    }
     if (opt_.window) {
 #ifdef _WIN32
         std::string why;
         presenter_ = platform::openD3d11Window("P3FES Native (p3fes-run)", 960, 720, &why);
         if (!presenter_) log("graphics: no live window: " + why);
+        else {
+            input_ = platform::openWindowsInput();
+            log(std::string("input: ") + input_->describe() + " (docs/input.md for the layout)");
+            if (!opt_.noPace) paceStart_ = std::chrono::steady_clock::now();
+        }
 #else
         log("graphics: no live window backend on this platform");
 #endif
@@ -732,6 +770,51 @@ const graphics::GsLocalMemory& Harness::gpuReadback()
     return gsCore_->memory();
 }
 
+// Builds this frame's DualShock 2 state from the pad script and the live input and hands it to
+// the IOP pad manager, which writes it into the game's pad area at this vblank.
+void Harness::updatePad()
+{
+    input::Ds2Report r;
+    if (input_) r = input::mapToDualShock2(input_->poll());
+    if (padScript_) {
+        r.buttons |= padScript_->buttonsAt(vblanks_);
+        input::fillPressureFromButtons(r);
+    }
+    iop::PadInput in;
+    in.buttons = r.buttons;
+    in.leftX = r.leftX;
+    in.leftY = r.leftY;
+    in.rightX = r.rightX;
+    in.rightY = r.rightY;
+    in.pressure = r.pressure;
+    pad_->setInput(in);
+    if (r.buttons != padButtons_) {
+        ++padChanges_;
+        char buf[64];
+        std::snprintf(buf, sizeof buf, "pad: buttons 0x%04X at vblank %llu", r.buttons,
+                      static_cast<unsigned long long>(vblanks_));
+        if (padChanges_ <= 10000) log(buf);
+        padButtons_ = r.buttons;
+    }
+}
+
+// Holds a windowed run to the guest's vblank rate so the game plays at its own speed. It never
+// runs ahead of real time; when the host falls behind it restarts the schedule instead of
+// rushing to catch up.
+void Harness::pace()
+{
+    using clock = std::chrono::steady_clock;
+    ++paceVblanks_;
+    const double seconds = static_cast<double>(paceVblanks_) * static_cast<double>(opt_.cyclesPerVblank) / 294'912'000.0;
+    const auto due = *paceStart_ + std::chrono::duration_cast<clock::duration>(std::chrono::duration<double>(seconds));
+    const auto now = clock::now();
+    if (now < due) std::this_thread::sleep_until(due);
+    else if (now - due > std::chrono::milliseconds(100)) {
+        paceStart_ = now;
+        paceVblanks_ = 0;
+    }
+}
+
 void Harness::presentFrame()
 {
     std::uint64_t regs[15];
@@ -918,6 +1001,11 @@ void Harness::writeReport(const std::string& stopReason, const std::string& stop
         w.endObject();
     }
     // Graphics path: what reached the GIF/GS and what was not carried out.
+    w.key("input").beginObject();
+    w.key("live").value(input_ ? std::string(input_->describe()) : std::string("none"));
+    w.key("pad_script").value(opt_.padScript.string());
+    w.key("button_changes").value(padChanges_);
+    w.endObject();
     w.key("graphics").beginObject();
     w.key("dma_channels").beginArray();
     for (const auto& c : dmaChannels_) {
@@ -987,6 +1075,8 @@ int main(int argc, char** argv)
             else if (a == "--audio-out") o.audioOut = next();
             else if (a == "--audio-live") o.audioLive = true;
             else if (a == "--window") o.window = true;
+            else if (a == "--no-pace") o.noPace = true;
+            else if (a == "--pad-script") o.padScript = next();
             else if (a == "--reference-interpreter") o.referenceInterpreter = true;
             else if (a == "--quiet") o.quiet = true;
             else if (a == "--gs-dump") {
@@ -1006,7 +1096,7 @@ int main(int argc, char** argv)
         return h.run();
     } catch (const std::exception& e) {
         std::cerr << "error: " << e.what() << "\nusage: p3fes-run <elf> [--symbols <file>] [--max <n>] [--out <dir>] "
-                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--peek <addr>:<bytes>] [--gs-dump <instructions>] [--audio-out <wav>] [--audio-live] [--window] [--reference-interpreter] [--quiet]\n";
+                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--peek <addr>:<bytes>] [--gs-dump <instructions>] [--audio-out <wav>] [--audio-live] [--window] [--no-pace] [--pad-script <file>] [--reference-interpreter] [--quiet]\n";
         return 1;
     }
 }

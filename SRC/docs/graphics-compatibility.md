@@ -239,6 +239,8 @@ with Direct3D 11 (a dynamic RGBA texture on a full-screen triangle, bilinear sca
 letterboxed, no vsync so the emulation is not paced by the display). At every vblank start
 `p3fes-run` reads the GPU renderer's memory back, composes both read circuits
 (`composeDisplay`) and presents it; closing the window stops the run ("window closed").
+The window also takes controller and keyboard input and paces the run to real time
+(docs/input.md).
 
 **Measured (2026-12-07, boot to 3.5G):** 592 frames presented for 593 vblanks in 158 s, the same
 time as without the window (about 3.7 frames per second: the EE interpreter is the bottleneck).
