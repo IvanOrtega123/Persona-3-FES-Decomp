@@ -250,13 +250,23 @@ tags, 87,991 primitives. No GS, GIF or VU1 unsupported behaviour was reported.
 `platform::openD3d11Window` (platform/windows/graphics) opens a Win32 window and draws the picture
 with Direct3D 11 (a dynamic RGBA texture on a full-screen triangle, bilinear scaling, 4:3
 letterboxed, no vsync so the emulation is not paced by the display). At every vblank start
-`p3fes-run` reads the GPU renderer's memory back, composes both read circuits
-(`composeDisplay`) and presents it; closing the window stops the run ("window closed").
+`p3fes-run` reads back from the GPU only the blocks the two read circuits show
+(`displayBlocks`, `GsGpu::downloadBlocks`), composes them (`composeDisplay`) and presents the
+picture; closing the window stops the run ("window closed").
 The window also takes controller and keyboard input and paces the run to real time
 (docs/input.md).
 
 **Measured (2026-12-07, boot to 3.5G):** 592 frames presented for 593 vblanks in 158 s, the same
 time as without the window (about 3.7 frames per second: the EE interpreter is the bottleneck).
+
+**Measured (2026-12-08, boot to the title screen, 12.4G = 2,102 vblanks = 42 s of game time,
+`--window --no-pace`, RTX 4060):** presenting was about 45% of the time (a 4 MB readback and a
+per-pixel `pixelAddress` per frame): 46.7 s, slower than real time. `readRgba` now addresses
+pixels through one page table per mode, `composeDisplay` skips the floating-point blend where the
+alpha is exactly 0 or 1 (same result), and only the displayed blocks are read back: 34.5 s.
+Tested: `readRgba` equals `readPixel` for every mode with block/x/y wrapping, and the merge equals
+the former per-pixel version on random registers, also when only `displayBlocks` were copied; the
+title-screen dump (12.30G) is byte-identical.
 
 ## GPU renderer (always on in `p3fes-run`)
 
@@ -288,6 +298,12 @@ The Direct3D 11 backend (`platform::openD3d11Gs`, platform/windows/graphics/d3d1
 - **Other work.** Uploads, CLUT loads and local -> local copies are compute shaders on the same
   buffer (copies gather into a temporary buffer, then scatter: equal to a copy in the right DIR
   order). Direct3D 11 orders UAV accesses between draws and dispatches.
+- **Shaders.** The HLSL is in platform/windows/graphics/shaders/ and is compiled while building
+  by the Windows SDK's `fxc` (a CMake custom command, the same `/O3` the former run-time
+  `D3DCompile` used; the window's presenter `/O1`); the bytecode is embedded as `const BYTE`
+  arrays. Nothing is compiled at run time: no shader cache, no D3DCompiler DLL (the run-time
+  compile took about 6 s before the first frame). Four pixel-shader variants exist (`USE_ROV`,
+  `USE_DOUBLE`); the device's features pick one.
 - **Readback.** `download()` copies the memory back for local -> host transfers, the window and
   `--gs-dump`. With a GPU attached, GsCore keeps no CPU copy of transferred pixels.
 

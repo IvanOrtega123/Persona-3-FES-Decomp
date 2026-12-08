@@ -55,7 +55,7 @@ recorded in `THIRD_PARTY_NOTICES.md` when it is introduced.
 | LLVM with ORC (LLJIT) | Phase 3 | Prebuilt LLVM development package or a project build of LLVM (Release, `LLVM_TARGETS_TO_BUILD=X86;AArch64`, static libs, `/MD`), installed to a path given by `P3FES_LLVM_ROOT`. A build script under `scripts/` will produce it reproducibly. | **Decision (owner, 2026-12-06): latest stable release, LLVM 23.1.7** (tag `llvmorg-23.1.7`, published 2026-12-02; open source, Apache-2.0 with LLVM exception). Use the official `clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz` from the GitHub release, verified against its `.sig`; fall back to a local build of the same tag if the package lacks the static ORC libs or the CRT setting doesn't match. Later 23.1.x point releases may be adopted after the JIT tests pass; a move to 24.x is a separate decision. Verify the ORC API against the 23.1 docs before writing JIT code. |
 | SDL3 | Phase 5 | CMake `FetchContent` at a release tag, or vcpkg manifest mode with a baseline | Tag / vcpkg baseline commit |
 | Dear ImGui | Phase 4 (debug UI) | `FetchContent` at a release tag (docking branch optional) | Tag |
-| Direct3D 11 | Phase 5 | Windows SDK (comes with Visual Studio) | SDK version in presets |
+| Direct3D 11 | Phase 5 | Windows SDK (comes with Visual Studio); its `fxc.exe` compiles the HLSL shaders at build time | SDK version in presets |
 | Vulkan SDK | later | Only when the Vulkan backend starts | SDK version |
 | Lua | Phase 7 | Evaluate Lua 5.4 via `FetchContent` | Tag |
 | Test framework | soon | The current tests use a tiny in-tree harness to avoid any download. Move to Catch2 v3 or doctest via `FetchContent` once network fetches are acceptable for the build. | Tag |

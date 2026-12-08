@@ -9,6 +9,7 @@
 
 #include "p3fes/graphics/gs_memory.hpp"
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -36,6 +37,13 @@ struct RgbaImage {
 // field reading (SMODE2 FFMD) and the CRT scan are not simulated: the buffer lines are shown as
 // they are (a progressive view).
 [[nodiscard]] RgbaImage composeDisplay(const GsLocalMemory& mem, const std::uint64_t (&regs)[15]);
+// The local-memory blocks composeDisplay reads with these registers, as up to two ranges of
+// {first block, block count} (count 0 = unused; a range may wrap past the last block). A
+// conservative cover, so a backend can read back only these blocks before composing.
+struct BlockRange {
+    std::uint32_t first = 0, count = 0;
+};
+[[nodiscard]] std::array<BlockRange, 2> displayBlocks(const std::uint64_t (&regs)[15]);
 // 24-bit uncompressed BMP (alpha dropped).
 [[nodiscard]] std::vector<std::uint8_t> encodeBmp(const RgbaImage& image);
 

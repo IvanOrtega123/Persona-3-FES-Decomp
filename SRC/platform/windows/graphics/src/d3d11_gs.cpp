@@ -20,7 +20,6 @@
 #endif
 #include <windows.h>
 #include <d3d11_3.h>
-#include <d3dcompiler.h>
 #include <wrl/client.h>
 
 #include <algorithm>
@@ -41,426 +40,17 @@ using graphics::Psm;
 constexpr UINT kMemBytes = graphics::kGsMemoryBytes;
 constexpr UINT kBufferBytes = kMemBytes + 512u * 4u; // + CLUT
 
-// ---- HLSL -------------------------------------------------------------------------------------
-
-// The swizzle and pixel access of gs_memory.cpp. `mem` is declared by the including shader.
-constexpr const char* kCommon = R"(
-static const uint CLUT_BASE = 4194304;
-uint ldw(uint i) { return mem.Load((i & 0xFFFFF) << 2); }
-void stw(uint i, uint v) { mem.Store((i & 0xFFFFF) << 2, v); }
-void mergew(uint i, uint mask, uint v)
-{
-    uint a = (i & 0xFFFFF) << 2;
-    uint o;
-    mem.InterlockedAnd(a, ~mask, o);
-    mem.InterlockedOr(a, v & mask, o);
-}
-uint block32(uint bx, uint by) { return (bx & 1) | ((by & 1) << 1) | (((bx >> 1) & 1) << 2) | (((by >> 1) & 1) << 3) | ((bx >> 2) << 4); }
-uint block16(uint bx, uint by) { return (by & 1) | ((bx & 1) << 1) | (((by >> 1) & 1) << 2) | (((bx >> 1) & 1) << 3) | ((by >> 2) << 4); }
-uint block16S(uint bx, uint by) { return (by & 1) | ((bx & 1) << 1) | (((by >> 2) & 1) << 2) | (((by >> 1) & 1) << 3) | (((bx >> 1) & 1) << 4); }
-uint column32(uint x, uint y) { return (y >> 1) * 16 + (x >> 1) * 4 + (y & 1) * 2 + (x & 1); }
-uint column16(uint x, uint y) { return (y >> 1) * 32 + ((x >> 1) & 3) * 8 + (y & 1) * 4 + (x & 1) * 2 + (x >> 3); }
-uint column8(uint x, uint y)
-{
-    uint c = y >> 2, r = y & 3;
-    uint k = (x & 7) ^ ((r >> 1) * 4) ^ ((c & 1) * 4);
-    return c * 64 + (k & 1) * 4 + (k >> 1) * 16 + (x >> 3) * 2 + (r & 1) * 8 + (r >> 1);
-}
-uint column4(uint x, uint y)
-{
-    uint c = y >> 2, r = y & 3;
-    uint k = (x & 7) ^ ((r >> 1) * 4) ^ ((c & 1) * 4);
-    return c * 128 + (k & 1) * 8 + (k >> 1) * 32 + (x >> 3) * 2 + (r & 1) * 16 + (r >> 1);
-}
-bool is16(uint psm) { return psm == 0x02 || psm == 0x0A || psm == 0x32 || psm == 0x3A; }
-uint pixelAddress(uint psm, uint bp, uint bw, uint x, uint y)
-{
-    x &= 2047;
-    y &= 2047;
-    uint bxor = psm >= 0x30 ? 0x18 : 0;
-    uint l = 0; // 0 L32, 1 L16, 2 L16S, 3 L8, 4 L4
-    if (psm == 0x02 || psm == 0x32) l = 1;
-    else if (psm == 0x0A || psm == 0x3A) l = 2;
-    else if (psm == 0x13) l = 3;
-    else if (psm == 0x14) l = 4;
-    // Page, block and in-block coordinates with constant shifts per layout (gs_memory.cpp's
-    // info()). Observed: with the sizes held in variables and shifted by them, optimised shaders
-    // put every odd page one page too far right on WARP; constant shifts do not.
-    uint page, blk, col, upb;
-    [branch] if (l == 0) {
-        page = (y >> 5) * bw + (x >> 6);
-        blk = block32((x >> 3) & 7, (y >> 3) & 3); col = column32(x & 7, y & 7); upb = 64;
-    } else if (l == 1) {
-        page = (y >> 6) * bw + (x >> 6);
-        blk = block16((x >> 4) & 3, (y >> 3) & 7); col = column16(x & 15, y & 7); upb = 128;
-    } else if (l == 2) {
-        page = (y >> 6) * bw + (x >> 6);
-        blk = block16S((x >> 4) & 3, (y >> 3) & 7); col = column16(x & 15, y & 7); upb = 128;
-    } else if (l == 3) {
-        page = (y >> 6) * (bw >> 1) + (x >> 7);
-        blk = block32((x >> 4) & 7, (y >> 4) & 3); col = column8(x & 15, y & 15); upb = 256;
-    } else {
-        page = (y >> 7) * (bw >> 1) + (x >> 7);
-        blk = block16((x >> 5) & 3, (y >> 4) & 7); col = column4(x & 31, y & 15); upb = 512;
-    }
-    uint block = (bp + page * 32 + (blk ^ bxor)) & 16383;
-    return block * upb + col;
-}
-uint readPixel(uint psm, uint bp, uint bw, uint x, uint y)
-{
-    uint a = pixelAddress(psm, bp, bw, x, y);
-    if (psm == 0x00 || psm == 0x30) return ldw(a);
-    if (psm == 0x01 || psm == 0x31) return ldw(a) & 0xFFFFFF;
-    if (is16(psm)) return (ldw(a >> 1) >> ((a & 1) * 16)) & 0xFFFF;
-    if (psm == 0x13) return (ldw(a >> 2) >> ((a & 3) * 8)) & 0xFF;
-    if (psm == 0x14) return (ldw(a >> 3) >> ((a & 7) * 4)) & 0xF;
-    if (psm == 0x1B) return ldw(a) >> 24;
-    if (psm == 0x24) return (ldw(a) >> 24) & 0xF;
-    return ldw(a) >> 28;
-}
-// Pixels of the 32/24-bit layouts own their word; smaller ones share it with neighbours, which
-// other threads may be writing at the same time, so those merge atomically.
-void writePixel(uint psm, uint bp, uint bw, uint x, uint y, uint v)
-{
-    uint a = pixelAddress(psm, bp, bw, x, y);
-    if (psm == 0x00 || psm == 0x30) stw(a, v);
-    else if (psm == 0x01 || psm == 0x31) stw(a, (ldw(a) & 0xFF000000) | (v & 0xFFFFFF));
-    else if (is16(psm)) { uint s = (a & 1) * 16; mergew(a >> 1, 0xFFFFu << s, v << s); }
-    else if (psm == 0x13) { uint s = (a & 3) * 8; mergew(a >> 2, 0xFFu << s, v << s); }
-    else if (psm == 0x14) { uint s = (a & 7) * 4; mergew(a >> 3, 0xFu << s, v << s); }
-    else if (psm == 0x1B) mergew(a, 0xFF000000, v << 24);
-    else if (psm == 0x24) mergew(a, 0x0F000000, v << 24);
-    else mergew(a, 0xF0000000, v << 28);
-}
-)";
-
-constexpr const char* kComputeHeader = "RWByteAddressBuffer mem : register(u0);\n";
-
-constexpr const char* kUpload = R"(
-cbuffer Xfer : register(b0) { uint psm, bp, bw, x0, y0, w, first, count, stride, p0, p1, p2; };
-StructuredBuffer<uint> pixels : register(t0);
-[numthreads(256, 1, 1)]
-void main(uint3 id : SV_DispatchThreadID)
-{
-    uint i = id.y * stride + id.x;
-    if (i >= count) return;
-    uint n = first + i;
-    writePixel(psm, bp, bw, x0 + n % w, y0 + n / w, pixels[i]);
-}
-)";
-
-// Local -> local in two passes through a temporary buffer (gather, then scatter).
-constexpr const char* kCopy = R"(
-cbuffer Copy : register(b0) { uint spsm, sbp, sbw, sx, sy, dpsm, dbp, dbw, dx, dy, w, count, stride, scatter, p0, p1; };
-RWStructuredBuffer<uint> tmp : register(u1);
-[numthreads(256, 1, 1)]
-void main(uint3 id : SV_DispatchThreadID)
-{
-    uint i = id.y * stride + id.x;
-    if (i >= count) return;
-    uint x = i % w, y = i / w;
-    if (scatter == 0) tmp[i] = readPixel(spsm, sbp, sbw, sx + x, sy + y);
-    else writePixel(dpsm, dbp, dbw, dx + x, dy + y, tmp[i]);
-}
-)";
-
-constexpr const char* kClut = R"(
-cbuffer Clut : register(b0) { uint cpsm, cbp, t8, csa; };
-[numthreads(256, 1, 1)]
-void main(uint3 id : SV_DispatchThreadID)
-{
-    uint i = id.x;
-    if (i >= (t8 ? 256u : 16u)) return;
-    uint x, y;
-    if (t8) { x = (i & 7) | ((i & 0x10) ? 8 : 0); y = ((i >> 5) << 1) | ((i & 8) ? 1 : 0); }
-    else { x = i & 7; y = i >> 3; }
-    uint slot = t8 ? i : ((csa * 16 + i) & 511);
-    mem.Store(CLUT_BASE + slot * 4, readPixel(cpsm, cbp, 1, x, y));
-}
-)";
-
-constexpr const char* kVertex = R"(
-struct VsIn { float2 xy : POSITION; float zf : ZF; uint zc : ZC; uint flags : FLAGS; float4 col : COLOR; float3 stq : STQ; float2 uv : UV; };
-struct PsIn {
-    float4 pos : SV_Position;
-    noperspective float zf : ZF;
-    nointerpolation uint zc : ZC;
-    nointerpolation uint flags : FLAGS;
-    noperspective float4 col : COLOR;
-    nointerpolation float4 fcol : FCOLOR;
-    noperspective float3 stq : STQ;
-    noperspective float2 uv : UV;
-};
-PsIn main(VsIn v)
-{
-    PsIn o;
-    o.pos = float4((v.xy.x + 0.5) / 1024.0 - 1.0, 1.0 - (v.xy.y + 0.5) / 1024.0, 0, 1);
-    o.zf = v.zf;
-    o.zc = v.zc;
-    o.flags = v.flags;
-    o.col = v.col;
-    o.fcol = v.col;
-    o.stq = v.stq;
-    o.uv = v.uv;
-    return o;
-}
-)";
-
-// drawFragment/sampleTexture of gs_raster.cpp, statement for statement.
-constexpr const char* kPixel = R"(
-cbuffer Draw : register(b0) {
-    uint fpsm, fbp, fbw, zpsm;
-    uint zbp, zmsk, tme, fst;
-    uint abe, tpsm, tbp, tbw;
-    int tw, th; uint tcc, tfx;
-    uint cpsm32, csa, lcm, mmag;
-    uint mmin, lodL; float lodK; uint wms;
-    uint wmt; int minu, maxu, minv;
-    int maxv; uint aem, ta0, ta1;
-    uint ate, atst; int aref; uint afail;
-    uint date, datm, zte, ztst;
-    uint ba, bb, bc, bd;
-    uint fix, fba, pabe, colclamp;
-    uint fbmsk; int sx0, sx1, sy0;
-    int sy1; uint zmax, tri, iip;
-};
-// One record per Direct3D triangle (10 float4): its GS triangle (kind 0) or sprite (kind 1, v0 =
-// first and v1 = second vertex), vertex k in [3k, 3k + 2] as (x, y, z bits, r) (g, b, a, s)
-// (t, q, u, v), kind in [9].x.
-StructuredBuffer<float4> recs : register(t0);
-struct GV { float x, y; uint z; float r, g, b, a, s, t, q, u, v; };
-GV loadV(uint base, uint k)
-{
-    float4 p0 = recs[base + 3 * k], p1 = recs[base + 3 * k + 1], p2 = recs[base + 3 * k + 2];
-    GV o;
-    o.x = p0.x; o.y = p0.y; o.z = asuint(p0.z); o.r = p0.w;
-    o.g = p1.x; o.b = p1.y; o.a = p1.z; o.s = p1.w;
-    o.t = p2.x; o.q = p2.y; o.u = p2.z; o.v = p2.w;
-    return o;
-}
-// Correctly rounded division where the device has double division; GPU float division may be
-// off by an ulp or two, which moves texel and edge decisions away from gs_raster.cpp's.
-float fdiv(float n, float d)
-{
-#ifdef USE_DOUBLE
-    return (float)((double)n / (double)d);
-#else
-    return n / d;
-#endif
-}
-float edgeW(GV a, GV b, float px, float py, float area)
-{
-    precise float n = (b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x);
-    return fdiv(n, area);
-}
-bool owns(GV a, GV b, float e, float area)
-{
-    if (e > 0) return true;
-    if (e < 0) return false;
-    precise float sg = area > 0 ? 1.0 : -1.0;
-    precise float ex = (b.x - a.x) * sg, ey = (b.y - a.y) * sg;
-    return ey < 0 || (ey == 0 && ex > 0);
-}
-struct PsIn {
-    float4 pos : SV_Position;
-    noperspective float zf : ZF;
-    nointerpolation uint zc : ZC;
-    nointerpolation uint flags : FLAGS;
-    noperspective float4 col : COLOR;
-    nointerpolation float4 fcol : FCOLOR;
-    noperspective float3 stq : STQ;
-    noperspective float2 uv : UV;
-    uint prim : SV_PrimitiveID;
-};
-uint expand16(uint c, bool isTex)
-{
-    uint r = (c & 0x1F) << 3, g = ((c >> 5) & 0x1F) << 3, b = ((c >> 10) & 0x1F) << 3, a;
-    if (!isTex) a = (c & 0x8000) ? 0x80 : 0;
-    else if (aem != 0 && (c & 0x7FFF) == 0 && (c & 0x8000) == 0) a = 0;
-    else a = (c & 0x8000) ? ta1 : ta0;
-    return r | (g << 8) | (b << 16) | (a << 24);
-}
-int wrapc(int c, uint mode, int size, int mn, int mx)
-{
-    if (mode == 0) return c & (size - 1);
-    if (mode == 1) return clamp(c, 0, size - 1);
-    if (mode == 2) return clamp(c, mn, mx);
-    return (c & mn) | mx;
-}
-uint sampleTexture(int u, int v)
-{
-    u = wrapc(u, wms, tw, minu, maxu);
-    v = wrapc(v, wmt, th, minv, maxv);
-    uint raw = readPixel(tpsm, tbp, tbw, (uint)u, (uint)v);
-    if (tpsm == 0x00) return raw;
-    if (tpsm == 0x01) return raw | (((aem != 0 && raw == 0) ? 0u : ta0) << 24);
-    if (tpsm == 0x02 || tpsm == 0x0A) return expand16(raw, true);
-    bool t8 = tpsm == 0x13 || tpsm == 0x1B;
-    uint entry = mem.Load(CLUT_BASE + (t8 ? raw : ((csa * 16 + raw) & 511)) * 4);
-    return cpsm32 != 0 ? entry : expand16(entry, true);
-}
-void main(PsIn i)
-{
-    int x = (int)i.pos.x, y = (int)i.pos.y;
-    if (x < sx0 || x > sx1 || y < sy0 || y > sy1) return;
-    int r, g, b, a;
-    uint z;
-    precise float S, T, Q, U, V;
-    if (tri != 0) {
-        // gs_raster.cpp's rasterise(), per pixel, in the same order of float operations.
-        uint base = i.prim * 10;
-        GV v0 = loadV(base, 0), v1 = loadV(base, 1), v2 = loadV(base, 2);
-        precise float px = (float)x, py = (float)y;
-        if (asuint(recs[base + 9].x) == 1) {
-            precise float dx = v1.x - v0.x, dy = v1.y - v0.y;
-            precise float tx = dx != 0 ? fdiv(px - v0.x, dx) : 0.0;
-            precise float ty = dy != 0 ? fdiv(py - v0.y, dy) : 0.0;
-            r = (int)v1.r; g = (int)v1.g; b = (int)v1.b; a = (int)v1.a;
-            z = v1.z;
-            U = v0.u + (v1.u - v0.u) * tx;
-            V = v0.v + (v1.v - v0.v) * ty;
-            S = v0.s + (v1.s - v0.s) * tx;
-            T = v0.t + (v1.t - v0.t) * ty;
-            Q = v1.q;
-        } else {
-            precise float area = (v1.x - v0.x) * (v2.y - v0.y) - (v2.x - v0.x) * (v1.y - v0.y);
-            if (area == 0) return;
-            precise float w0 = edgeW(v1, v2, px, py, area), w1 = edgeW(v2, v0, px, py, area), w2 = edgeW(v0, v1, px, py, area);
-            if (!owns(v1, v2, w0, area) || !owns(v2, v0, w1, area) || !owns(v0, v1, w2, area)) return;
-            if (iip != 0) {
-                precise float fr = w0 * v0.r + w1 * v1.r + w2 * v2.r, fg = w0 * v0.g + w1 * v1.g + w2 * v2.g;
-                precise float fb = w0 * v0.b + w1 * v1.b + w2 * v2.b, fa = w0 * v0.a + w1 * v1.a + w2 * v2.a;
-                r = (int)fr; g = (int)fg; b = (int)fb; a = (int)fa;
-            } else {
-                r = (int)v2.r; g = (int)v2.g; b = (int)v2.b; a = (int)v2.a;
-            }
-#ifdef USE_DOUBLE
-            precise double zd = (double)w0 * (double)v0.z + (double)w1 * (double)v1.z + (double)w2 * (double)v2.z;
-            z = (uint)min(max(zd, 0.0), 4294967295.0);
-#else
-            precise float zf = w0 * (float)v0.z + w1 * (float)v1.z + w2 * (float)v2.z;
-            z = (uint)clamp(zf, 0.0, 4294967040.0);
-#endif
-            S = w0 * v0.s + w1 * v1.s + w2 * v2.s;
-            T = w0 * v0.t + w1 * v1.t + w2 * v2.t;
-            Q = w0 * v0.q + w1 * v1.q + w2 * v2.q;
-            U = w0 * v0.u + w1 * v1.u + w2 * v2.u;
-            V = w0 * v0.v + w1 * v1.v + w2 * v2.v;
-        }
-    } else {
-        // Points (and stepped lines): every value is the vertex's own.
-        r = (int)i.fcol.r; g = (int)i.fcol.g; b = (int)i.fcol.b; a = (int)i.fcol.a;
-        z = i.zc;
-        S = i.stq.x; T = i.stq.y; Q = i.stq.z; U = i.uv.x; V = i.uv.y;
-    }
-
-    if (tme != 0) {
-        precise float fu, fv, q = 1.0;
-        if (fst != 0) {
-            fu = U;
-            fv = V;
-        } else {
-            q = Q != 0.0 ? Q : 1.0;
-            fu = fdiv(S, q) * (float)tw;
-            fv = fdiv(T, q) * (float)th;
-        }
-        float lod = lodK;
-        if (lcm == 0 && fst == 0) lod = log2(1.0 / abs(q)) * (float)(1u << lodL) + lodK;
-        bool bilinear = lod <= 0.0 ? mmag != 0 : (mmin == 1 || mmin == 3 || mmin == 5);
-        uint t;
-        if (!bilinear) {
-            t = sampleTexture((int)floor(fu), (int)floor(fv));
-        } else {
-            int U = (int)floor(fu * 16.0) - 8, V = (int)floor(fv * 16.0) - 8;
-            int u0 = U >> 4, v0 = V >> 4, wu = U & 15, wv = V & 15;
-            uint c00 = sampleTexture(u0, v0), c10 = sampleTexture(u0 + 1, v0);
-            uint c01 = sampleTexture(u0, v0 + 1), c11 = sampleTexture(u0 + 1, v0 + 1);
-            t = 0;
-            [unroll] for (uint sh = 0; sh < 32; sh += 8) {
-                int top = (int)((c00 >> sh) & 255) * (16 - wu) + (int)((c10 >> sh) & 255) * wu;
-                int bot = (int)((c01 >> sh) & 255) * (16 - wu) + (int)((c11 >> sh) & 255) * wu;
-                t |= (uint)((top * (16 - wv) + bot * wv) >> 8) << sh;
-            }
-        }
-        int tr = (int)(t & 255), tg = (int)((t >> 8) & 255), tb = (int)((t >> 16) & 255), ta = (int)(t >> 24);
-        if (tfx == 0) {
-            r = min(255, (tr * r) >> 7); g = min(255, (tg * g) >> 7); b = min(255, (tb * b) >> 7);
-            if (tcc != 0) a = min(255, (ta * a) >> 7);
-        } else if (tfx == 1) {
-            r = tr; g = tg; b = tb;
-            if (tcc != 0) a = ta;
-        } else if (tfx == 2) {
-            r = min(255, ((tr * r) >> 7) + a); g = min(255, ((tg * g) >> 7) + a); b = min(255, ((tb * b) >> 7) + a);
-            if (tcc != 0) a = min(255, ta + a);
-        } else {
-            r = min(255, ((tr * r) >> 7) + a); g = min(255, ((tg * g) >> 7) + a); b = min(255, ((tb * b) >> 7) + a);
-            if (tcc != 0) a = ta;
-        }
-    }
-
-    bool writeFb = true, writeZ = zmsk == 0, writeAlpha = true;
-    if (ate != 0) {
-        bool ok = true;
-        if (atst == 0) ok = false;
-        else if (atst == 1) ok = true;
-        else if (atst == 2) ok = a < aref;
-        else if (atst == 3) ok = a <= aref;
-        else if (atst == 4) ok = a == aref;
-        else if (atst == 5) ok = a >= aref;
-        else if (atst == 6) ok = a > aref;
-        else ok = a != aref;
-        if (!ok) {
-            if (afail == 0) return;
-            if (afail == 1) writeZ = false;
-            else if (afail == 2) writeFb = false;
-            else { writeZ = false; writeAlpha = false; }
-        }
-    }
-    uint old = readPixel(fpsm, fbp, fbw, (uint)x, (uint)y);
-    uint dst;
-    if (fpsm == 0x00) dst = old;
-    else if (fpsm == 0x01 || fpsm == 0x31 || fpsm == 0x30) dst = (old & 0xFFFFFF) | 0x80000000;
-    else dst = expand16(old, false);
-    if (date != 0 && ((dst >> 31) & 1) != datm) return;
-    if (zte != 0) {
-        uint zz = min(z, zmax);
-        uint oldZ = readPixel(zpsm, zbp, fbw, (uint)x, (uint)y);
-        bool ok = true;
-        if (ztst == 0) ok = false;
-        else if (ztst == 1) ok = true;
-        else if (ztst == 2) ok = zz >= oldZ;
-        else ok = zz > oldZ;
-        if (!ok) return;
-        if (writeZ) writePixel(zpsm, zbp, fbw, (uint)x, (uint)y, zz);
-    }
-    if (!writeFb) return;
-    if (abe != 0 && (pabe == 0 || (a & 0x80) != 0)) {
-        int3 cs = int3(r, g, b);
-        int3 cd = int3((int)(dst & 255), (int)((dst >> 8) & 255), (int)((dst >> 16) & 255));
-        int ad = (int)(dst >> 24);
-        int C = bc == 0 ? a : (bc == 1 ? ad : (int)fix);
-        int3 A = ba == 0 ? cs : (ba == 1 ? cd : int3(0, 0, 0));
-        int3 B = bb == 0 ? cs : (bb == 1 ? cd : int3(0, 0, 0));
-        int3 D = bd == 0 ? cs : (bd == 1 ? cd : int3(0, 0, 0));
-        int3 o = (((A - B) * C) >> 7) + D;
-        r = o.x; g = o.y; b = o.z;
-    }
-    if (colclamp != 0) {
-        r = clamp(r, 0, 255); g = clamp(g, 0, 255); b = clamp(b, 0, 255);
-    } else {
-        r &= 255; g &= 255; b &= 255;
-    }
-    a = clamp(a, 0, 255);
-    if (fba != 0) a |= 0x80;
-    uint c32 = (uint)r | ((uint)g << 8) | ((uint)b << 16) | ((uint)a << 24);
-    if (!writeAlpha) c32 = (c32 & 0xFFFFFF) | (dst & 0xFF000000);
-    c32 = (c32 & ~fbmsk) | (dst & fbmsk);
-    uint outv = c32;
-    if (is16(fpsm))
-        outv = ((c32 >> 3) & 0x1F) | (((c32 >> 11) & 0x1F) << 5) | (((c32 >> 19) & 0x1F) << 10) | ((c32 >> 31) << 15);
-    writePixel(fpsm, fbp, fbw, (uint)x, (uint)y, outv);
-}
-)";
+// ---- Shaders ---------------------------------------------------------------------------------
+// HLSL in platform/windows/graphics/shaders/, compiled by fxc while building (CMakeLists.txt):
+// const BYTE arrays, so nothing is compiled at run time.
+#include "kGsClutCs.h"
+#include "kGsCopyCs.h"
+#include "kGsPs.h"
+#include "kGsPsDouble.h"
+#include "kGsPsRov.h"
+#include "kGsPsRovDouble.h"
+#include "kGsUploadCs.h"
+#include "kGsVs.h"
 
 // ---- host side --------------------------------------------------------------------------------
 
@@ -575,17 +165,6 @@ bool makeDrawCb(const GsDrawState& s, DrawCb& cb)
     return true;
 }
 
-ComPtr<ID3DBlob> compile(const std::string& source, const char* target, const D3D_SHADER_MACRO* defines, std::string* error)
-{
-    ComPtr<ID3DBlob> code, err;
-    if (FAILED(D3DCompile(source.data(), source.size(), "gs", defines, nullptr, "main", target,
-                          D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &err))) {
-        if (error) *error = std::string(target) + ": " + (err ? static_cast<const char*>(err->GetBufferPointer()) : "compile failed");
-        return nullptr;
-    }
-    return code;
-}
-
 class D3d11Gs final : public graphics::GsGpu {
 public:
     bool init(bool warp, std::string* error, D3d11GsInfo* info)
@@ -619,24 +198,17 @@ public:
             info->exactDivision = doubles_;
         }
 
-        // Shaders.
-        const std::string cs = std::string(kComputeHeader) + kCommon;
-        auto up = compile(cs + kUpload, "cs_5_0", nullptr, error);
-        auto cp = compile(cs + kCopy, "cs_5_0", nullptr, error);
-        auto cl = compile(cs + kClut, "cs_5_0", nullptr, error);
-        auto vs = compile(kVertex, "vs_5_0", nullptr, error);
-        const std::string psHeader = rov_ ? "RasterizerOrderedByteAddressBuffer mem : register(u0);\n"
-                                          : "RWByteAddressBuffer mem : register(u0);\n";
-        const D3D_SHADER_MACRO useDouble[] = {{"USE_DOUBLE", "1"}, {nullptr, nullptr}};
-        auto ps = compile(psHeader + kCommon + kPixel, "ps_5_0", doubles_ ? useDouble : nullptr, error);
-        if (!up || !cp || !cl || !vs || !ps) return fail("shader compilation failed");
-        if (FAILED(device_->CreateComputeShader(up->GetBufferPointer(), up->GetBufferSize(), nullptr, &csUpload_)) ||
-            FAILED(device_->CreateComputeShader(cp->GetBufferPointer(), cp->GetBufferSize(), nullptr, &csCopy_)) ||
-            FAILED(device_->CreateComputeShader(cl->GetBufferPointer(), cl->GetBufferSize(), nullptr, &csClut_)))
+        // Shaders (bytecode built in; the pixel shader variant follows the device's ROV and double support).
+        const BYTE* ps = rov_ ? (doubles_ ? kGsPsRovDouble : kGsPsRov) : (doubles_ ? kGsPsDouble : kGsPs);
+        const SIZE_T psSize = rov_ ? (doubles_ ? sizeof kGsPsRovDouble : sizeof kGsPsRov)
+                                   : (doubles_ ? sizeof kGsPsDouble : sizeof kGsPs);
+        if (FAILED(device_->CreateComputeShader(kGsUploadCs, sizeof kGsUploadCs, nullptr, &csUpload_)) ||
+            FAILED(device_->CreateComputeShader(kGsCopyCs, sizeof kGsCopyCs, nullptr, &csCopy_)) ||
+            FAILED(device_->CreateComputeShader(kGsClutCs, sizeof kGsClutCs, nullptr, &csClut_)))
             return fail("compute shader creation failed");
-        if (FAILED(device_->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), nullptr, &vs_)))
+        if (FAILED(device_->CreateVertexShader(kGsVs, sizeof kGsVs, nullptr, &vs_)))
             return fail("vertex shader creation failed");
-        if (FAILED(device_->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, &ps_)))
+        if (FAILED(device_->CreatePixelShader(ps, psSize, nullptr, &ps_)))
             return fail("pixel shader creation failed");
         const D3D11_INPUT_ELEMENT_DESC layout[] = {
             {"POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
@@ -647,7 +219,7 @@ public:
             {"STQ", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 36, D3D11_INPUT_PER_VERTEX_DATA, 0},
             {"UV", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 48, D3D11_INPUT_PER_VERTEX_DATA, 0},
         };
-        if (FAILED(device_->CreateInputLayout(layout, 7, vs->GetBufferPointer(), vs->GetBufferSize(), &layout_)))
+        if (FAILED(device_->CreateInputLayout(layout, 7, kGsVs, sizeof kGsVs, &layout_)))
             return fail("input layout creation failed");
 
         // The local memory (+ CLUT) as one raw buffer, and its readback copy.
@@ -774,8 +346,32 @@ public:
         ctx_->CopySubresourceRegion(staging_.Get(), 0, 0, 0, 0, mem_.Get(), 0, &box);
         D3D11_MAPPED_SUBRESOURCE m{};
         if (FAILED(ctx_->Map(staging_.Get(), 0, D3D11_MAP_READ, 0, &m))) return;
-        const auto* w = static_cast<const std::uint32_t*>(m.pData);
-        for (std::uint32_t i = 0; i < kMemBytes / 4u; ++i) out.setWord(i, w[i]);
+        std::memcpy(out.wordData(), m.pData, kMemBytes);
+        ctx_->Unmap(staging_.Get(), 0);
+    }
+
+    void downloadBlocks(GsLocalMemory& out, std::uint32_t first, std::uint32_t count) override
+    {
+        constexpr std::uint32_t kBlocks = kMemBytes / 256u;
+        if (count >= kBlocks) {
+            download(out);
+            return;
+        }
+        flush();
+        first %= kBlocks;
+        const std::uint32_t part1 = std::min(count, kBlocks - first);
+        const std::uint32_t parts[2][2] = {{first, part1}, {0, count - part1}};
+        for (const auto& part : parts) {
+            if (part[1] == 0) continue;
+            D3D11_BOX box{part[0] * 256u, 0, 0, (part[0] + part[1]) * 256u, 1, 1};
+            ctx_->CopySubresourceRegion(staging_.Get(), 0, part[0] * 256u, 0, 0, mem_.Get(), 0, &box);
+        }
+        D3D11_MAPPED_SUBRESOURCE m{};
+        if (FAILED(ctx_->Map(staging_.Get(), 0, D3D11_MAP_READ, 0, &m))) return;
+        for (const auto& part : parts)
+            if (part[1] != 0)
+                std::memcpy(out.wordData() + part[0] * 64u, static_cast<const std::uint8_t*>(m.pData) + part[0] * 256u,
+                            part[1] * 256u);
         ctx_->Unmap(staging_.Get(), 0);
     }
 

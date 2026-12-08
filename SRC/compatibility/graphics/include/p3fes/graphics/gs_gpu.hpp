@@ -60,6 +60,14 @@ public:
     virtual void copy(std::uint64_t bitbltbuf, std::uint64_t trxpos, std::uint64_t trxreg) = 0;
     // Copies the backend's local memory into `out` (waits for the GPU).
     virtual void download(GsLocalMemory& out) = 0;
+    // Copies only `count` 256-byte blocks from `first` (wrapping at the end of the 4 MB) into
+    // `out`; the rest of `out` is left as it was. The default copies everything.
+    virtual void downloadBlocks(GsLocalMemory& out, std::uint32_t first, std::uint32_t count)
+    {
+        (void)first;
+        (void)count;
+        download(out);
+    }
     // Replaces the backend's local memory with `in` (used once at attach time; the CLUT buffer
     // is not part of it and starts zeroed).
     virtual void uploadAll(const GsLocalMemory& in) = 0;

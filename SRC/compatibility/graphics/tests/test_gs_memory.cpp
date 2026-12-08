@@ -2,6 +2,8 @@
 
 #include "p3fes/graphics/gs_memory.hpp"
 
+#include <algorithm>
+#include <iterator>
 #include <set>
 
 using namespace p3fes;
@@ -149,4 +151,177 @@ TEST_CASE("gs image: PCRTC merge blends circuit 1 over circuit 2 with ALP, offse
     const auto one = graphics::composeDisplay(m, regs);
     CHECK_EQ(one.rgba[4 * 4 + 0], 0u); // row 1 black, alpha 1
     CHECK_EQ(one.rgba[0], 255u);
+}
+
+TEST_CASE("gs image: RGBA readout matches readPixel for every mode, base, width and wrap")
+{
+    GsLocalMemory m;
+    std::uint32_t seed = 0x12345678u;
+    auto next = [&] { seed = seed * 1664525u + 1013904223u; return seed; };
+    for (std::uint32_t i = 0; i < graphics::kGsMemoryBytes / 4u; ++i) m.setWord(i, next());
+    const Psm modes[] = {Psm::Ct32, Psm::Ct24, Psm::Ct16, Psm::Ct16S, Psm::T8,  Psm::T4,  Psm::T8H,
+                         Psm::T4HL, Psm::T4HH, Psm::Z32,  Psm::Z24,   Psm::Z16, Psm::Z16S};
+    const unsigned bitsOf[] = {32, 24, 16, 16, 8, 4, 8, 4, 4, 32, 24, 16, 16};
+    unsigned bad = 0;
+    for (unsigned k = 0; k < std::size(modes); ++k) {
+        for (unsigned trial = 0; trial < 6; ++trial) {
+            const std::uint32_t bp = trial == 0 ? 16380u : next() & 16383u; // trial 0 wraps the block number
+            const std::uint32_t bw = 1u + (next() % 16u);
+            const std::uint32_t x = trial == 1 ? 2040u : next() % 300u; // trial 1 wraps x at 2048
+            const std::uint32_t y = trial == 2 ? 2030u : next() % 300u;
+            const std::uint32_t w = 1u + next() % 140u, h = 1u + next() % 70u;
+            const auto img = graphics::readRgba(m, modes[k], bp, bw, x, y, w, h);
+            for (std::uint32_t j = 0; j < h; ++j)
+                for (std::uint32_t i = 0; i < w; ++i) {
+                    const std::uint32_t p = m.readPixel(modes[k], bp, bw, x + i, y + j);
+                    const std::uint8_t* o = &img.rgba[(std::size_t{j} * w + i) * 4u];
+                    std::uint8_t e[4];
+                    const unsigned bits = bitsOf[k];
+                    if (bits >= 24) {
+                        e[0] = static_cast<std::uint8_t>(p); e[1] = static_cast<std::uint8_t>(p >> 8);
+                        e[2] = static_cast<std::uint8_t>(p >> 16);
+                        e[3] = bits == 32 ? static_cast<std::uint8_t>(p >> 24) : 0x80;
+                    } else if (bits == 16) {
+                        e[0] = static_cast<std::uint8_t>((p & 0x1Fu) << 3);
+                        e[1] = static_cast<std::uint8_t>(((p >> 5) & 0x1Fu) << 3);
+                        e[2] = static_cast<std::uint8_t>(((p >> 10) & 0x1Fu) << 3);
+                        e[3] = (p & 0x8000u) ? 0x80 : 0;
+                    } else {
+                        e[0] = e[1] = e[2] = static_cast<std::uint8_t>(bits == 8 ? p : p * 17u);
+                        e[3] = 0x80;
+                    }
+                    for (int c = 0; c < 4; ++c) bad += o[c] != e[c];
+                }
+        }
+    }
+    CHECK_EQ(bad, 0u);
+}
+
+namespace {
+// composeDisplay as first written (per-pixel double blend), the reference for the faster one.
+graphics::RgbaImage referenceCompose(const GsLocalMemory& mem, const std::uint64_t (&regs)[15])
+{
+    auto field = [](std::uint64_t v, unsigned lo, unsigned n) {
+        return static_cast<std::uint32_t>((v >> lo) & ((std::uint64_t{1} << n) - 1u));
+    };
+    const std::uint64_t pmode = regs[0];
+    const bool en[2] = {field(pmode, 0, 1) != 0, field(pmode, 1, 1) != 0};
+    struct Circuit { bool on = false; graphics::RgbaImage img; std::int32_t ox = 0, oy = 0; } c[2];
+    std::int32_t magh = 1, magv = 1, dx0 = 0, dy0 = 0;
+    std::uint32_t outW = 0, outH = 0;
+    for (unsigned i = 0; i < 2; ++i) {
+        if (!en[i]) continue;
+        const std::uint64_t fb = regs[7 + i * 2], disp = regs[8 + i * 2];
+        const auto psm = graphics::psmFromField(field(fb, 15, 5));
+        if (!psm) continue;
+        const std::int32_t mh = static_cast<std::int32_t>(field(disp, 23, 4)) + 1;
+        const std::int32_t mv = static_cast<std::int32_t>(field(disp, 27, 2)) + 1;
+        const std::uint32_t w = (field(disp, 32, 12) + 1u) / static_cast<std::uint32_t>(mh);
+        const std::uint32_t h = (field(disp, 44, 11) + 1u) / static_cast<std::uint32_t>(mv);
+        if (w == 0 || h == 0 || w > 2048 || h > 2048) continue;
+        if (outW == 0) {
+            magh = mh; magv = mv;
+            dx0 = static_cast<std::int32_t>(field(disp, 0, 12));
+            dy0 = static_cast<std::int32_t>(field(disp, 12, 11));
+            outW = w; outH = h;
+        }
+        c[i].on = true;
+        c[i].ox = (static_cast<std::int32_t>(field(disp, 0, 12)) - dx0) / magh;
+        c[i].oy = (static_cast<std::int32_t>(field(disp, 12, 11)) - dy0) / magv;
+        c[i].img.width = w;
+        c[i].img.height = h;
+        c[i].img.rgba.resize(std::size_t{w} * h * 4u);
+        const unsigned bits = graphics::transferBits(*psm);
+        for (std::uint32_t j = 0; j < h; ++j)
+            for (std::uint32_t k = 0; k < w; ++k) {
+                const std::uint32_t p = mem.readPixel(*psm, field(fb, 0, 9) * 32u, field(fb, 9, 6), field(fb, 32, 11) + k,
+                                                      field(fb, 43, 11) + j);
+                std::uint8_t* o = &c[i].img.rgba[(std::size_t{j} * w + k) * 4u];
+                if (bits >= 24) {
+                    o[0] = static_cast<std::uint8_t>(p); o[1] = static_cast<std::uint8_t>(p >> 8);
+                    o[2] = static_cast<std::uint8_t>(p >> 16); o[3] = bits == 32 ? static_cast<std::uint8_t>(p >> 24) : 0x80;
+                } else {
+                    o[0] = static_cast<std::uint8_t>((p & 0x1Fu) << 3); o[1] = static_cast<std::uint8_t>(((p >> 5) & 0x1Fu) << 3);
+                    o[2] = static_cast<std::uint8_t>(((p >> 10) & 0x1Fu) << 3); o[3] = (p & 0x8000u) ? 0x80 : 0;
+                }
+            }
+    }
+    graphics::RgbaImage out;
+    out.width = outW;
+    out.height = outH;
+    out.rgba.assign(std::size_t{outW} * outH * 4u, 0);
+    const std::uint64_t bg = regs[14];
+    const bool slbg = field(pmode, 7, 1) != 0, mmod = field(pmode, 5, 1) != 0;
+    const std::uint32_t alp = field(pmode, 8, 8);
+    auto at = [](const Circuit& k, std::int32_t x, std::int32_t y) -> const std::uint8_t* {
+        const std::int32_t lx = x - k.ox, ly = y - k.oy;
+        if (!k.on || lx < 0 || ly < 0 || lx >= static_cast<std::int32_t>(k.img.width) || ly >= static_cast<std::int32_t>(k.img.height))
+            return nullptr;
+        return &k.img.rgba[(static_cast<std::size_t>(ly) * k.img.width + static_cast<std::size_t>(lx)) * 4u];
+    };
+    for (std::uint32_t y = 0; y < outH; ++y)
+        for (std::uint32_t x = 0; x < outW; ++x) {
+            const auto xi = static_cast<std::int32_t>(x), yi = static_cast<std::int32_t>(y);
+            double back[3] = {static_cast<double>(field(bg, 0, 8)), static_cast<double>(field(bg, 8, 8)),
+                              static_cast<double>(field(bg, 16, 8))};
+            if (!slbg)
+                if (const std::uint8_t* p2 = at(c[1], xi, yi))
+                    for (int k = 0; k < 3; ++k) back[k] = p2[k];
+            double res[3] = {back[0], back[1], back[2]};
+            if (const std::uint8_t* p1 = at(c[0], xi, yi)) {
+                const double a = mmod ? alp / 255.0 : std::min(1.0, p1[3] / 128.0);
+                for (int k = 0; k < 3; ++k) res[k] = p1[k] * a + back[k] * (1.0 - a);
+            }
+            std::uint8_t* o = &out.rgba[(std::size_t{y} * outW + x) * 4u];
+            for (int k = 0; k < 3; ++k) o[k] = static_cast<std::uint8_t>(std::clamp(res[k] + 0.5, 0.0, 255.0));
+            o[3] = 0xFF;
+        }
+    return out;
+}
+} // namespace
+
+TEST_CASE("gs image: PCRTC merge equals the per-pixel reference, and reads only displayBlocks")
+{
+    GsLocalMemory m;
+    std::uint32_t seed = 0xC0FFEE01u;
+    auto next = [&] { seed = seed * 1664525u + 1013904223u; return seed >> 8; };
+    for (std::uint32_t i = 0; i < graphics::kGsMemoryBytes / 4u; ++i) {
+        std::uint32_t v = next() | (next() << 24);
+        // Alpha bytes biased to the exact cases (0, 128+, 255) as well as blends.
+        const std::uint32_t pick = next() % 4u;
+        if (pick == 0) v &= 0x00FFFFFFu;
+        else if (pick == 1) v |= 0x80000000u;
+        m.setWord(i, v);
+    }
+    const std::uint32_t psms[] = {0x00, 0x01, 0x02, 0x0A, 0x30, 0x31, 0x32, 0x3A};
+    unsigned bad = 0, partialBad = 0;
+    for (unsigned t = 0; t < 60; ++t) {
+        std::uint64_t regs[15] = {};
+        const std::uint32_t alps[] = {0u, 255u, 128u, next() & 0xFFu};
+        regs[0] = (next() & 3u) | ((next() & 1u) << 5) | ((next() & 1u) << 7) | (std::uint64_t{alps[t % 4]} << 8);
+        if ((regs[0] & 3u) == 0) regs[0] |= 1u;
+        for (unsigned i = 0; i < 2; ++i) {
+            const std::uint64_t fbp = next() % 512u, fbw = 1u + next() % 12u, psm = psms[next() % std::size(psms)];
+            const std::uint64_t dbx = (t % 7 == 0) ? 2000u : next() % 200u, dby = next() % 300u;
+            regs[7 + i * 2] = fbp | (fbw << 9) | (psm << 15) | (dbx << 32) | (dby << 43);
+            const std::uint64_t magh = next() % 4u, dw = 63u + next() % 400u, dh = 15u + next() % 200u;
+            regs[8 + i * 2] = (next() % 64u) | (std::uint64_t{next() % 32u} << 12) | (magh << 23) | (dw << 32) | (dh << 44);
+        }
+        regs[14] = next() & 0xFFFFFFu;
+        const auto want = referenceCompose(m, regs);
+        const auto got = graphics::composeDisplay(m, regs);
+        bad += want.width != got.width || want.height != got.height || want.rgba != got.rgba;
+        // Only the reported blocks copied into an otherwise different memory give the same picture.
+        GsLocalMemory partial;
+        for (std::uint32_t i = 0; i < graphics::kGsMemoryBytes / 4u; ++i) partial.setWord(i, ~m.word(i));
+        for (const auto& r : graphics::displayBlocks(regs))
+            for (std::uint32_t b = 0; b < r.count; ++b)
+                for (std::uint32_t w = 0; w < 64; ++w) {
+                    const std::uint32_t at = ((r.first + b) % graphics::kGsBlocks) * 64u + w;
+                    partial.setWord(at, m.word(at));
+                }
+        partialBad += graphics::composeDisplay(partial, regs).rgba != got.rgba;
+    }
+    CHECK_EQ(bad, 0u);
+    CHECK_EQ(partialBad, 0u);
 }

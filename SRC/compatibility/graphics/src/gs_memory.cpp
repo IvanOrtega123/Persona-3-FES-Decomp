@@ -146,10 +146,21 @@ std::uint32_t GsLocalMemory::pixelAddress(Psm psm, std::uint32_t bp, std::uint32
     return block * li.unitsPerBlock + col;
 }
 
+GsLocalMemory::PageGeometry GsLocalMemory::pageGeometry(Psm psm) noexcept
+{
+    std::uint32_t blockXor = 0;
+    const LayoutInfo li = info(layoutOf(psm, blockXor));
+    return {li.pageShiftX, li.pageShiftY, li.unitsPerBlock};
+}
+
 std::uint32_t GsLocalMemory::readPixel(Psm psm, std::uint32_t bp, std::uint32_t bw, std::uint32_t x,
                                        std::uint32_t y) const noexcept
 {
-    const std::uint32_t a = pixelAddress(psm, bp, bw, x, y);
+    return readAt(psm, pixelAddress(psm, bp, bw, x, y));
+}
+
+std::uint32_t GsLocalMemory::readAt(Psm psm, std::uint32_t a) const noexcept
+{
     switch (psm) {
     case Psm::Ct32: case Psm::Z32: return word(a);
     case Psm::Ct24: case Psm::Z24: return word(a) & 0x00FFFFFFu;

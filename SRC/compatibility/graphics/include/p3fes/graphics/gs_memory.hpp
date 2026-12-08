@@ -56,6 +56,18 @@ public:
     // Pixel value in the bits the mode stores (e.g. 24 bits for CT24, 4 bits for T4HH).
     [[nodiscard]] std::uint32_t readPixel(Psm psm, std::uint32_t bp, std::uint32_t bw, std::uint32_t x,
                                           std::uint32_t y) const noexcept;
+    // The value readPixel returns for an address pixelAddress gave.
+    [[nodiscard]] std::uint32_t readAt(Psm psm, std::uint32_t address) const noexcept;
+
+    // Page geometry of a mode, for callers that walk many pixels: a page is 1 << shiftX by
+    // 1 << shiftY pixels, and pixelAddress(psm, bp, bw, x, y) equals
+    // ((bp + page * 32 + inPage / unitsPerBlock) mod 16384) * unitsPerBlock + inPage % unitsPerBlock,
+    // where page = (y >> shiftY) * ((bw << 6) >> shiftX) + (x >> shiftX) (x, y wrapped at 2048) and
+    // inPage = pixelAddress(psm, 0, 1, x mod page width, y mod page height).
+    struct PageGeometry {
+        std::uint32_t shiftX, shiftY, unitsPerBlock;
+    };
+    [[nodiscard]] static PageGeometry pageGeometry(Psm psm) noexcept;
     // Writes only the bits the mode stores; the rest of the word is kept (CT24 keeps bits 31:24,
     // T8H keeps 23:0, ...).
     void writePixel(Psm psm, std::uint32_t bp, std::uint32_t bw, std::uint32_t x, std::uint32_t y,
@@ -64,6 +76,8 @@ public:
     [[nodiscard]] std::uint32_t word(std::uint32_t index) const noexcept { return words_[index & (words_.size() - 1)]; }
     void setWord(std::uint32_t index, std::uint32_t v) noexcept { words_[index & (words_.size() - 1)] = v; }
     [[nodiscard]] const std::vector<std::uint32_t>& words() const noexcept { return words_; }
+    // All 4 MB at once (kGsMemoryBytes / 4 words), for a backend's readback.
+    [[nodiscard]] std::uint32_t* wordData() noexcept { return words_.data(); }
 
 private:
     std::vector<std::uint32_t> words_;

@@ -8,7 +8,6 @@
 #endif
 #include <windows.h>
 #include <d3d11.h>
-#include <d3dcompiler.h>
 #include <wrl/client.h>
 
 #include <algorithm>
@@ -20,20 +19,10 @@ namespace {
 
 using Microsoft::WRL::ComPtr;
 
-// A full-screen triangle from SV_VertexID; the picture is sampled bilinearly.
-constexpr const char* kShader = R"(
-Texture2D frame : register(t0);
-SamplerState smp : register(s0);
-struct VsOut { float4 pos : SV_Position; float2 uv : TEXCOORD0; };
-VsOut vs(uint id : SV_VertexID) {
-    VsOut o;
-    float2 uv = float2((id << 1) & 2, id & 2);
-    o.uv = uv;
-    o.pos = float4(uv * float2(2, -2) + float2(-1, 1), 0, 1);
-    return o;
-}
-float4 ps(VsOut i) : SV_Target { return float4(frame.Sample(smp, i.uv).rgb, 1); }
-)";
+// A full-screen triangle from SV_VertexID; the picture is sampled bilinearly (shaders/present.hlsl,
+// compiled while building).
+#include "kPresentPs.h"
+#include "kPresentVs.h"
 
 constexpr const wchar_t* kClassName = L"P3FESNativeFrame";
 
@@ -81,12 +70,8 @@ public:
                                                  D3D11_SDK_VERSION, &sd, &swap_, &device_, nullptr, &ctx_)))
             return fail("D3D11CreateDeviceAndSwapChain failed");
 
-        ComPtr<ID3DBlob> vsb, psb, err;
-        if (FAILED(D3DCompile(kShader, std::strlen(kShader), "present", nullptr, nullptr, "vs", "vs_4_0", 0, 0, &vsb, &err)) ||
-            FAILED(D3DCompile(kShader, std::strlen(kShader), "present", nullptr, nullptr, "ps", "ps_4_0", 0, 0, &psb, &err)))
-            return fail("shader compilation failed");
-        if (FAILED(device_->CreateVertexShader(vsb->GetBufferPointer(), vsb->GetBufferSize(), nullptr, &vs_)) ||
-            FAILED(device_->CreatePixelShader(psb->GetBufferPointer(), psb->GetBufferSize(), nullptr, &ps_)))
+        if (FAILED(device_->CreateVertexShader(kPresentVs, sizeof kPresentVs, nullptr, &vs_)) ||
+            FAILED(device_->CreatePixelShader(kPresentPs, sizeof kPresentPs, nullptr, &ps_)))
             return fail("shader creation failed");
         D3D11_SAMPLER_DESC smp{};
         smp.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
