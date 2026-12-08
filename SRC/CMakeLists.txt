@@ -88,5 +88,7 @@ if(WIN32)
 endif()
 add_subdirectory(compatibility/sofdec)
 
-# Executable-specific bindings (game layer).
+# Game code rewritten as readable C++ (docs/native-game-code.md), then the executable-specific
+# bindings (game layer).
+add_subdirectory(game/decomp)
 add_subdirectory(game/sles55354)

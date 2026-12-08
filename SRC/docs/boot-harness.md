@@ -10,8 +10,13 @@ p3fes-run <elf> [--symbols <symbol_addrs.txt>] [--max <instructions>] [--out <di
           [--cycles-per-vblank <n>] [--argv0 <path>] [--disc <extracted disc dir>]
           [--bindings sles55354] [--memcard <folder>] [--peek <addr>:<bytes>]...
           [--reference-interpreter] [--quiet]
+          [--decomp native|verify] [--decomp-verify-first <n>] [--decomp-verify-every <n>]
+          [--decomp-stop-on-mismatch]
 ```
 
+* `--decomp` (needs `--bindings sles55354`): binds the game functions rewritten as readable C++.
+  `native` runs them instead of the original code; `verify` compares sampled calls with the
+  original and keeps the original's result ([native-game-code.md](native-game-code.md)).
 * `--peek` (repeatable): at the stop, the guest memory range is written to the log as 32-bit
   words (`peek 0x...: ...`). For investigating a stall without a debugger.
 

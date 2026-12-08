@@ -42,3 +42,11 @@ the address. So no original code of a replaced library runs by accident.
 | Sound libraries | | not yet: the boot has not reached them |
 
 `p3fes-run --bindings sles55354` binds the SLES-55354 table ([boot-harness.md](boot-harness.md)).
+
+## Game code rewritten as C++
+
+The same mechanism carries the game's own functions rewritten as readable C++ (`game/decomp`),
+with two extra hook outcomes: `Decline` (run the original code at this entry) and `Resumed` (the
+handler already ran the original code to its return). `p3fes-run --decomp native|verify` binds
+them; verify mode compares each sampled call with the original. See
+[native-game-code.md](native-game-code.md).

@@ -21,12 +21,20 @@
 namespace p3fes::hle {
 
 struct HookOutcome {
-    enum class Action { Return, Stop };
+    // Return:  the handler replaced the function; continue at $ra (FunctionHooks::run moves there).
+    // Stop:    the run stops with `detail`.
+    // Decline: the handler did nothing; the original guest code at this entry runs instead. The
+    //          executor must execute at least the entry instruction before asking again.
+    // Resumed: the handler already left the state where execution continues (pc, nextPc and
+    //          `retired` are the handler's business), e.g. after running the original code itself.
+    enum class Action { Return, Stop, Decline, Resumed };
     Action action = Action::Return;
     std::string detail; // why the run stops (Stop only)
 
     static HookOutcome returned() { return {}; }
     static HookOutcome stop(std::string why) { return {Action::Stop, std::move(why)}; }
+    static HookOutcome declined() { return {Action::Decline, {}}; }
+    static HookOutcome resumed() { return {Action::Resumed, {}}; }
 };
 
 using HookHandler = std::function<HookOutcome(ee::EEState&, runtime::GuestMemory&)>;

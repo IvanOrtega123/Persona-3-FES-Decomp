@@ -6,6 +6,8 @@
 //             [--bindings sles55354] [--memcard <folder>] [--peek <addr>:<bytes>]...
 //             [--gs-dump <instructions>]... [--audio-out <wav>] [--audio-live] [--window]
 //             [--no-pace] [--pad-script <file>] [--reference-interpreter] [--quiet]
+//             [--decomp native|verify] [--decomp-verify-first <n>] [--decomp-verify-every <n>]
+//             [--decomp-stop-on-mismatch]
 //
 // --peek (repeatable) writes the guest memory range as 32-bit words to the run log at the stop.
 // --gs-dump <instructions> (repeatable) writes <out>/gs-<n>/: gsmem.bin (4 MB GS local memory),
@@ -23,6 +25,9 @@
 // the window and --gs-dump read the GPU's local memory back. The run refuses to start without it.
 // --reference-interpreter runs every instruction through Interpreter::step() instead of the fast
 // interpreter's slices (docs/interpreter.md, "Fast interpreter"); both give the same run.
+// --decomp (with --bindings sles55354) binds the game functions rewritten as readable C++
+// (docs/native-game-code.md): "native" runs them in place of the original code, "verify" runs
+// both for a sample of calls, keeps the original's result and logs every difference.
 //
 // This is a research instrument, not the game runtime: timing is "one retired instruction = one
 // cycle", VBLANK is the only interrupt source, and every hardware register access goes to the
@@ -33,8 +38,10 @@
 
 #include "p3fes/ee/ee_state.hpp"
 #include "p3fes/elf/elf32.hpp"
+#include "p3fes/game/sles55354_decomp.hpp"
 #include "p3fes/game/sles55354_hle.hpp"
 #include "p3fes/hle/function_hooks.hpp"
+#include "p3fes/hle/native_functions.hpp"
 #include "p3fes/interp/fast_interpreter.hpp"
 #include "p3fes/interp/interpreter.hpp"
 #include "p3fes/input/dualshock2.hpp"
@@ -205,6 +212,8 @@ struct Options {
     bool noPace = false;            // --no-pace: let a windowed run go faster than real time
     std::filesystem::path padScript; // --pad-script: scripted DualShock 2 presses by vblank
     bool referenceInterpreter = false; // --reference-interpreter: one Interpreter::step() per loop
+    hle::NativeMode decomp = hle::NativeMode::Off; // --decomp: readable C++ game functions
+    hle::VerifyPolicy decompVerify;                // --decomp-verify-*: which calls verify mode compares
 };
 
 struct MmioKey {
@@ -236,6 +245,9 @@ private:
     std::string where(std::uint32_t pc) const { return hex32(pc) + " " + symbols_.describe(pc); }
     void notePc(const ee::EEState& s);
     bool runNested(ee::EEState& state, std::uint32_t returnAddress);
+    // Guest code run for the readable C++ functions (docs/native-game-code.md).
+    std::string runGuest(ee::EEState& state, std::uint32_t returnAddress, hle::GuestRunKind kind);
+    std::uint64_t instructionsToNextTimedEvent(std::uint64_t now) const;
     void raiseTimedInterrupts(std::uint64_t now);
     std::uint64_t instructionsToNextEvent(std::uint64_t now) const;
     void writeReport(const std::string& stopReason, const std::string& stopDetail);
@@ -282,6 +294,7 @@ private:
     std::shared_ptr<iop::LoadFileServer> loadfile_;
     std::shared_ptr<iop::PadManager> pad_;
     hle::FunctionHooks hooks_;
+    std::unique_ptr<hle::NativeFunctions> decomp_; // --decomp: readable C++ game functions
     std::unique_ptr<libmc2::Libmc2> libmc2_;
     std::unique_ptr<libsdr::Libsdr> libsdr_;
     std::unique_ptr<sk::SoundFoundation> skFoundation_;
@@ -342,6 +355,11 @@ void Harness::notePc(const ee::EEState& s)
 std::uint64_t Harness::instructionsToNextEvent(std::uint64_t now) const
 {
     if (opt_.referenceInterpreter || sif_->rebooting()) return 1; // the SIF reboot counts loop passes
+    return instructionsToNextTimedEvent(now);
+}
+
+std::uint64_t Harness::instructionsToNextTimedEvent(std::uint64_t now) const
+{
     std::uint64_t next = std::min(opt_.maxInstructions, nextVblankStart_);
     if (nextVblankEnd_ != 0) next = std::min(next, nextVblankEnd_);
     if (const auto t = timers_->nextInterrupt(now)) next = std::min(next, *t);
@@ -396,8 +414,8 @@ bool Harness::runNested(ee::EEState& state, std::uint32_t returnAddress)
         notePc(state);
         if (!hooks_.empty()) {
             hle::HookOutcome ho;
-            if (const auto* h = hooks_.run(state, memory_, ho)) {
-                if (ho.action == hle::HookOutcome::Action::Return) continue;
+            if (const auto* h = hooks_.run(state, memory_, ho); h != nullptr && ho.action != hle::HookOutcome::Action::Decline) {
+                if (ho.action != hle::HookOutcome::Action::Stop) continue;
                 log("interrupt handler: native replacement " + h->name + " stopped: " + ho.detail);
                 break;
             }
@@ -417,6 +435,77 @@ bool Harness::runNested(ee::EEState& state, std::uint32_t returnAddress)
     referencePath_ += fast.referenceCount();
     executing_ = saved;
     return ok;
+}
+
+// Runs guest code for the readable C++ functions (docs/native-game-code.md) until `returnAddress`.
+// NativeCall: a call the C++ makes in --decomp native; kernel calls are served as in an interrupt
+// handler. ShadowCall: a call the C++ makes while being verified; its effects are discarded, so
+// it refuses kernel calls and records no first entries. Reference: the original function being
+// verified; it refuses kernel calls and stops at the next timed event, so a verify run takes the
+// same path as a run without native code (the verifier then lets the original run normally).
+std::string Harness::runGuest(ee::EEState& state, std::uint32_t returnAddress, hle::GuestRunKind kind)
+{
+    const bool shadow = kind == hle::GuestRunKind::ShadowCall;
+    const bool reference = kind == hle::GuestRunKind::Reference;
+    if (reference && sif_->rebooting()) return "the IOP is rebooting";
+    const std::uint64_t limit = reference ? instructionsToNextTimedEvent(state.retired) : 50'000'000;
+    const ee::EEState* saved = executing_;
+    executing_ = &state;
+    interp::Interpreter in(state, memory_, environment());
+    interp::FastInterpreter fast(state, memory_, *codeCache_, environment());
+    fast.setExtraStop(returnAddress);
+    if (!shadow) fast.setTrace(ring_, &ringPos_);
+    const std::uint64_t start = state.retired;
+    std::string failure;
+    while (true) {
+        if (state.pc == returnAddress && state.inDelaySlot == 0) break;
+        const std::uint64_t used = state.retired - start;
+        if (used >= limit) {
+            failure = reference ? "a timed event comes first" : "instruction limit";
+            break;
+        }
+        if (!shadow) notePc(state);
+        // A library replacement (libmc2, Sofdec, ...) changes host state that a discarded or
+        // abandoned run cannot take back: verification gives up before reaching one.
+        if (kind != hle::GuestRunKind::NativeCall && state.inDelaySlot == 0 && hooks_.find(state.pc) != nullptr &&
+            !(decomp_ && decomp_->owns(state.pc))) {
+            failure = "reaches the native replacement at " + where(state.pc);
+            break;
+        }
+        hle::HookOutcome ho;
+        const hle::Hook* h = nullptr;
+        try {
+            h = hooks_.run(state, memory_, ho);
+        } catch (const std::exception& e) {
+            failure = e.what();
+            break;
+        }
+        if (h != nullptr && ho.action != hle::HookOutcome::Action::Decline) {
+            if (ho.action == hle::HookOutcome::Action::Stop) {
+                failure = h->name + ": " + ho.detail;
+                break;
+            }
+            continue;
+        }
+        const auto r = opt_.referenceInterpreter ? in.step() : fast.run(limit - used).result;
+        if (r.ok()) continue;
+        if (r.reason == interp::StopReason::Exception && r.exception == ee::ExcCode::Sys) {
+            if (kind != hle::GuestRunKind::NativeCall) {
+                failure = "kernel call at " + where(r.pc);
+                break;
+            }
+            const auto k = kernel_->syscall(state, true);
+            if (k.action == kernel::Action::Continue) continue;
+            failure = "kernel call stopped: " + k.detail + " at " + where(r.pc);
+            break;
+        }
+        failure = std::string(r.detail) + " at " + where(r.pc);
+        break;
+    }
+    fastPath_ += fast.fastPathCount();
+    referencePath_ += fast.referenceCount();
+    executing_ = saved;
+    return failure;
 }
 
 int Harness::run()
@@ -622,10 +711,21 @@ int Harness::run()
         };
         sofdec_ = std::make_unique<sofdec::MwPlayer>(std::move(mw));
         game::sles55354::bindSofdec(hooks_, *sofdec_);
+        if (opt_.decomp != hle::NativeMode::Off) {
+            decomp_ = std::make_unique<hle::NativeFunctions>(
+                opt_.decomp, opt_.decompVerify,
+                [this](ee::EEState& s, std::uint32_t ret, hle::GuestRunKind kind) { return runGuest(s, ret, kind); },
+                [this](const std::string& l) { log(l); });
+            game::sles55354::addDecompFunctions(*decomp_);
+            decomp_->bind(hooks_);
+            log(std::string("decomp: ") + std::to_string(decomp_->size()) + " readable C++ game functions bound (" +
+                (opt_.decomp == hle::NativeMode::Native ? "native" : "verify") + ")");
+        }
         log("bound " + std::to_string(hooks_.all().size()) + " native replacements for SLES-55354");
     } else if (!opt_.bindings.empty()) {
         throw std::invalid_argument("unknown bindings " + opt_.bindings);
     }
+    if (opt_.decomp != hle::NativeMode::Off && !decomp_) throw std::invalid_argument("--decomp needs --bindings sles55354");
 
     // The state the EE kernel leaves for a program started by ExecPS2: kernel mode, COP0-2 usable,
     // INTC/DMAC lines unmasked, interrupts off until the program's own `ei`. Assumed, see
@@ -717,8 +817,8 @@ int Harness::run()
                 ho = hle::HookOutcome::stop(std::string("guest memory access failed: ") + e.what());
                 h = hooks_.find(cpu_.pc);
             }
-            if (h != nullptr) {
-                if (ho.action == hle::HookOutcome::Action::Return) continue;
+            if (h != nullptr && ho.action != hle::HookOutcome::Action::Decline) {
+                if (ho.action != hle::HookOutcome::Action::Stop) continue;
                 stopReason = "native replacement";
                 stopDetail = h->name + ": " + ho.detail + " (return address " + where(caller) + ")";
                 break;
@@ -778,6 +878,10 @@ int Harness::run()
         log("fast interpreter: " + std::to_string(slices_) + " loop passes, " + std::to_string(fastPath_) +
             " instructions on the fast path, " + std::to_string(referencePath_) + " on the reference path, " +
             std::to_string(cs.decodes) + " words decoded, " + std::to_string(cs.invalidations) + " re-decoded");
+    }
+    if (decomp_) {
+        for (const auto& l : decomp_->report()) log("decomp: " + l);
+        log("decomp: " + std::to_string(decomp_->totalMismatches()) + " mismatches in all");
     }
     log("last instructions:");
     for (std::size_t i = 0; i < ring_.size(); ++i) {
@@ -1123,6 +1227,16 @@ int main(int argc, char** argv)
             else if (a == "--pad-script") o.padScript = next();
             else if (a == "--reference-interpreter") o.referenceInterpreter = true;
             else if (a == "--quiet") o.quiet = true;
+            else if (a == "--decomp") {
+                const std::string m = next();
+                if (m == "native") o.decomp = hle::NativeMode::Native;
+                else if (m == "verify") o.decomp = hle::NativeMode::Verify;
+                else if (m == "off") o.decomp = hle::NativeMode::Off;
+                else throw std::invalid_argument("--decomp wants native, verify or off");
+            }
+            else if (a == "--decomp-verify-first") o.decompVerify.firstCalls = std::stoull(next());
+            else if (a == "--decomp-verify-every") o.decompVerify.every = std::stoull(next());
+            else if (a == "--decomp-stop-on-mismatch") o.decompVerify.stopOnMismatch = true;
             else if (a == "--gs-dump") {
                 o.gsDumps.push_back(std::stoull(next()));
                 std::sort(o.gsDumps.begin(), o.gsDumps.end());
@@ -1140,7 +1254,7 @@ int main(int argc, char** argv)
         return h.run();
     } catch (const std::exception& e) {
         std::cerr << "error: " << e.what() << "\nusage: p3fes-run <elf> [--symbols <file>] [--max <n>] [--out <dir>] "
-                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--peek <addr>:<bytes>] [--gs-dump <instructions>] [--audio-out <wav>] [--audio-live] [--window] [--no-pace] [--pad-script <file>] [--reference-interpreter] [--quiet]\n";
+                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--peek <addr>:<bytes>] [--gs-dump <instructions>] [--audio-out <wav>] [--audio-live] [--window] [--no-pace] [--pad-script <file>] [--reference-interpreter] [--quiet] [--decomp native|verify] [--decomp-verify-first <n>] [--decomp-verify-every <n>] [--decomp-stop-on-mismatch]\n";
         return 1;
     }
 }
