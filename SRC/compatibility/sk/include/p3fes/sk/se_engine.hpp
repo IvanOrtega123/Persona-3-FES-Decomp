@@ -16,7 +16,8 @@
 //
 // Not modelled: the output buffer's capacity (0x09AC drops a packet that does not fit; the native
 // sink takes every message), the set-to-port table at instance +0x10 (no export that fills it is
-// used; the port is the instance's default, the SKSESQ player), and exports 10-14.
+// used; the port is the instance's default, the SKSESQ player), and export 13 (sets a state's id
+// word +0x38) and 14.
 #pragma once
 
 #include <array>
@@ -84,6 +85,9 @@ public:
     std::int32_t control(unsigned player, std::uint32_t id, std::uint32_t mode);
     // Export 8: frees a state that is not playing; 0 or -1.
     std::int32_t release(unsigned player, std::uint32_t id);
+    // Export 10 (0x267C): a selected state's flags, or -1. Exports 11 (0x26F0) and 12 (0x276C)
+    // return its bit 1 (playing) and bit 2 (ended) the same way.
+    [[nodiscard]] std::int32_t flags(unsigned player, std::uint32_t id) const;
     // Export 5: one SKSOUND tick of `intervalMicros`.
     void tick(std::uint32_t intervalMicros);
 

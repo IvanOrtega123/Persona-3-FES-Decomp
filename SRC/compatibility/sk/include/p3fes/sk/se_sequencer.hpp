@@ -36,8 +36,14 @@
 //   -0x130), then export 8 frees it (non-zero: -0x12E). The result is 0.
 //   Other subcommands: -0x136.
 //
+// Kind 3 (0x0FE0): arguments track, subcommand, tag 0xA, id. Track below the count and held by a
+// player (else -0x65). Subcommand 0 asks MODSESQ export 11 (playing), 1 export 12 (ended), 3
+// export 10 (the state's flags); a negative answer (no such state) becomes -0x12B. Other
+// subcommands: -0x136. Unknown: with a tag other than 0xA SKSESQ returns whatever register t1
+// held (uninitialised); the native side returns 0.
+//
 // Implemented natively: the sequence-data table, the attach, kind 2, and MODSESQ itself
-// (se_engine.hpp) ticked at SKSOUND's rate. Kinds 1 and 3 still stop the run with their arguments.
+// (se_engine.hpp) ticked at SKSOUND's rate, and kind 3. Kind 1 still stops the run with its arguments.
 #pragma once
 
 #include "p3fes/hle/function_hooks.hpp"
@@ -73,6 +79,7 @@ public:
     static constexpr std::uint32_t kErrorStart = 0xFFFFFED1u;       // -0x12F
     static constexpr std::uint32_t kErrorStop = 0xFFFFFED0u;        // -0x130
     static constexpr std::uint32_t kErrorFree = 0xFFFFFED2u;        // -0x12E
+    static constexpr std::uint32_t kErrorStatus = 0xFFFFFED5u;      // -0x12B
 
     // `iopRam`: the HLE IOP RAM, where the sequence data lives.
     explicit SeSequencer(unsigned maxEntry = kDefaultCount, unsigned players = kDefaultCount,
@@ -108,6 +115,7 @@ private:
     hle::HookOutcome attach(const std::array<std::uint32_t, 6>& a, std::uint32_t& result, Tracks* tracks,
                             HardwareSynth* synth);
     void play(const std::array<std::uint32_t, 6>& a, std::uint32_t& result, Tracks* tracks);
+    void status(const std::array<std::uint32_t, 6>& a, std::uint32_t& result, Tracks* tracks);
 
     std::vector<Sequence> sequences_;
     std::vector<std::uint32_t> players_;

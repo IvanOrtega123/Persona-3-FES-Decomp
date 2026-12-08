@@ -41,10 +41,11 @@ TEST_CASE("sksesq: sequence-data slots, as the game's boot registers its first s
     CHECK_EQ(r, sk::kErrorUnknown);
     CHECK(sesqReturned(sq.command(4, {}, r)));
     CHECK_EQ(r, sk::kErrorUnknown);
-    // The attach needs the track table and SKHSYNTH; kinds 1 and 3 are not replaced.
+    // The attach needs the track table and SKHSYNTH; kind 1 is not replaced; kind 3 without tracks: -0x65.
     CHECK(!sesqReturned(sq.command(0, {5, 0xFFFFFFFF, 0, 0, 0, 0}, r)));
     CHECK(!sesqReturned(sq.command(1, {}, r)));
-    CHECK(!sesqReturned(sq.command(3, {}, r)));
+    CHECK(sesqReturned(sq.command(3, {}, r)));
+    CHECK_EQ(r, sk::SeSequencer::kErrorNoSlot);
 }
 
 TEST_CASE("sksesq: module 4 through SKSOUND's dispatch, with and without SKSESQ loaded")

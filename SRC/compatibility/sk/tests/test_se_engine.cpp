@@ -170,7 +170,22 @@ TEST_CASE("sksesq: kind 2 plays and stops a sequence on the attached track, as t
     // Stopping it again: export 9 has no such state.
     CHECK(sq.command(2, {0, 2, 0xA, kept, 0, 0}, r, &tracks, &hs).action == hle::HookOutcome::Action::Return);
     CHECK_EQ(r, sk::SeSequencer::kErrorStop);
-    // Kinds 1 and 3 are still not replaced.
+    // Kind 3: the FES menu asks whether state 0 ended; no such state.
+    CHECK(sq.command(3, {0, 1, 0xA, 0, 0, 0}, r, &tracks, &hs).action == hle::HookOutcome::Action::Return);
+    CHECK_EQ(r, sk::SeSequencer::kErrorStatus);
+    CHECK(sq.command(2, {0, 7, 0xA, 0, 0, 0}, r, &tracks, &hs).action == hle::HookOutcome::Action::Return);
+    const std::uint32_t live = r;
+    CHECK(sq.command(3, {0, 0, 0xA, live, 0, 0}, r, &tracks, &hs).action == hle::HookOutcome::Action::Return);
+    CHECK_EQ(r, 1u); // playing
+    CHECK(sq.command(3, {0, 1, 0xA, live, 0, 0}, r, &tracks, &hs).action == hle::HookOutcome::Action::Return);
+    CHECK_EQ(r, 0u); // not ended
+    CHECK(sq.command(3, {0, 3, 0xA, live, 0, 0}, r, &tracks, &hs).action == hle::HookOutcome::Action::Return);
+    CHECK_EQ(r, 3u); // selected | playing
+    CHECK(sq.command(3, {0, 2, 0xA, live, 0, 0}, r, &tracks, &hs).action == hle::HookOutcome::Action::Return);
+    CHECK_EQ(r, sk::kErrorUnknown);
+    CHECK(sq.command(3, {1, 0, 0xA, live, 0, 0}, r, &tracks, &hs).action == hle::HookOutcome::Action::Return);
+    CHECK_EQ(r, sk::SeSequencer::kErrorNoSlot); // track 1 has no player
+    // Kind 1 is still not replaced.
     CHECK(sq.command(1, {}, r, &tracks, &hs).action != hle::HookOutcome::Action::Return);
 }
 

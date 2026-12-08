@@ -182,17 +182,33 @@ holding the track is searched (-0x65).
 | 2 (stop) | id | needs track flag 0x80000 (-0x66); export 9 mode 0 (non-zero → -0x130), export 8 frees (non-zero → -0x12E) | 0 |
 | others | | | -0x136 |
 
+Kind 3 (0x0FE0) queries a state: track, subcommand, tag 0xA, state id. The track must be below
+the count and held by a player (-0x65); there is no flags check. MODSESQ exports 10-12 look the id
+up in the player's instance and return -1 when it is not allocated, which SKSESQ turns into -0x12B.
+
+| Subcommand | MODSESQ export | Result |
+|---|---|---|
+| 0 | 11 (0x26F0) | state flags bit 1 (playing) |
+| 1 | 12 (0x276C) | state flags bit 2 (ended) |
+| 3 | 10 (0x267C) | the state flags word |
+| others | | -0x136 |
+
+Unknown: with a tag other than 0xA, SKSESQ returns register t1, which that path never sets.
+Decision: the native side returns 0.
+
 | Part | Native |
 |---|---|
 | Kind 0 sequence-data table (subcommands 0, 0xA) | yes (exact) |
 | Kind 0 subcommand 5 (attach to a track) | yes, with MODSESQ's load |
 | Kind 2 (play, stop) | yes |
 | MODSESQ (sequencer, `se_engine`) | yes, ticked by SKSOUND's timer; its SE packets go to a sink (below) |
-| Kinds 1, 3 | stop with their arguments |
+| Kind 3 (state queries) | yes |
+| Kind 1 | stops with its arguments |
 
 **Observed boot use:** subcommand 0, slot -1, IOP 0x153240, size 0xF40 (2.12G instructions,
 right after the SKHSYNTH bank attach), then subcommand 5, track 0, slot 0. Pressing Start on the
-title screen sends kind 2: track 0, play, tag 0xA, set 0, sequence 1 (COMSE.SQ).
+title screen sends kind 2: track 0, play, tag 0xA, set 0, sequence 1 (COMSE.SQ). Pressing Cross on the FES "The Journey / The Answer" menu sends kind 3:
+track 0, subcommand 1 (ended?), tag 0xA, id 0, from 0x00520300.
 
 ### MODSESQ: the SE sequencer (`compatibility/sk/se_engine`)
 
@@ -254,6 +270,6 @@ docs/cri-adx-replacement.md.
 ## Tests
 
 `compatibility.sk`: the game's boot settings through module 0, scaling, error results and stops;
-MODSESQ on synthetic SQ data (chunk checks, ids, timing, loops, velocity and pan, kind 2).
+MODSESQ on synthetic SQ data (chunk checks, ids, timing, loops, velocity and pan, kinds 2 and 3).
 `compatibility.libsdr`: libsd entry validation, stored values and refusals; libsdr init, libsd
 commands, handler commands, user command dispatch, callback init/quit return values.

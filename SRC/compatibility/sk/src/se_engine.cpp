@@ -226,6 +226,14 @@ std::int32_t SeEngine::release(unsigned player, std::uint32_t id)
     return 0;
 }
 
+std::int32_t SeEngine::flags(unsigned player, std::uint32_t id) const
+{
+    if (!valid(player) || id >= kStates) return -1;
+    const Instance& in = instances_[player];
+    if ((in.allocated & (1u << id)) == 0) return -1;
+    return static_cast<std::int32_t>(in.states[id].flags);
+}
+
 void SeEngine::tick(std::uint32_t intervalMicros)
 {
     const std::uint32_t inc = intervalMicros << 7; // MODSESQ .bss 0x2B70, set by export 4

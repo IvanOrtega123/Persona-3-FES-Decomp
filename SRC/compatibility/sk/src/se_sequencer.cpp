@@ -32,7 +32,11 @@ HookOutcome SeSequencer::command(std::uint32_t kind, const std::array<std::uint3
         play(a, result, tracks);
         return HookOutcome::returned();
     }
-    if (kind == 1 || kind == 3)
+    if (kind == 3) {
+        status(a, result, tracks);
+        return HookOutcome::returned();
+    }
+    if (kind == 1)
         return HookOutcome::stop(describe("Standard Kit: SE sequence player command not replaced (audio deferred)", kind, a));
     if (kind != 0) {
         result = kErrorUnknownCommand;
@@ -111,6 +115,33 @@ HookOutcome SeSequencer::attach(const std::array<std::uint32_t, 6>& a, std::uint
     if (outcome.action != hle::HookOutcome::Action::Return) return outcome;
     result = static_cast<std::int32_t>(synthResult) < 0 ? kErrorSynth : track;
     return HookOutcome::returned();
+}
+
+void SeSequencer::status(const std::array<std::uint32_t, 6>& a, std::uint32_t& result, Tracks* tracks)
+{
+    const std::uint32_t track = a[0], sub = a[1];
+    std::uint32_t player = 0; // 0x0FFC: track below the count, then the player holding it
+    if (tracks && track < tracks->count())
+        while (player < players_.size() && players_[player] != track) ++player;
+    if (!tracks || track >= tracks->count() || player >= players_.size()) {
+        result = kErrorNoSlot;
+        return;
+    }
+    if (sub != 0 && sub != 1 && sub != 3) {
+        result = kErrorUnknownCommand;
+        return;
+    }
+    if (a[2] != 0xA) { // Unknown: SKSESQ returns an uninitialised register here
+        result = 0;
+        return;
+    }
+    const std::int32_t f = engine_.flags(player, a[3]);
+    if (f < 0) {
+        result = kErrorStatus;
+        return;
+    }
+    const auto v = static_cast<std::uint32_t>(f);
+    result = sub == 0 ? (v >> 1) & 1u : sub == 1 ? (v >> 2) & 1u : v;
 }
 
 void SeSequencer::play(const std::array<std::uint32_t, 6>& a, std::uint32_t& result, Tracks* tracks)
