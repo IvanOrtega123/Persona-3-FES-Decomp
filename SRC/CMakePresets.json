@@ -24,7 +24,11 @@
       "name": "windows-msvc-release",
       "displayName": "Windows x64 MSVC RelWithDebInfo",
       "inherits": "windows-base",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_C_FLAGS_RELWITHDEBINFO": "/O2 /Ob2 /DNDEBUG",
+        "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "/O2 /Ob2 /DNDEBUG"
+      }
     },
     {
       "name": "windows-msvc-jit",
@@ -32,6 +36,8 @@
       "inherits": "windows-base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_C_FLAGS_RELWITHDEBINFO": "/O2 /Ob2 /DNDEBUG",
+        "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "/O2 /Ob2 /DNDEBUG",
         "P3FES_ENABLE_JIT": "ON",
         "LLVM_DIR": "$env{P3FES_LLVM_ROOT}/lib/cmake/llvm"
       }
