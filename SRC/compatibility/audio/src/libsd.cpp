@@ -60,6 +60,10 @@ Libsd::Error Libsd::setParam(std::uint16_t entry, std::uint16_t value)
 Libsd::Error Libsd::getParam(std::uint16_t entry, std::uint16_t& value) const
 {
     if (auto err = checkParam(entry)) return err;
+    if (regOf(entry) == reg::kEnvX && playback_) {
+        value = playback_->envx(entry & 1u, voiceOf(entry));
+        return std::nullopt;
+    }
     if (playbackParam(regOf(entry)))
         return text("libsd: parameter produced by playback, which is not rendered yet:", entry);
     const auto it = params_.find(entry);
@@ -76,11 +80,13 @@ Libsd::Error Libsd::setSwitch(std::uint16_t entry, std::uint32_t value)
     if (r == reg::kEndX) return text("libsd: write to the read-only ENDX switch", entry);
     const unsigned core = entry & 1u;
     if (r == reg::kKon) {
-        keyed_[core] |= value; // PLACEHOLDER: voices are not rendered
+        keyed_[core] |= value;
+        if (playback_) playback_->keyOn(core, value);
         return std::nullopt;
     }
     if (r == reg::kKoff) {
         keyed_[core] &= ~value;
+        if (playback_) playback_->keyOff(core, value);
         return std::nullopt;
     }
     switches_[entry] = value;
@@ -91,6 +97,10 @@ Libsd::Error Libsd::getSwitch(std::uint16_t entry, std::uint32_t& value) const
 {
     const unsigned r = regOf(entry);
     if (r < reg::kPmon || r > reg::kVMixER || !coreEntry(entry)) return text("libsd: invalid switch entry", entry);
+    if (r == reg::kEndX && playback_) {
+        value = playback_->endx(entry & 1u);
+        return std::nullopt;
+    }
     if (r == reg::kKon || r == reg::kKoff || r == reg::kEndX)
         return text("libsd: switch produced by playback, which is not rendered yet:", entry);
     const auto it = switches_.find(entry);

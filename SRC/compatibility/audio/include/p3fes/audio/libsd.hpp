@@ -4,9 +4,9 @@
 // calls to this class. It keeps the values the game sets through the libsd API, with the entry
 // encoding of the public libsd headers (core in bit 0, voice in bits 1-5, register in bits 8-15).
 //
-// PLACEHOLDER: nothing is rendered. Key-on and key-off switches are stored, but no voice plays
-// and no audio is produced; values that only playback would produce (envelope, current volume,
-// end flags) are not available and are refused rather than invented.
+// Playback: an attached VoicePlayback (the SPU2 voice engine, spu2.hpp) receives key-on and
+// key-off and answers ENDX and ENVX. Without one, key switches are only recorded and values that
+// only playback produces (envelope, current volume, end flags) are refused rather than invented.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ struct EffectAttr {
     std::uint32_t delay = 0, feedback = 0;
 };
 
+// What plays the voices: told about key-on/off, asked for the values playback produces.
+class VoicePlayback {
+public:
+    virtual ~VoicePlayback() = default;
+    virtual void keyOn(unsigned core, std::uint32_t voices) = 0;
+    virtual void keyOff(unsigned core, std::uint32_t voices) = 0;
+    [[nodiscard]] virtual std::uint32_t endx(unsigned core) const = 0;
+    [[nodiscard]] virtual std::uint16_t envx(unsigned core, unsigned voice) const = 0;
+};
+
 class Libsd {
 public:
     // Each call returns an error text, or nothing on success; getters fill `value`.
@@ -56,6 +66,24 @@ public:
     // work-area clear (mode bit 8) is recorded but there is no sound memory to clear yet.
     Error setEffectAttr(unsigned core, const EffectAttr& attr);
     [[nodiscard]] const std::optional<EffectAttr>& effectAttr(unsigned core) const noexcept { return effect_[core & 1]; }
+
+    void setPlayback(VoicePlayback* playback) noexcept { playback_ = playback; }
+    // A stored value, or nothing when never set (for the voice engine).
+    [[nodiscard]] std::optional<std::uint16_t> param(std::uint16_t entry) const
+    {
+        const auto it = params_.find(entry);
+        return it == params_.end() ? std::nullopt : std::optional<std::uint16_t>(it->second);
+    }
+    [[nodiscard]] std::optional<std::uint32_t> addr(std::uint16_t entry) const
+    {
+        const auto it = addrs_.find(entry);
+        return it == addrs_.end() ? std::nullopt : std::optional<std::uint32_t>(it->second);
+    }
+    [[nodiscard]] std::optional<std::uint32_t> switchValue(std::uint16_t entry) const
+    {
+        const auto it = switches_.find(entry);
+        return it == switches_.end() ? std::nullopt : std::optional<std::uint32_t>(it->second);
+    }
 
     // Voices keyed on and not keyed off since, per core (bit = voice). Bookkeeping only.
     [[nodiscard]] std::uint32_t keyedOn(unsigned core) const noexcept { return keyed_[core & 1]; }
@@ -87,6 +115,7 @@ private:
     std::map<std::uint16_t, std::uint16_t> coreAttrs_;
     std::uint32_t keyed_[2] = {0, 0};
     std::optional<EffectAttr> effect_[2];
+    VoicePlayback* playback_ = nullptr;
 };
 
 } // namespace p3fes::audio
