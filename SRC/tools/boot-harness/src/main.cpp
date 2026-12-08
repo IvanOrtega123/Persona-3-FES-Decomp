@@ -87,6 +87,8 @@
 #include <thread>
 #include <tuple>
 #include <unordered_set>
+#include <unordered_map>
+#include <memory>
 #include <vector>
 
 using namespace p3fes;
@@ -97,7 +99,12 @@ namespace {
 // device or archive prefix is accepted too), looked up case-insensitively in the extracted CVM
 // archives (<package>/cvm/<archive>/...) and the disc tree. Decision: the longest trailing part of
 // the path that exists wins; the archive the game names is not checked.
-std::optional<std::vector<std::uint8_t>> openMovieFile(const std::filesystem::path& discDir, const std::string& guestName)
+// File name (upper case) -> first file of that name in the roots, in the order the recursive
+// search below visits them; built once per run, on the first name the path lookup misses.
+using MovieNameIndex = std::unordered_map<std::string, std::filesystem::path>;
+
+std::optional<std::vector<std::uint8_t>> openMovieFile(const std::filesystem::path& discDir, const std::string& guestName,
+                                                       std::optional<MovieNameIndex>& index)
 {
     if (discDir.empty()) return std::nullopt;
     std::string name = guestName;
@@ -140,8 +147,14 @@ std::optional<std::vector<std::uint8_t>> openMovieFile(const std::filesystem::pa
         if (e.is_directory()) roots.push_back(e.path());
     roots.push_back(discDir);
     auto read = [](const std::filesystem::path& path) {
-        std::ifstream f(path, std::ios::binary);
-        return std::vector<std::uint8_t>((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        std::ifstream f(path, std::ios::binary | std::ios::ate);
+        std::vector<std::uint8_t> bytes;
+        if (!f) return bytes;
+        bytes.resize(static_cast<std::size_t>(f.tellg()));
+        f.seekg(0);
+        f.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        bytes.resize(static_cast<std::size_t>(f.gcount()));
+        return bytes;
     };
     for (std::size_t from = 0; from < parts.size(); ++from)
         for (const auto& root : roots)
@@ -150,9 +163,13 @@ std::optional<std::vector<std::uint8_t>> openMovieFile(const std::filesystem::pa
     // so the directory is not in the name. Decision: the first file of that name in the
     // archives wins (every SFD name is unique in DATA.CVM).
     if (parts.empty()) return std::nullopt;
-    for (const auto& root : roots)
-        for (const auto& e : std::filesystem::recursive_directory_iterator(root, ec))
-            if (e.is_regular_file() && upper(e.path().filename().string()) == parts.back()) return read(e.path());
+    if (!index) {
+        index.emplace();
+        for (const auto& root : roots)
+            for (const auto& e : std::filesystem::recursive_directory_iterator(root, ec))
+                if (e.is_regular_file()) index->try_emplace(upper(e.path().filename().string()), e.path());
+    }
+    if (auto it = index->find(parts.back()); it != index->end()) return read(it->second);
     return std::nullopt;
 }
 
@@ -587,7 +604,9 @@ int Harness::run()
         sofdec::MwPlayerConfig mw;
         auto discDir = std::filesystem::path(opt_.disc);
         if (!discDir.empty() && !discDir.has_filename()) discDir = discDir.parent_path();
-        mw.openFile = [discDir](const std::string& name) { return openMovieFile(discDir, name); };
+        mw.openFile = [discDir, index = std::make_shared<std::optional<MovieNameIndex>>()](const std::string& name) {
+            return openMovieFile(discDir, name, *index);
+        };
         // Guest time: one retired instruction is one cycle of the 294.912 MHz EE (this harness's timing).
         mw.guestSeconds = [this] { return static_cast<double>(executing_->retired) / 294'912'000.0; };
         mw.log = [this](const std::string& l) { log(l); };
@@ -820,7 +839,11 @@ void Harness::presentFrame()
 {
     std::uint64_t regs[15];
     for (unsigned r = 0; r < 15; ++r) regs[r] = gs_->display(r);
-    const auto frame = graphics::composeDisplay(gpuReadback(), regs);
+    // Only the blocks the two read circuits show come back from the GPU (the rest of the core's
+    // copy is stale until the next full readback, which every other reader does).
+    for (const auto& range : graphics::displayBlocks(regs))
+        if (range.count != 0) gpu_->downloadBlocks(gsCore_->memory(), range.first, range.count);
+    const auto frame = graphics::composeDisplay(gsCore_->memory(), regs);
     if (!presenter_->present(frame.width, frame.height, frame.rgba)) windowClosed_ = true;
 }
 
