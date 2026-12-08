@@ -78,3 +78,27 @@ the run: sound effects are not implemented yet ("audio deferred", docs/sound-rep
 
 Tests: `engine/input/tests/test_dualshock2.cpp` (button, trigger, stick and keyboard mapping,
 deadzone, button names, script parsing and errors).
+
+## New Game path (observed 2026-12-08, fd52efc, no bypass)
+
+A pad script drives a boot from the title through New Game into the first free-roam scene with no
+stop: Start (skip movie, twice), Start on "PRESS ANY BUTTON", Cross on **The Journey**, Down + Cross
+on **NEW GAME**, Cross through the FES intro text, Down + Cross for **No** at "Transfer your data?",
+Cross for Normal and the following text, the opening movie, name entry, "Proceed? Yes", the dorm
+scene (4/7 Late Night), the next morning, and Gekkoukan "1st Floor, Main Lobby" (4/7 Early
+Morning) from about vblank 37,000 (218G).
+
+The script (kept outside the repository as UserData/pad-new-game.txt):
+
+- `1900`/`2000`/`2100 start`, `2300 cross`, `2500 down`, `2560 cross`.
+- Cross every 100 vblanks from `3400` to `5800`, then `5860 down`, `5900 cross`.
+- Cross every 100 vblanks from `6000` to `21600`. During name entry Cross types the letter under the
+  cursor and a full 8-letter last name moves on to the first name.
+- `21800 21830 start`. Start must be **held** (30 vblanks here): a 6-vblank Start press was not
+  taken on the name screen (Observed; the reason is unknown). Then `21900 cross` confirms, and Cross
+  every 100 vblanks to the lobby.
+
+**Measured:** 236G (40,011 vblanks, 800 s of game time) took 1,587 s headless: the 3D scenes run at
+about half real speed. Before the dorm scene the boot is faster than real time.
+**Observed:** visual glitches on the load-data screen (garbled row headers), the name-entry
+keyboard (striped lines) and one fade at ~22,200 vblanks. Not investigated yet.
