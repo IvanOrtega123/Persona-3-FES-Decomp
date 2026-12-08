@@ -30,11 +30,12 @@ using hle::Ref;
 // addresses are guest code the C++ still calls on the interpreter.
 struct GameAddresses {
     // --- data (g_data.c, datCalendar.c) ---
-    u32 globalFlags = 0;        // gGlobalWork.flags: u32[FLG_MAX / 32]
-    u32 calendarWork = 0;       // gGlobalWork.calendarWork (CalendarWork below)
+    u32 globalWork = 0;         // gGlobalWork (DatGlobal: the save data; layout in g_data.hpp)
+    u32 partyPcs = 0;           // gPartyPcs: DatPc[10] for pc ids 2..11 (gPcs is it biased by two)
+    u32 playerExpThreshold = 0; // sPlayerExpThreshold: u32[99], experience needed per level
     u32 numOfDaysInMonths = 0;  // gNumOfDaysInMonths: s16[12], January first
     u32 holidays = 0;           // sHolidays: {s16 month, s16 day}[], ended by month == -1
-    u32 setFlagSourceFile = 0;  // the source-file string datSetFlag passes to K_Assert
+    u32 gDataSourceFile = 0;    // g_data.c's source-file string, passed to K_Assert
     u32 hitString = 0;          // "hit \n", printed by datSetFlag for flag 4982
 
     // --- guest functions not rewritten yet ---

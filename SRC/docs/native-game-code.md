@@ -107,10 +107,18 @@ would block stops the run with the function's name.
 |---|---|---|---|
 | `Main/g_data.c` | `datGetDaysSinceApr5`, `datGetTime`, `datGetDaysSkipTarget`, `datGetTimeSkipTarget`, `datGetSkipToTarget`, `datSetDaysSinceApr5`, `datSetTime`, `datSetDaysSkipTarget`, `datSetTimeSkipTarget`, `datSetSkipToTarget`, `datGetFlag`, `datSetFlag` | 0x00170650-0x00170920 | all but `datSetDaysSinceApr5` (calls guest code) |
 | `datCalendar.c` | `clndGetMonthFromDaysSinceApr5`, `clndGetDaysSinceStartFromDate`, `clndGetCurrentMonth`, `clndGetDayOfMonthFromDaysSinceApr5`, `clndGetCurrentDay`, `clndGetWeekDay`, `clndGetCurrentWeekDay`, `clndIsHolidayOrSunday` | 0x0017EF60-0x0017F420 | all |
+| `Main/g_data.c` (batch 2) | `datGetAcademicPoint`, `datGetCharmPoint`, `datGetCouragePoint`, `datGetPersonaId`, `datGetEquippedPersona`, `datGetUnit`, `datInitUnit`, `datSetLevel`, `datSetHp`, `datSetSp`, `datSetExp`, `datLevelFromExp`, `datGetAiTactic`, `datGetSocialLinkLevel`, `datGetActiveSocialLink`, `datSetActiveSocialLink`, `datGetMoney`, `datSetMoney`, `datAddMoney`, `datGetPartyId`, `datSetPartyId`, `datGetAuxData`, `datSetAuxData`, `datClearAuxData`, `datClearFlagAll` | 0x0016DE20-0x00170B80 | all, on the paths without a failed `K_Assert` |
 
 The unit test (`game.decomp`, enabled by `P3FES_MAIN_ELF=<path to main.elf>`) runs each original on
-the reference interpreter and the C++ on 2,000 random inputs per function and compares `$v0` and
-`gGlobalWork`. Without the variable it checks the C++ on synthetic tables only.
+the reference interpreter and the C++ on random inputs (2,000 rounds for the first batch, 1,000 with
+random party records and hero fields for batch 2) and compares `$v0` and the memory from `gPcs` to
+the end of `gGlobalWork` (0x00836000-0x00842000). Arguments are passed sign-extended, as the EE ABI
+does. Without the variable it checks the C++ on synthetic tables only. Failed-assert paths call
+`K_Assert` (guest code that reaches the kernel) and are not unit-tested; the C++ calls the same
+guest function with the same file and line.
+
+**Decision:** `datInitUnit` clears the 0x3C-byte `DatUnit` with a native fill instead of calling the
+game's `memset` (0x00523648); the result in memory is the same, and the verifier compares all of it.
 
 **Observed (2026-12-08, New Game pad script to 220G instructions, the school lobby):** with
 `--decomp verify` the 20 functions were reached 189,512 times; 1,946 calls were verified with
@@ -120,9 +128,26 @@ byte-identical to a run without `--decomp`. Most called: `clndGetDaysSinceStartF
 `datGetFlag` 58,835, `clndGetWeekDay` 34,654, `datSetFlag` 17,646. Verify mode cost 13 s on a
 951 s run.
 
-European data addresses (evidence in `sles55354_decomp.cpp`): `gGlobalWork.flags` 0x0083C59C,
-`gGlobalWork.calendarWork` 0x00838B1C, `gNumOfDaysInMonths` 0x005E5DE0, `sHolidays` 0x005E5CC0,
-`_gp` 0x007D4FF0.
+**Observed (2026-12-08, same path, `--decomp native`, first 20 functions):** every call ran the C++
+only. The run reached the same school-lobby frame: `frame.bmp`, both display buffers and the whole
+GS memory at 100G, 160G and 219G, and the `gGlobalWork` peeks, are byte-identical to the run without
+`--decomp`. Only the GS upload history inside each dump window differs, because a native call takes
+one instruction of guest time instead of the original's count.
+
+**Observed (2026-12-08, same path, `--decomp verify`, all 45 functions):** 33 of them were reached;
+every sampled call matched (0 mismatches, 0 skipped). New in batch 2: `datGetAuxData` and
+`datSetAuxData` 17,348 calls each, `datSetActiveSocialLink` 6,842, `datSetHp`/`datSetSp` 80 each,
+`datInitUnit` 30, and `datGetUnit`, `datSetLevel`, `datSetExp`, `datSetMoney`, `datGetPartyId`,
+`datSetPartyId`, `datClearFlagAll`, `datClearAuxData`. The log (apart from paths and the decomp
+lines), the peeks and every GS dump are identical to the run without `--decomp`. Not reached before
+the school lobby, so checked only by the unit test: the social-stat getters, `datGetPersonaId`,
+`datGetEquippedPersona`, `datLevelFromExp`, `datGetAiTactic`, `datGetSocialLinkLevel`,
+`datGetActiveSocialLink`, `datGetMoney`, `datAddMoney`.
+
+European data addresses (evidence in `sles55354_decomp.cpp`): `gGlobalWork` 0x00838580 (USA +
+0x2380; `flags` at +0x401C = 0x0083C59C, `calendarWork` at +0x59C = 0x00838B1C), `gPcs` base
+0x00836390 (party member *n* at + (*n* − 2) × 0x364), `sPlayerExpThreshold` 0x005DE2D0,
+`gNumOfDaysInMonths` 0x005E5DE0, `sHolidays` 0x005E5CC0, `_gp` 0x007D4FF0.
 
 ## Next
 
