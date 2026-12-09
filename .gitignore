@@ -9,6 +9,8 @@
 # UserData/: saves and memory card folders written by the runtime (they hold game save data).
 /UserData/
 /GAME/
+# References/: local clones of research repositories (Megami-Decomps/p3fes-decomp); not ours to commit.
+/References/
 /P3FES-Extracted/
 **/extracted/
 **/P3FES-Extracted/

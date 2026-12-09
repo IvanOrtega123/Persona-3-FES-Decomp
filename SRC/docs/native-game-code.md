@@ -156,6 +156,32 @@ European data addresses (evidence in `sles55354_decomp.cpp`): `gGlobalWork` 0x00
 0x00836390 (party member *n* at + (*n* − 2) × 0x364), `sPlayerExpThreshold` 0x005DE2D0,
 `gNumOfDaysInMonths` 0x005E5DE0, `sHolidays` 0x005E5CC0, `_gp` 0x007D4FF0.
 
+## Coverage and profile
+
+`tools/scripts/decomp_coverage.py` reports, for one `p3fes-run` pad-script run, the functions it
+entered and the share of executed instructions (with `--profile`) per upstream source unit and
+code family, and how many are already bound as C++. It needs a local clone of
+Megami-Decomps/p3fes-decomp (kept outside git in `References/p3fes-decomp`, commit `6c03f2f`).
+
+```
+python tools/scripts/decomp_coverage.py --log <out>/boot-run.log --profile <out>/profile.csv   --symbols config/symbol_addrs_sles55354.txt --upstream ../References/p3fes-decomp   --bindings game/sles55354/src/sles55354_decomp.cpp --csv <out>/coverage.csv
+```
+
+**Observed (2026-12-08, New Game to the school lobby):** 3,398 functions entered; 17.0 billion of
+the 220 billion instruction slots executed (the rest is idle until the next frame).
+
+| Family | Functions entered | Bound as C++ | Executed instructions |
+|---|---:|---:|---:|
+| Atlus game code | 1,031 | 32 | 22.3% |
+| RenderWare | 871 | 0 | 36.9% |
+| CRI middleware | 632 | 0 | 6.9% |
+| Sony SDK | 87 | 0 | 7.6% |
+| C runtime | 41 | 0 | 21.8% (`memcpy` 19.7%) |
+| Not placed in an upstream file | 736 | 0 | 4.5% |
+
+The `enter` lines count first entries seen by the main loop only, so a function first reached from
+an interrupt handler is missing (33 C++ functions were called in the verify run, 32 show here).
+
 ## Next
 
 * More of `g_data.c` and `datCalendar.c`, then the units the New Game path runs most.
