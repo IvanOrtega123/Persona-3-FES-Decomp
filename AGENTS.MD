@@ -40,6 +40,27 @@ Native platform services.
 Game-specific compatibility implementations.
 Replaceable game systems.
 A modular modding framework.
+
+1.0 Amendment: native C++ is the main route (owner decision, 2026-12-09)
+
+The project owner decided that the game's code moves to readable native C++ as the main route to the
+standalone application. The JIT described in this document becomes optional: it may still be built
+(for example to run code not yet ported faster), but no milestone depends on it. The plan is
+SRC/docs/native-game-code.md and the plan document "Plan: moving the P3FES engine to native C++".
+
+Where this amendment and the rest of this document differ, this amendment wins:
+
+Atlus game code is ported to C++ from the upstream decompilation, function by function, and bound
+at its original entry points (SRC/docs/native-game-code.md). RenderWare, CRI and Sony SDK code are
+replaced natively at their API boundaries.
+The original MIPS code and its metadata stay in the development package. The reference interpreter
+stays as the verifier: every C++ replacement is checked against the original code it replaces
+(unit tests on the real executable, the shadow verifier, pad-script regression runs).
+Native C++ written from the decompilation is a native replacement (section 1.1). It is not
+dynamic recompilation, and it is never described as JIT output.
+The other rules stay: no invented symbols or structures, documented uncertainty, no copyrighted
+code or assets in the repository, no vendor SDK source.
+
 1.1 Terminology
 
 Use these definitions consistently.
