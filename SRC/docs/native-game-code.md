@@ -182,6 +182,44 @@ the 220 billion instruction slots executed (the rest is idle until the next fram
 The `enter` lines count first entries seen by the main loop only, so a function first reached from
 an interrupt handler is missing (33 C++ functions were called in the verify run, 32 show here).
 
+## Converter design (phase 1, in progress)
+
+Porting 8,245 functions by hand through `Ref<T>` does not scale, and it makes the code look less
+like the upstream C than it has to. The converter instead compiles the upstream C itself as host
+C++, with one change to its types.
+
+**Decision (2026-12-09):** game data stays in guest memory, but C++ reaches it through ordinary host
+pointers into the guest RAM buffer (`GuestMemory::hostPointer`). Only pointers that are **stored in
+guest memory** (struct fields, global pointer variables) change type, to `gptr<T>`: 4 bytes, the
+guest address, converting to and from `T*`. Function-pointer fields become `gfn<Sig>`. Locals and
+parameters stay `T*`. So structure layouts stay byte-identical to the PS2's, and the C reads like
+upstream's (`gGlobalWork.heroMoney = finalMoney;`).
+
+**Observed (experiment, 2026-12-09):** for `src/Main/g_data.c` (5,303 lines), a clang AST pass
+(target `mipsel-none-elf`, the upstream include tree) finds 457 pointer-typed fields and globals in
+40 headers. Rewritten to `gptr`/`gfn` by source range, the unit compiles as C++20 for x64 with
+19 errors, all small C-to-C++ issues (`void *` conversions, `bool`, host `size_t` typedefs, a
+function-pointer call). The clang layout dump for `mipsel` gives `DatGlobal` the offsets this
+project measured in European code (`calendarWork` +0x59C, `flags` +0x401C, `heroMoney` +0x44DC).
+
+The pieces still to build:
+
+* **Layout checks:** every rewritten struct gets `static_assert`s of size and field offsets from
+  the `mipsel` layout dump, so a host layout that differs fails the build.
+* **Data addresses:** upstream names globals with USA addresses in comments; the European address
+  of each is derived the way the function map was (votes from references in mapped functions), and
+  recorded in `game/sles55354` with evidence. The game layer itself keeps no addresses.
+* **Calls:** a call to a function not yet ported goes to a generated thunk that converts host
+  pointers to guest addresses and runs the original through `Guest::call`; a pointer that is not in
+  guest memory (a host local) stops the run with the function's name. Ported functions are bound at
+  their entries by generated adapters, from the upstream prototypes.
+* **Semantics:** game code is compiled with wrapping signed arithmetic; division by zero and
+  shift counts follow MIPS through helpers where upstream relies on them. The verifier checks the
+  result either way.
+* **Excluded:** the vendor trees (`src/rw`, `src/cri`, `src/sce`) are not converted; they are
+  replaced at their API boundaries (plan phases 2 and 4). Upstream is CC0; converted units keep its
+  names and comments and cite it.
+
 ## Next
 
 * More of `g_data.c` and `datCalendar.c`, then the units the New Game path runs most.
