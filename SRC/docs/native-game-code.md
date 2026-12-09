@@ -9,12 +9,19 @@ Turn the game's own code (the Atlus part of SLES_553.54, not RenderWare, CRI or 
 readable C++ that can **replace** the interpreted MIPS function by function, with every replacement
 checked against the original code on the interpreter.
 
-**Decision (owner request, 2026-12-08; form of the code still to be confirmed by the owner):**
+**Decision (owner request, 2026-12-08; form confirmed 2026-12-08: native C++ replacements):**
 "when New Game works and enters gameplay, the next step is putting the game's code into human
 readable code". This changes continuation-plan.md §2, which proposed running only the original
 code. AGENTS.md §8.6 allows native replacements "when explicitly required"; this is that request.
 The original MIPS stays in the image and in the development package, and `--decomp off` (the
 default) runs it unchanged.
+
+**Decision (owner, 2026-12-09):** native C++ is the **main route** to the standalone game; the MIPS
+JIT that AGENTS.md required becomes optional, and the reference interpreter stays as the verifier
+(AGENTS.md section 1.0). The five phases: porting tools, runtime and file loading, Atlus game code,
+RenderWare (in parallel with the game code), native only. Measurements behind the order: the
+`--profile` run of 2026-12-08 (RenderWare 37%, Atlus game code 22%, C runtime 22% of executed
+instructions on the New Game path).
 
 ## Source of the readable code
 
