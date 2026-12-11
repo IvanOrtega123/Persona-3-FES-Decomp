@@ -51,9 +51,10 @@ CXX_KEYWORDS = {
 HOST_LIBC = {
     'memcpy', 'memset', 'memmove', 'memcmp', 'strcpy', 'strncpy', 'strcat', 'strncat', 'strcmp', 'strncmp',
     'strlen', 'strchr', 'strrchr', 'strstr', 'sprintf', 'snprintf', 'vsprintf', 'abs', 'labs', 'atoi',
-    'toupper', 'tolower', 'isdigit', 'isalpha', 'isspace', 'sqrtf', 'sinf', 'cosf', 'tanf', 'atan2f', 'acosf',
-    'asinf', 'atanf', 'fabsf', 'floorf', 'ceilf', 'powf', 'fmodf', 'expf', 'logf',
+    'toupper', 'tolower', 'isdigit', 'isalpha', 'isspace',
 }
+# The math functions (sinf, sqrtf, ...) are not here: the game's own libm runs as guest code, so
+# its results stay the PS2's.
 
 
 # =============================================================================================
@@ -328,6 +329,10 @@ class Node:
             # A declaration written inside a macro body: edited where it is spelled (every
             # expansion declares the same thing).
             return b.spelling.file, b.spelling.offset, e.spelling.offset + e.spelling.toklen
+        if self.kind == 'VarDecl' and not b.macro and e.macro and e.offset is not None and b.offset is not None \
+                and b.file == e.file and e.offset >= b.offset:
+            # `T* p = NULL;`: the initializer ends in a macro, used where it is written.
+            return b.file, b.offset, e.offset + e.toklen
         if b.macro or e.macro or b.offset is None or e.offset is None:
             return None
         if self.begin.file != self.end.file:
@@ -416,6 +421,14 @@ class Converter:
         self.strings: set = set()
         self.used_fn: set[int] = set()
         self.keep_natural: set[str] = set()
+        self.defined_names: set[str] = set()  # functions with a body in the unit being converted
+        self.unit_declared: dict[str, set] = {}  # unit -> functions its translation unit declares
+        self.addr_taken: set = set()
+        self.escaping: set = set()
+        self.frame_needed: set = set()  # functions with locals on the guest stack
+        self.const_defined: set = set()
+        self.const_defined_all: set = set()  # every requested unit's, found before converting
+        self.block_fn_decls: dict[str, list] = {}  # unit -> block-scope function declarations
         self.addressless: set = set()  # AST ids of globals with no known guest address
         self.exe_data: set | None = None  # USA data addresses the executable's data map places
         self.align_candidates: dict = {}
@@ -439,17 +452,39 @@ class Converter:
         return (self.up / rel).read_bytes().decode('latin-1')
 
     def clang_ast(self, unit: str):
+        self.std = []
         args = [CLANG, *CLANG_ARGS, '-Xclang', '-ast-dump=json', '-Iinclude', '-Isrc', f'src/{unit}']
         p = subprocess.run(args, cwd=self.up, capture_output=True)
+        for _attempt in range(8):
+            if p.returncode == 0 or not self.drop_conflicting_externs(p.stderr.decode(errors='replace')):
+                break
+            p = subprocess.run(args, cwd=self.up, capture_output=True)
         if p.returncode != 0:
-            raise SystemExit(f'clang failed on {unit}:\n{p.stderr.decode(errors="replace")[:4000]}')
+            raise UnitFailed(f'clang failed on {unit}:\n{p.stderr.decode(errors="replace")[:4000]}')
         return json.loads(p.stdout)
+
+    def drop_conflicting_externs(self, err: str) -> bool:
+        """Metrowerks accepts a block-scope `extern` redeclaration whose types differ from the
+        header's (`extern void datSetFatigueCounter(s16, s16);` against `(s16 pcId, u16 ...)`);
+        clang does not. Such a line is commented out in the normalized copy, so the call uses the
+        header's prototype; the verifier checks the result. Returns whether anything changed."""
+        changed = False
+        for m in re.finditer(r'^(src/[^:\n]+):(\d+):\d+: error: conflicting types for \'(\w+)\'', err, re.M):
+            path = self.up / m.group(1)
+            lines = path.read_bytes().decode('latin-1').split('\n')
+            k = int(m.group(2)) - 1
+            if 0 <= k < len(lines) and re.match(r'\s*extern\b[^;{}]*\b' + m.group(3) + r'\s*\([^;{}]*\)\s*;\s*$', lines[k]):
+                lines[k] = '/* p3g: conflicting redeclaration dropped: ' + lines[k].strip().replace('*/', '* /') + ' */'
+                path.write_bytes('\n'.join(lines).encode('latin-1'))
+                self.report['conflicting_extern_dropped'].append(f'{m.group(1)}:{m.group(2)}: {m.group(3)}')
+                changed = True
+        return changed
 
     def uninitialized_reads(self, unit: str) -> dict[str, list[tuple[int, str]]]:
         """Reads of locals clang cannot prove initialized: file -> [(offset, variable)]. In the
         original such a read sees whatever its register or stack slot held, which C++ cannot
         reproduce, so a function with one stays guest code."""
-        args = [CLANG, '-target', 'mipsel-none-elf', '-fsyntax-only', '-Wno-everything', '-Wuninitialized',
+        args = [CLANG, *self.std, '-target', 'mipsel-none-elf', '-fsyntax-only', '-Wno-everything', '-Wuninitialized',
                 '-Wsometimes-uninitialized', '-Wconditional-uninitialized', '-Iinclude', '-Isrc', f'src/{unit}']
         err = subprocess.run(args, cwd=self.up, capture_output=True).stderr.decode(errors='replace')
         out: dict[str, list] = collections.defaultdict(list)
@@ -464,7 +499,7 @@ class Converter:
         return out
 
     def clang_layouts(self, unit: str) -> str:
-        args = [CLANG, *CLANG_ARGS, '-Xclang', '-fdump-record-layouts-complete', '-Iinclude', '-Isrc', f'src/{unit}']
+        args = [CLANG, *self.std, *CLANG_ARGS, '-Xclang', '-fdump-record-layouts-complete', '-Iinclude', '-Isrc', f'src/{unit}']
         return subprocess.run(args, cwd=self.up, capture_output=True).stdout.decode(errors='replace')
 
     # ---------------------------------------------------------------------------------------
@@ -474,6 +509,44 @@ class Converter:
         self.uninit = self.uninitialized_reads(unit)
         types = Types()
         nodes = list(walk(tree))
+        self.defined_names = {n.name for n in nodes if n.kind == 'FunctionDecl' and n.name and
+                              any(c.kind == 'CompoundStmt' for c in n.children)}
+        self.unit_declared[unit] = {n.name for n in nodes if n.kind == 'FunctionDecl' and n.name
+                                    and not n.raw.get('isImplicit')}
+        # Local pointers whose address is taken: the callee (often guest code) stores a guest
+        # pointer through it, so they are held as guest pointers.
+        self.addr_taken = set()
+        for n in nodes:
+            if n.kind == 'UnaryOperator' and n.raw.get('opcode') == '&' and n.children:
+                c = n.children[0]
+                while c.kind in ('ParenExpr', 'ImplicitCastExpr') and c.children:
+                    c = c.children[0]
+                if c.kind == 'DeclRefExpr':
+                    ref = c.raw.get('referencedDecl', {})
+                    if ref.get('kind') == 'VarDecl':
+                        self.addr_taken.add(ref.get('id'))
+        # Locals whose storage other code reaches: `&x`, `&x.field[i]`, or an array decaying to a
+        # pointer other than for indexing.
+        self.escaping = set()
+        def base_var(c):
+            while c.children and c.kind in ('ParenExpr', 'ImplicitCastExpr', 'ArraySubscriptExpr') or \
+                    (c.kind == 'MemberExpr' and not c.raw.get('isArrow') and c.children):
+                c = c.children[0]
+            if c.kind == 'DeclRefExpr':
+                ref = c.raw.get('referencedDecl', {})
+                if ref.get('kind') == 'VarDecl':
+                    return ref.get('id')
+            return None
+        for n in nodes:
+            if n.kind == 'UnaryOperator' and n.raw.get('opcode') == '&' and n.children:
+                v = base_var(n.children[0])
+                if v:
+                    self.escaping.add(v)
+            elif n.kind == 'ImplicitCastExpr' and n.raw.get('castKind') == 'ArrayToPointerDecay' and n.children \
+                    and not (n.parent and n.parent.kind == 'ArraySubscriptExpr'):
+                v = base_var(n.children[0])
+                if v:
+                    self.escaping.add(v)
         # Typedefs first (a declaration's meaning depends on them).
         for n in nodes:
             if n.kind == 'TypedefDecl' and n.name:
@@ -513,12 +586,18 @@ class Converter:
                     continue
                 decl_groups[(f, sp[1])].append(n)
 
+        # Constants this translation unit defines (its header's `extern const` names the same one).
+        self.const_defined = {n.name for n in nodes if n.kind == 'VarDecl' and n.parent
+                              and n.parent.kind == 'TranslationUnitDecl' and self.init_child(n) is not None}
         for (f, _off), group in decl_groups.items():
             self.rewrite_group(f, group, types, unit_files, data)
 
+        self.block_fn_decls[unit] = []
         for n in nodes:
             f = self.rel(n.begin.file) if n.begin.file else None
             if n.kind == 'FunctionDecl':
+                if n.parent and n.parent.kind == 'DeclStmt' and f == f'src/{unit}' and n.parent.span():
+                    self.block_fn_decls[unit].append(n)
                 self.function_decl(n, types, unit_files)
             elif n.kind == 'CStyleCastExpr' and f:
                 self.cast_expr(n, f, types)
@@ -533,7 +612,16 @@ class Converter:
 
         dump = self.clang_layouts(unit)
         self.record_alignment(nodes, dump)
-        self.layouts[unit] = self.layout_checks(dump)
+        self.unify_bitfields(nodes, dump)
+        local = set()
+        for n in nodes:  # records defined inside a function are not visible at file scope
+            if n.kind == 'RecordDecl' and n.name:
+                a = n.parent
+                while a is not None and a.kind not in ('FunctionDecl', 'RecordDecl'):
+                    a = a.parent  # inside a function, or nested in a record (C++ scopes it there)
+                if a is not None:
+                    local.add(n.name)
+        self.layouts[unit] = self.layout_checks(dump, local)
 
     def record_alignment(self, nodes: list, dump: str):
         """The PS2's 16-byte alignments (types holding a 128-bit integer) as record-level alignas.
@@ -613,6 +701,103 @@ class Converter:
                 continue
             self.align_candidates[name] = (d, a)
 
+    BITFIELD_TYPES = {
+        'char': (1, True), 'signed char': (1, True), 'unsigned char': (1, False),
+        'short': (2, True), 'unsigned short': (2, False), 'int': (4, True), 'unsigned int': (4, False),
+        'long': (4, True), 'unsigned long': (4, False),
+    }
+    HOST_INT = {(1, True): 'signed char', (1, False): 'unsigned char', (2, True): 'short',
+                (2, False): 'unsigned short', (4, True): 'int', (4, False): 'unsigned int'}
+
+    def unify_bitfields(self, nodes: list, dump: str):
+        """Bit-fields of mixed declared types (`s8 day : 6; s16 month : 6;`) share a storage unit
+        under the PS2 compiler's (GCC-style) rules but not under MSVC's, which starts a new unit at
+        each type change. A run of mixed bit-fields is declared with its widest type (keeping each
+        field's signedness) when MSVC's packing of that gives clang's mipsel bit positions."""
+        bits: dict[str, dict[str, int]] = {}
+        for block in dump.split('*** Dumping AST Record Layout')[1:]:
+            lines = block.strip('\n').splitlines()
+            m = lines and re.match(r'\s*0 \| (?:struct|union) ([A-Za-z_]\w*)\s*$', lines[0])
+            if not m:
+                continue
+            top = len(lines[0].split('|', 1)[1]) - len(lines[0].split('|', 1)[1].lstrip())
+            d = {}
+            for ln in lines[1:]:
+                left, _, right = ln.partition('|')
+                if len(right) - len(right.lstrip()) != top + 2:
+                    continue
+                bm = re.match(r'\s*(\d+):(\d+)-(\d+)\s*$', left)
+                fm = re.match(r'.*\b([A-Za-z_]\w*)\s*$', right.strip())
+                if bm and fm:
+                    d[fm.group(1)] = int(bm.group(1)) * 8 + int(bm.group(2))
+            bits[m.group(1)] = d
+        for rec in nodes:
+            if rec.kind != 'RecordDecl' or not rec.raw.get('completeDefinition') or rec.raw.get('tagUsed') != 'struct':
+                continue
+            name = rec.name or (rec.parent.name if rec.parent and rec.parent.kind == 'TypedefDecl' else None)
+            layout = bits.get(name or '')
+            if not layout:
+                continue
+            fields = [c for c in rec.children if c.kind == 'FieldDecl']
+            runs, cur = [], []
+            for fd in fields:
+                if fd.raw.get('isBitfield'):
+                    cur.append(fd)
+                else:
+                    if cur:
+                        runs.append(cur)
+                    cur = []
+            if cur:
+                runs.append(cur)
+            for run in runs:
+                info = []
+                for fd in run:
+                    t = fd.raw.get('type', {})
+                    k = self.BITFIELD_TYPES.get(t.get('desugaredQualType') or t.get('qualType'))
+                    w = [c for c in walk(fd) if c.kind == 'IntegerLiteral']
+                    if k is None or not w or fd.name not in layout:
+                        info = None
+                        break
+                    info.append((fd, k[0], k[1], int(w[0].raw.get('value', '0'))))
+                if not info or len({x[1] for x in info}) == 1:
+                    continue
+                unit = max(x[1] for x in info)
+                pos = layout[info[0][0].name]
+                if pos % (unit * 8):
+                    self.report['bitfields_not_unified'].append(f'{name}: run starts mid-unit')
+                    continue
+                ok, used = True, unit * 8
+                for fd, _sz, _sg, width in info:
+                    if width == 0:
+                        ok = False
+                        break
+                    if used + width > unit * 8:
+                        start, used = (pos if fd is info[0][0] else start + unit * 8), 0
+                    if layout[fd.name] != start + used:
+                        ok = False
+                        break
+                    used += width
+                if not ok:
+                    self.report['bitfields_not_unified'].append(f'{name}: positions differ')
+                    continue
+                for fd, _sz, signed, _w in info:
+                    sp = fd.span()
+                    if not sp or self.rel(sp[0]) is None or fd.begin.macro:
+                        ok = False
+                        break
+                if not ok:
+                    self.report['bitfields_not_unified'].append(f'{name}: in a macro')
+                    continue
+                for fd, _sz, signed, _w in info:
+                    sp = fd.span()
+                    f = self.rel(sp[0])
+                    src = self.src_text(f)
+                    no = self.name_offset(fd, src)
+                    if no <= sp[1]:
+                        continue
+                    self.ed(f).add(sp[1], no, self.HOST_INT[(unit, signed)] + ' ', 0)
+                self.report['bitfields_unified'].append(name)
+
     def place_alignments(self):
         """After every unit: a record used inside a packed record in any converted unit keeps its
         natural host alignment everywhere (the headers are shared)."""
@@ -641,15 +826,38 @@ class Converter:
         if (file_scope or static_local) and kind == 'VarDecl':
             guest = []
             for n, t in zip(group, parsed):
-                if types.is_const(t) and not types.contains_pointer(t):
-                    continue
+                if types.is_const(t) and not types.contains_pointer(t) and \
+                        (self.init_child(n) is not None or n.raw.get('storageClass') != 'extern'
+                         or n.name in self.const_defined or n.name in self.const_defined_all):
+                    continue  # a constant defined here: the host copy has the same values
                 if f in unit_files or n.raw.get('storageClass') == 'extern' or file_scope:
                     guest.append((n, t))
             if guest:
                 self.guest_data(f, src, group, parsed, guest, types, static_local, data)
                 return
 
-        mem = kind == 'FieldDecl' or kind == 'TypedefDecl' or file_scope
+        if kind == 'VarDecl' and par == 'DeclStmt' and len(group) == 1 and first.raw.get('id') in self.escaping \
+                and first.raw.get('storageClass') not in ('static', 'extern') and not in_macro:
+            r_ = types.resolve(parsed[0])
+            aggregate = isinstance(r_, Array) or (isinstance(r_, Named) and re.match(r'(const )?(struct|union) ', r_.spec))
+            if aggregate and f in unit_files:
+                sp_ = first.span()
+                if self.init_child(first) is not None:
+                    self.report['escaping_local_with_initializer'].append(f'{f}: {first.name}')
+                elif sp_ and not re.search(r'@|\(unnamed|\(anonymous', types.render(parsed[0], True)) \
+                        and '{' not in self.src_text(f)[sp_[1]:sp_[2]]:
+                    tt = types.render(parsed[0], True)
+                    nm = first.name
+                    self.ed(f).add(sp_[1], sp_[2], f'::p3g::StackLocal<{tt}> {nm}_onGuestStack; auto& {nm} = *{nm}_onGuestStack')
+                    self.report['locals_on_guest_stack'].append(f'{f}: {nm}')
+                    a_ = first.parent
+                    while a_ is not None and a_.kind != 'FunctionDecl':
+                        a_ = a_.parent
+                    if a_ is not None:
+                        self.frame_needed.add(a_.raw.get('id'))
+                    return
+        mem = kind == 'FieldDecl' or kind == 'TypedefDecl' or file_scope or \
+            (kind == 'VarDecl' and all(n.raw.get('id') in self.addr_taken for n in group))
         need = [types.needs_rewrite(t, mem) or (kind == 'TypedefDecl' and isinstance(t, Pointer)) for t in parsed]
         if not any(need):
             return
@@ -728,14 +936,24 @@ class Converter:
         if usa is None:
             m = re.fullmatch(r'(?:D|DAT)_([0-9A-Fa-f]{8})', name)
             usa = int(m.group(1), 16) if m else None
+        def drop_definition():
+            # Its users stay guest code (exclusion); a host copy initialized with guest pointers
+            # (string literals) could not even be constructed before the guest exists.
+            if self.init_child(n) is not None and n.raw.get('storageClass') != 'extern' and len(group) == 1 \
+                    and types.contains_pointer(t) and not n.begin.macro:
+                semi = src.index(';', s[2])
+                self.ed(f).add(n.begin.offset, semi + 1,
+                               f'/* {name}: not in the executable map; the functions using it stay guest code */')
         if usa is None:
             self.report['data_without_address'].append(f'{f}: {name}')
             self.addressless.add(n.raw.get('id'))
+            drop_definition()
             return
         if self.exe_data is not None and usa not in self.exe_data:
             # Known upstream, but not placed in this executable (eur_data_map.py left it out).
             self.report['data_not_placed'].append(f'{name} 0x{usa:08X}')
             self.addressless.add(n.raw.get('id'))
+            drop_definition()
             return
         data[name] = usa
         self.used_data.add(usa)
@@ -770,6 +988,7 @@ class Converter:
             (isinstance(ft, Function) and ft.variadic), 'static': n.raw.get('storageClass') == 'static',
             'params': [p.qual for p in params], 'file': f, 'param_names': [p.name for p in params],
             'implicit': bool(n.raw.get('isImplicit')),
+            'noproto': bool(re.search(r'\(\)\s*$', n.qual or '')),
         }
         # Return type rewrite (a function returning a pointer to pointer or a function pointer).
         if isinstance(ft, Function) and types.needs_rewrite(ft.ret, False) and not n.begin.macro:
@@ -794,8 +1013,18 @@ class Converter:
             if reason:
                 bs = body.span()
                 if bs:
-                    self.ed(f).add(bs[1], bs[2], '{ ' + self.thunk_body(info) + ' }  /* kept as guest code: ' + reason + ' */')
+                    if 'by value' in reason and 'calls ' not in reason:
+                        # The generated guest call cannot carry it either; nothing converted calls it.
+                        stub = f'::p3g::fail("{name}: kept as guest code ({reason})");'
+                    else:
+                        stub = self.thunk_body(info)
+                    self.ed(f).add(bs[1], bs[2], '{ ' + stub + ' }  /* kept as guest code: ' + reason + ' */')
                 self.report['excluded'].append(f'{name}: {reason}')
+            elif n.raw.get('id') in self.frame_needed and usa is not None:
+                bs = body.span()
+                if bs:
+                    self.ed(f).add(bs[1] + 1, bs[1] + 1,
+                                   f' ::p3g::Frame p3gFrame(0x{usa:08X}u, "{name}"); /* the original\'s stack frame */', -500)
             self.ported[name] = info
         elif has_body:
             self.defined.add(name)
@@ -830,6 +1059,20 @@ class Converter:
                 if sp[1] <= off < sp[2]:
                     return f'reads {var} where it may be uninitialized'
         for c in walk(n):
+            ref = c.raw.get('referencedDecl', {}) if c.kind == 'DeclRefExpr' else {}
+            if ref.get('kind') == 'FunctionDecl':
+                # A call into guest code passes arguments in registers; a structure by value or a
+                # double (a register pair) does not fit the generated call.
+                try:
+                    cft = parse_type(ref.get('type', {}).get('qualType', ''))
+                except Exception:
+                    cft = None
+                if isinstance(cft, Function):
+                    for p_ in list(cft.params) + [cft.ret]:
+                        r_ = types.resolve(p_)
+                        if isinstance(r_, Named) and (re.match(r'(const )?(struct|union) ', r_.spec) or
+                                                       r_.spec in ('double', 'long double')):
+                            return f'calls {ref.get("name")}, which takes or returns {r_.spec} by value'
             if c.kind == 'DeclRefExpr' and c.raw.get('referencedDecl', {}).get('id') in self.addressless:
                 # A host copy of guest state would drift from the executable's: keep the original.
                 return f'global {c.raw["referencedDecl"].get("name")} has no known address'
@@ -864,6 +1107,8 @@ class Converter:
         if not types.needs_rewrite(t, False):
             return
         s = n.span()
+        if not s and not n.begin.macro and n.begin.offset is not None:
+            s = (n.begin.file, n.begin.offset, None)  # the operand ends in a macro: only `(T)` is edited
         if not s:
             return
         src = self.src_text(f)
@@ -1066,7 +1311,7 @@ class Converter:
                 self.ed(f).add(p, p, f' P3G_ALIGNAS({a})', 1)
 
     # ---------------------------------------------------------------------------------------
-    def layout_checks(self, dump: str) -> list[str]:
+    def layout_checks(self, dump: str, skip: set = frozenset()) -> list[str]:
         out = []
         for block in dump.split('*** Dumping AST Record Layout')[1:]:
             lines = block.strip('\n').splitlines()
@@ -1076,7 +1321,7 @@ class Converter:
             if not m:
                 continue
             kind, name = m.groups()
-            if name.startswith('__'):
+            if name.startswith('__') or name in skip:
                 continue
             base_indent = lines[0].index('|') + 1 + (len(lines[0]) - len(lines[0].lstrip()) if False else 0)
             top = len(lines[0].split('|', 1)[1]) - len(lines[0].split('|', 1)[1].lstrip())
@@ -1159,8 +1404,10 @@ def cxx_fixups(text: str) -> str:
     text = re.sub(r'^\s*#\s*pragma\s+(opt_\w+|optimization_level|auto_inline|dont_inline|inline_depth|'
                   r'global_optimizer|scheduling|peephole|ipa|use_lmw_stmw|readonly_strings)\b.*$', '', text, flags=re.M)
     # C's bool / true / false spellings.
-    text = re.sub(r'^\s*typedef\s+[a-z0-9_ ]+\s+bool\s*;\s*$', '', text, flags=re.M)
-    text = re.sub(r'^\s*#\s*define\s+(true|false|bool|NULL)\b.*$', '', text, flags=re.M)
+    # Upstream's `bool` is a typedef that differs by unit (`typedef int bool;` in g_data.c,
+    # `typedef u8 bool;` in mw_harvest_compat.h): it keeps its C type under the name cbool.
+    text = re.sub(r'\bbool\b', 'cbool', text)
+    text = re.sub(r'^\s*#\s*define\s+(true|false|cbool|NULL)\b.*$', '', text, flags=re.M)
     text = re.sub(r'^\s*#\s*define\s+offsetof\b.*$', '', text, flags=re.M)
     text = re.sub(r'^\s*typedef\s+[a-z0-9_ ]+\s+(size_t|ptrdiff_t|intptr_t|uintptr_t)\s*;\s*$', '', text, flags=re.M)
     return text
@@ -1168,11 +1415,82 @@ def cxx_fixups(text: str) -> str:
 
 # =============================================================================================
 
+class UnitFailed(Exception):
+    pass
+
+
 def normalize_source(text: str) -> str:
     """Upstream text as clang and MSVC should read it: Metrowerks' `#pragma push`/`pop` save the
     pragma state (in practice the `pack` setting); clang and MSVC spell that pack(push)/pack(pop)."""
     text = re.sub(r'^(\s*)#\s*pragma\s+push\s*$', r'\1#pragma pack(push)', text, flags=re.M)
-    return re.sub(r'^(\s*)#\s*pragma\s+pop\s*$', r'\1#pragma pack(pop)', text, flags=re.M)
+    # `typedef int code(...)` (no named parameter): Metrowerks accepts it; C17 spells it `()`.
+    text = re.sub(r'^(?!\s*#)(.*)$', lambda m: re.sub(r'([\w)]\s*)\(\s*\.\.\.\s*\)', r'\1()', m.group(1)), text, flags=re.M)
+    text = re.sub(r'^(\s*)#\s*pragma\s+pop\s*$', r'\1#pragma pack(pop)', text, flags=re.M)
+    return knr_to_prototypes(text)
+
+
+KNR_DEF = re.compile(r'^([A-Za-z_][^;{}()\r\n]*?\b[A-Za-z_]\w*)[ \t]*\([ \t]*([A-Za-z_]\w*(?:[ \t]*,[ \t]*[A-Za-z_]\w*)*)[ \t]*\)[ \t]*\r?\n'
+                     r'((?:[ \t]*[A-Za-z_][^;{}()\r\n]*;[ \t]*\r?\n)+)[ \t]*\{', re.M)
+
+
+def knr_to_prototypes(text: str) -> str:
+    """Old-style definitions (`f(a, b) int a; char* b; {`), which C++ does not have, written as
+    prototypes with the same parameter types. Only the definition's own spelling changes."""
+    def one(m):
+        head, names, decls = m.group(1), [x.strip() for x in m.group(2).split(',')], m.group(3)
+        if re.search(r'\b(void|return|if|while|for|switch|else)\s*$', head) or head.split()[-1] in ('if', 'while', 'for', 'switch', 'return'):
+            return m.group(0)
+        typed = {}
+        for d in decls.split(';'):
+            d = d.strip()
+            if not d:
+                continue
+            parts = [x.strip() for x in d.split(',')]
+            fm = re.match(r'^(.*?)(\**)\s*([A-Za-z_]\w*)\s*((?:\[[^\]]*\])*)$', parts[0])
+            if not fm or not fm.group(1).strip():
+                return m.group(0)
+            base = fm.group(1).strip()
+            typed[fm.group(3)] = f'{base} {fm.group(2)}{fm.group(3)}{fm.group(4)}'
+            for x in parts[1:]:
+                xm = re.match(r'^(\**)\s*([A-Za-z_]\w*)\s*((?:\[[^\]]*\])*)$', x)
+                if not xm:
+                    return m.group(0)
+                typed[xm.group(2)] = f'{base} {xm.group(1)}{xm.group(2)}{xm.group(3)}'
+        if set(typed) - set(names):
+            return m.group(0)
+        # An old-style parameter arrives promoted (a u8 as an int) and the body narrows it: the
+        # prototype takes the promoted type and the body declares the narrow one from it.
+        narrow = ('u8', 's8', 'u16', 's16', 'char', 'short', 'signed char', 'unsigned char',
+                  'unsigned short', 'short int', 'unsigned short int')
+        params, locals_ = [], []
+        for n in names:
+            d = typed.get(n, f'int {n}')
+            base = d[:-len(n)].strip()
+            if base in narrow:
+                params.append(f'int {n}_promoted')
+                locals_.append(f'{base} {n} = ({base}){n}_promoted;')
+            elif base in ('float', 'f32'):
+                return m.group(0)  # promoted to double: not handled
+            else:
+                params.append(d)
+        eol = '\r\n' if '\r\n' in m.group(0) else '\n'
+        nl = decls.count('\n') + 1  # keep the line count (clang's line numbers stay upstream's)
+        return f'{head}({", ".join(params)})' + eol * nl + '{ ' + ' '.join(locals_)
+    return KNR_DEF.sub(one, text)
+
+
+def apply_region_patches(work: Path, path: Path):
+    """The target executable's own code where it differs from the USA code upstream matches.
+    Every patch must match its text exactly once, or the conversion stops."""
+    spec = json.loads(path.read_text(encoding='utf-8'))
+    for p in spec['patches']:
+        f = work / p['file']
+        text = f.read_bytes().decode('latin-1')
+        if text.count(p['find']) != 1:
+            if text.count(p['replace']) == 1:
+                continue  # applied (the mirror kept it)
+            raise SystemExit(f"region patch for {p['function']}: text found {text.count(p['find'])} times in {p['file']}")
+        f.write_bytes(text.replace(p['find'], p['replace']).encode('latin-1'))
 
 
 def prepare_mirror(up: Path, work: Path) -> Path:
@@ -1199,6 +1517,8 @@ def main() -> int:
     ap.add_argument('--eur-symbols', type=Path, help='its function map (symbol_addrs_sles55354.txt)')
     ap.add_argument('--strings-out', type=Path, help='where to write the string table (.inc); the address tables go beside it')
     ap.add_argument('--eur-data', type=Path, help='its data map (data_addrs_sles55354.txt)')
+    ap.add_argument('--region-patches', type=Path,
+                    help='region differences to apply (region_sles55354.json): where the target executable differs from upstream')
     ap.add_argument('--work', type=Path, help='scratch directory for the normalized upstream copy '
                     '(default: <out>/../.port-work)')
     ap.add_argument('units', nargs='+')
@@ -1206,13 +1526,39 @@ def main() -> int:
 
     usa_data = load_usa_data_symbols(args.upstream)
     work = prepare_mirror(args.upstream, args.work or (args.out.parent / '.port-work'))
+    if args.region_patches:
+        apply_region_patches(work, args.region_patches)
     conv = Converter(work, args.out, usa_data)
     conv.config_root = args.upstream
     if args.eur_data:
         conv.exe_data = set(load_data_map(args.eur_data))
+    # Constants the converted units define: a header's `extern const` of one of them keeps naming
+    # the host definition (a shared header is edited once, for every unit).
+    for u in args.units:
+        srcs = [work / 'src' / u]
+        try:
+            first = srcs[0].read_text(encoding='latin-1')
+        except OSError:
+            continue
+        for inc in re.findall(r'^\s*#\s*include\s+"([^"]+\.c)"', first, re.M):
+            srcs.append((srcs[0].parent / inc))
+        for p_ in srcs:
+            try:
+                t_ = p_.read_text(encoding='latin-1')
+            except OSError:
+                continue
+            for m in re.finditer(r'^(?:static\s+)?const\s+[\w\s\*]+?\b([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*=', t_, re.M):
+                conv.const_defined_all.add(m.group(1))
+    failed = []
     for u in args.units:
         print(f'converting {u}')
-        conv.convert_unit(u)
+        try:
+            conv.convert_unit(u)
+        except UnitFailed as ex:
+            print(str(ex)[:2000])
+            failed.append(u)
+    args.units = [u for u in args.units if u not in failed]
+    conv.report['units_failed'] = failed
     conv.place_alignments()
     write_outputs(conv, args)
     return 0
@@ -1285,11 +1631,6 @@ def write_outputs(conv: Converter, args):
     registry = []
     for unit, files in conv.unit_files.items():
         main = f'src/{unit}'
-        text = conv.src_text(main)
-        if main in conv.edits:
-            text = conv.edits[main].apply(text)
-        text = cxx_fixups(text)
-        body = rename_keywords(text)
         stem = re.sub(r'\W', '_', unit.rsplit('.', 1)[0])
         # Functions upstream calls without a declaration (C's implicit int f()): declared here.
         for name, cinfo in conv.called.items():
@@ -1298,16 +1639,87 @@ def write_outputs(conv: Converter, args):
                     cinfo['type'] = parse_type(cinfo['qual'])
                     cinfo['types'] = Types()
                     cinfo['implicit'] = True
+                    cinfo['noproto'] = bool(re.search(r'\(\)\s*$', cinfo['qual']))
                 except Exception:
                     pass
         implicit_decls = []
         for name, cinfo in sorted(conv.called.items()):
-            if cinfo.get('implicit') and cinfo.get('type') is not None and name in conv.unit_callees.get(unit, set()) \
-                    and name not in conv.defined and name not in HOST_LIBC:
+            pinfo = conv.ported.get(name)
+            if pinfo and not pinfo.get('excluded') and name in conv.unit_callees.get(unit, set()) \
+                    and name not in conv.unit_declared.get(unit, set()) and pinfo['file'] not in files:
+                # Defined by another converted unit, called here without a declaration.
+                cinfo = {'type': pinfo['type'], 'types': pinfo['types']}
+            elif not (cinfo.get('implicit') and cinfo.get('type') is not None and name in conv.unit_callees.get(unit, set())
+                      and name not in conv.defined and name not in HOST_LIBC and not cinfo.get('noproto')):
+                continue
+            if True:
                 t = cinfo['types']
                 ps = ', '.join(t.render(p, False) for p in cinfo['type'].params)
-                implicit_decls.append(f'{t.render(cinfo["type"].ret, False)} {name}({ps});  // implicit in the C')
+                decl = f'{t.render(cinfo["type"].ret, False)} {name}({ps});  // implicit in the C'
                 conv.report.setdefault('implicit_declaration', []).append(name)
+                # Right before the first function that calls it: its types may be the unit's own.
+                at = None
+                for sf, sn in conv.call_sites.get(name, []):
+                    if sf != main:
+                        continue
+                    a = sn.parent
+                    while a is not None and a.kind != 'FunctionDecl':
+                        a = a.parent
+                    if a is not None and a.begin.offset is not None and not a.begin.macro:
+                        at = a.begin.offset if at is None else min(at, a.begin.offset)
+                if at is None:
+                    implicit_decls.append(decl)
+                else:
+                    src_ = conv.src_text(main)
+                    at = src_.rfind('\n', 0, at) + 1  # line start (before a `static`)
+                    conv.ed(main).add(at, at, decl + '\n', -1000)
+        # A block-scope `extern void f(...);` names a non-inline function in C++, and the thunk
+        # defined later is inline: the declaration moves before the function, spelled to match.
+        for n in conv.block_fn_decls.get(unit, []):
+            a = n.parent
+            while a is not None and a.kind != 'FunctionDecl':
+                a = a.parent
+            if a is None or (conv.ported.get(a.name) or {}).get('excluded') or a.begin.macro or a.begin.offset is None:
+                continue
+            name = n.name
+            pinfo = conv.ported.get(name)
+            if (pinfo and not pinfo.get('excluded')) or name in conv.defined:
+                prefix = ''
+            else:
+                prefix = 'static ' if (conv.called.get(name) or {}).get('static') else 'inline '
+            try:
+                ft_ = parse_type(n.qual)
+            except Exception:
+                continue
+            ti = (conv.called.get(name) or pinfo or {}).get('types') or Types()
+            if not isinstance(ft_, Function):
+                continue
+            ps_ = ', '.join(ti.render(x, False) for x in ft_.params)
+            decl = f'{prefix}{ti.render(ft_.ret, False)} {name}({ps_});  // declared inside a function in the C'
+            ds = n.parent.span()
+            src_ = conv.src_text(main)
+            if ds is None or src_[ds[1]:ds[2]].count(';') > 1 or len([c for c in n.parent.children]) != 1:
+                continue
+            conv.ed(main).add(ds[1], ds[2] + (1 if src_[ds[2]:ds[2] + 1] == ';' else 0), '/* declaration moved before the function */')
+            at = src_.rfind('\n', 0, a.begin.offset) + 1
+            conv.ed(main).add(at, at, decl + '\n', -1000)
+        text = conv.src_text(main)
+        if main in conv.edits:
+            text = conv.edits[main].apply(text)
+        text = cxx_fixups(text)
+        body = rename_keywords(text)
+
+        def after_includes(text, decls):
+            if not decls:
+                return text
+            # After the includes that precede the first function body (some units include data
+            # tables further down).
+            first_body = re.search(r'^\{', text, re.M)
+            limit = first_body.start() if first_body else len(text)
+            incs = [m for m in re.finditer(r'^\s*#\s*include\b.*$', text, re.M) if m.start() < limit]
+            at = incs[-1].end() + 1 if incs else 0
+            return text[:at] + '\n'.join(decls) + '\n' + text[at:]
+        body = after_includes(body, implicit_decls)
         lines = [
             f'// Converted from Megami-Decomps/p3fes-decomp (CC0) src/{unit} by tools/game-port/port_units.py.',
             '// Generated: edit the converter or the upstream source, not this file (docs/native-game-code.md).',
@@ -1315,18 +1727,24 @@ def write_outputs(conv: Converter, args):
             '',
             'namespace p3g::game {',
             '',
-            *implicit_decls,
             body,
             '',
             '// ---- calls into functions that have no C++ version yet (they run on the interpreter) ----',
         ]
         thunks = []
-        for name, cinfo in sorted(conv.called.items()):
+        early_thunks = []  # needed before the body (templates the body calls)
+        candidates = dict(conv.called)
+        for name in variadic_thunks:  # an excluded variadic function: its callers use the template
+            if name in conv.ported:
+                candidates[name] = conv.ported[name]
+        for name, cinfo in sorted(candidates.items()):
             if name in conv.ported and not conv.ported[name].get('excluded'):
                 continue
-            if name in conv.ported:
+            if name in conv.ported and name not in variadic_thunks:
                 continue  # excluded: its own body became a thunk
-            if name in conv.defined or name in HOST_LIBC or cinfo.get('lazy') and name not in conv.call_sites:
+            if name in HOST_LIBC or cinfo.get('lazy') and name not in conv.call_sites:
+                continue
+            if name in conv.defined and name not in variadic_thunks:
                 continue
             if name not in conv.unit_callees.get(unit, set()):
                 continue
@@ -1345,11 +1763,25 @@ def write_outputs(conv: Converter, args):
             call = f'::p3g::callGuest<{ret}>({addr}, "{name}"{args_})'
             rkw = 'return ' if ret != 'void' else ''
             st = 'static ' if cinfo.get('static') else 'inline '
-            if name in variadic_thunks:
+            by_value = [x for x in list(ft.params) + [ft.ret] if isinstance(types.resolve(x), Named) and
+                        re.match(r'(const )?(struct|union) ', types.resolve(x).spec)]
+            if by_value:
+                continue  # its callers stay guest code (exclusion), so no call is generated
+            if name not in conv.unit_declared.get(unit, set()) and name not in variadic_thunks:
+                # Called here without a prototype (C's implicit `int f()`): any arguments, int result.
+                ret, rkw = 'int', 'return '
+            if cinfo.get('noproto') or (name not in conv.unit_declared.get(unit, set()) and name not in variadic_thunks):
+                # `int f();` in C takes any arguments; C++ reads it as no arguments.
+                thunks.append(f'{st}{ret} {name}() {{ {rkw}::p3g::callGuest<{ret}>({addr}, "{name}"); }}')
+                early_thunks.append(f'template <typename... V> {ret} {name}(V... v) {{ {rkw}::p3g::callGuest<{ret}>({addr}, "{name}", v...); }}')
+            elif name in variadic_thunks:
                 tp = decl_params + (', ' if decl_params else '') + 'V... v'
-                thunks.append(f'template <typename... V> {ret} {name}_vthunk({tp}) {{ {rkw}::p3g::callGuest<{ret}>({addr}, "{name}"{args_}, v...); }}')
+                early_thunks.append(f'template <typename... V> {ret} {name}_vthunk({tp}) {{ {rkw}::p3g::callGuest<{ret}>({addr}, "{name}"{args_}, v...); }}')
             else:
                 thunks.append(f'{st}{ret} {name}({decl_params}) {{ {rkw}{call}; }}')
+        if early_thunks:
+            k = lines.index(body)
+            lines[k] = after_includes(body, early_thunks)
         lines += thunks
         lines += ['', '// ---- layout checks: the PS2 layout of every structure (clang, mipsel) ----']
         lines += conv.layouts.get(unit, [])
@@ -1369,7 +1801,10 @@ def write_outputs(conv: Converter, args):
             call = f'{name}({", ".join(argn)})'
             body_.append(f'a.ret({call});' if ret != 'void' else f'{call};')
             lines.append(f'static void enter_{name}(p3fes::hle::Guest& g) {{ ' + ' '.join(body_) + ' }')
-            entries.append(f'    {{0x{info["usa"]:08X}u, "{name}", {"true" if ret != "void" else "false"}, &enter_{name}}},')
+            rr = types.resolve(ft.ret)
+            is_float = isinstance(rr, Named) and rr.spec in ('float', 'const float')  # a float result is in $f0
+            entries.append(f'    {{0x{info["usa"]:08X}u, "{name}", {"true" if ret != "void" else "false"}, &enter_{name}'
+                           f'{", true" if is_float else ""}}},')
         lines.append(f'extern const ::p3g::PortedFunction kPorted_{stem}[] = {{')
         lines += entries or ['    {0, nullptr, false, nullptr},']
         lines.append('};')
@@ -1377,7 +1812,8 @@ def write_outputs(conv: Converter, args):
         lines += ['', '} // namespace p3g::game', '']
         dst = out / f'src/{unit.rsplit(".", 1)[0]}.cpp'
         dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_bytes(rename_keywords_safe('\n'.join(lines)).encode('latin-1'))
+        out_text = re.sub(r'\bbool\b', 'cbool', '\n'.join(lines))  # the generated parts too (cxx_fixups)
+        dst.write_bytes(rename_keywords_safe(out_text).encode('latin-1'))
         registry.append(stem)
 
     reg = ['// Generated by tools/game-port/port_units.py: the converted units and their functions.',

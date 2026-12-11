@@ -1,5 +1,6 @@
 #include "p3fes/hle/native_functions.hpp"
 
+#include <cstdlib>
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -26,6 +27,27 @@ struct Difference {
     std::size_t first = 0;
     std::size_t count = 0;
 };
+// P3FES_VERIFY_DETAIL=1: the first differing 32-bit words (native/original), for diagnosis.
+std::string detailWords(const std::uint8_t* a, const std::uint8_t* b, std::size_t size, std::size_t first,
+                        std::uint32_t base)
+{
+    static const bool on = std::getenv("P3FES_VERIFY_DETAIL") != nullptr;
+    if (!on) return {};
+    std::string out = " [";
+    unsigned shown = 0;
+    for (std::size_t i = first & ~std::size_t{3}; i + 4 <= size && shown < 24; i += 4) {
+        std::uint32_t x, y;
+        std::memcpy(&x, a + i, 4);
+        std::memcpy(&y, b + i, 4);
+        if (x == y) continue;
+        char buf[64];
+        std::snprintf(buf, sizeof buf, "%s%08X:%08X/%08X", shown ? " " : "", static_cast<unsigned>(base + i), x, y);
+        out += buf;
+        ++shown;
+    }
+    return out + "]";
+}
+
 Difference compareBytes(const std::uint8_t* a, const std::uint8_t* b, std::size_t size, std::size_t skipBegin,
                         std::size_t skipEnd)
 {
@@ -197,7 +219,10 @@ HookOutcome NativeFunctions::verify(Entry& e, ee::EEState& state, runtime::Guest
         if (!diff.empty()) diff += "; ";
         diff += what;
     };
-    if (e.function.returnsValue && shadow.r(kV0).u64(0) != state.r(kV0).u64(0))
+    if (e.function.returnsFloat) {
+        if (shadow.fpu.fpr[0] != state.fpu.fpr[0])
+            note("$f0 native " + hex(shadow.fpu.fpr[0]) + " original " + hex(state.fpu.fpr[0]));
+    } else if (e.function.returnsValue && shadow.r(kV0).u64(0) != state.r(kV0).u64(0))
         note("v0 native " + hex(shadow.r(kV0).u64(0), 16) + " original " + hex(state.r(kV0).u64(0), 16));
     for (unsigned r : {16u, 17u, 18u, 19u, 20u, 21u, 22u, 23u, kGp, kSp, kFp, kRa})
         if (shadow.r(r) != state.r(r))
@@ -217,7 +242,8 @@ HookOutcome NativeFunctions::verify(Entry& e, ee::EEState& state, runtime::Guest
     if (ramDiff.count != 0) {
         const auto o = ramDiff.first;
         note(std::to_string(ramDiff.count) + " RAM bytes differ, first at " + hex(o) + " (native " +
-             hex(nativeRam_[o], 2) + " original " + hex(ram[o], 2) + ")");
+             hex(nativeRam_[o], 2) + " original " + hex(ram[o], 2) + ")" +
+             detailWords(nativeRam_.data(), ram.data(), ram.size(), o, 0));
     }
     std::size_t sprDeadBegin = 0, sprDeadEnd = 0;
     if (sp >= runtime::kScratchpadBase && sp - runtime::kScratchpadBase <= spr.size()) {
@@ -227,7 +253,8 @@ HookOutcome NativeFunctions::verify(Entry& e, ee::EEState& state, runtime::Guest
     const auto sprDiff = compareBytes(nativeSpr_.data(), spr.data(), spr.size(), sprDeadBegin, sprDeadEnd);
     if (sprDiff.count != 0)
         note(std::to_string(sprDiff.count) + " scratchpad bytes differ, first at " +
-             hex(runtime::kScratchpadBase + sprDiff.first));
+             hex(runtime::kScratchpadBase + sprDiff.first) +
+             detailWords(nativeSpr_.data(), spr.data(), spr.size(), sprDiff.first, runtime::kScratchpadBase));
 
     if (diff.empty()) return HookOutcome::resumed();
 

@@ -1,8 +1,10 @@
+#include <xmmintrin.h>
 #include "p3fes/game/port/p3g.hpp"
 
 #include "p3fes/runtime/guest_memory.hpp"
 
 #include <cstdio>
+#include <cstring>
 #include <unordered_map>
 
 namespace p3g {
@@ -33,7 +35,92 @@ p3fes::hle::Guest& guest()
     return *tGuest;
 }
 
-GuestScope::GuestScope(p3fes::hle::Guest& g) noexcept : previous_(tGuest), previousRam_(tRam), previousSpr_(tSpr)
+#if defined(_M_X64) || defined(__x86_64__)
+// MXCSR: DAZ bit 6, rounding control bits 13-14 (11 = toward zero), FTZ bit 15.
+unsigned enterEeFloatMode() noexcept
+{
+    const unsigned old = _mm_getcsr();
+    _mm_setcsr((old & ~0x6000u) | 0x6000u | 0x8000u | 0x0040u);
+    return old;
+}
+unsigned enterHostFloatMode() noexcept
+{
+    const unsigned old = _mm_getcsr();
+    _mm_setcsr(old & ~(0x6000u | 0x8000u | 0x0040u));
+    return old;
+}
+void restoreFloatMode(unsigned previous) noexcept { _mm_setcsr(previous); }
+#else
+#error "EE float mode: only x86-64 hosts are handled so far"
+#endif
+
+u32 stackPush(std::size_t size, u32& previous) noexcept
+{
+    auto& sp = guest().cpu().r(29);
+    previous = sp.u32(0);
+    const u32 a = (previous - static_cast<u32>((size + 15u) & ~std::size_t{15})) & ~15u;
+    sp.setU64(0, static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(a))));
+    return a;
+}
+
+void stackPop(u32 sp) noexcept
+{
+    guest().cpu().r(29).setU64(0, static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(sp))));
+}
+
+namespace {
+thread_local Frame* tFrame = nullptr;
+thread_local u32 tReservedFor = 0;
+thread_local u32 tReservedSp = 0;
+} // namespace
+
+void noteReservedFrame(u32 eur, u32 entrySp) noexcept
+{
+    tReservedFor = eur;
+    tReservedSp = entrySp;
+}
+
+Frame* currentFrame() noexcept { return tFrame; }
+
+Frame::Frame(u32 usaFunction, const char* name) : outer_(tFrame)
+{
+    const u32 eur = resolveFunction(usaFunction, name);
+    const std::uint8_t* code = hostOf(eur);
+    u32 w = 0;
+    if (code != nullptr) std::memcpy(&w, code, 4);
+    const u32 size = (w & 0xFFFF0000u) == 0x27BD0000u && (w & 0x8000u) != 0 ? 0x10000u - (w & 0xFFFFu) : 0;
+    auto& sp = guest().cpu().r(29);
+    if (tReservedFor == eur && eur != 0) {
+        top_ = tReservedSp; // reserved by the binding
+        tReservedFor = 0;
+    } else {
+        restoreSp_ = sp.u32(0);
+        top_ = restoreSp_;
+        sp.setU64(0, static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(restoreSp_ - size))));
+        pushed_ = true;
+    }
+    bottom_ = top_ - size;
+    tFrame = this;
+}
+
+Frame::~Frame()
+{
+    tFrame = outer_;
+    if (pushed_)
+        guest().cpu().r(29).setU64(0, static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(restoreSp_))));
+}
+
+u32 Frame::place(std::size_t size, std::size_t align) noexcept
+{
+    if (align == 0) align = 1;
+    const std::uint64_t a = (static_cast<std::uint64_t>(top_) - size) & ~static_cast<std::uint64_t>(align - 1);
+    if (size > top_ || a < bottom_) return 0;
+    top_ = static_cast<u32>(a);
+    return top_;
+}
+
+GuestScope::GuestScope(p3fes::hle::Guest& g) noexcept
+    : previous_(tGuest), previousRam_(tRam), previousSpr_(tSpr), previousFpu_(enterEeFloatMode())
 {
     tGuest = &g;
     tRam = g.memory().rdram().data();
@@ -42,6 +129,7 @@ GuestScope::GuestScope(p3fes::hle::Guest& g) noexcept : previous_(tGuest), previ
 
 GuestScope::~GuestScope()
 {
+    restoreFloatMode(previousFpu_);
     tGuest = previous_;
     tRam = previousRam_;
     tSpr = previousSpr_;
@@ -109,6 +197,8 @@ u32 resolveData(u32 usa, const char* name)
     return a;
 }
 
+FnRef::operator void*() const { return hostOf(resolveFunction(usa, name)); }
+
 char* lit(u32 usaFunction, const char* text)
 {
     struct Key {
@@ -175,9 +265,13 @@ std::uint64_t CallFrame::call(u32 function, const char* name)
 {
     // Bounced objects sit below the caller's stack pointer; the callee's frame goes below them.
     g.cpu().r(kSp).setU64(0, static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(sp))));
+    const unsigned fpu = enterHostFloatMode();
     try {
-        return g.call(function, {});
+        const std::uint64_t v0 = g.call(function, {});
+        restoreFloatMode(fpu);
+        return v0;
     } catch (const p3fes::hle::GuestCallFailed& e) {
+        restoreFloatMode(fpu);
         g.cpu().r(kSp).setU64(0, static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(savedSp))));
         throw p3fes::hle::GuestCallFailed(std::string(name) + ": " + e.what());
     }

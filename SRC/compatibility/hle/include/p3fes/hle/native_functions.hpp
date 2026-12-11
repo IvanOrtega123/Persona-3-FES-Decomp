@@ -51,6 +51,7 @@ struct NativeFunction {
     std::string name;          // the upstream decomp's name where it has one
     bool returnsValue = true;  // false: $v0 is not part of the result (void functions)
     std::function<void(Guest&)> body; // reads its arguments with Guest::arg, answers with Guest::ret
+    bool returnsFloat = false; // the result is in $f0: compared there, and $v0 is not part of it
 };
 
 struct NativeFunctionStats {

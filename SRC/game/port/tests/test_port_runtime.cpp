@@ -2,6 +2,7 @@
 // guest pointers, guest data, calls into guest code (with host objects copied to the guest stack)
 // and the adapter that enters a converted function from guest code. Hand-assembled guest code on
 // the reference interpreter; no game data needed.
+#include <bit>
 #include "support/test_framework.hpp"
 
 #include "p3fes/game/port/p3g.hpp"
@@ -182,4 +183,73 @@ TEST_CASE("integer and pointer casts keep guest values")
     p3g::gptr<std::int32_t> g = q;
     CHECK_EQ(p3g::toInt<std::uint32_t>(g), 0x00100400u);
     CHECK_EQ(p3g::toInt<std::uint32_t>(p3g::toPtr<void*>(0xFFFFFFFFu)), 0xFFFFFFFFu);
+}
+
+static float addOpaque(volatile float a, volatile float b) { return a + b; }
+static float mulOpaque(volatile float a, volatile float b) { return a * b; }
+
+TEST_CASE("converted code computes floats as the EE FPU rounds them")
+{
+    Fixture f;
+    const float tiny = std::bit_cast<float>(0x33C00000u); // 1.5 * 2^-24: nearest rounds 1 + it up
+    CHECK_EQ(std::bit_cast<std::uint32_t>(addOpaque(1.0f, tiny)), 0x3F800001u); // host mode
+    {
+        p3g::GuestScope scope(f.guest);
+        CHECK_EQ(std::bit_cast<std::uint32_t>(addOpaque(1.0f, tiny)), 0x3F800000u); // toward zero
+        // A denormal result is zero; a denormal operand reads as zero.
+        CHECK_EQ(std::bit_cast<std::uint32_t>(mulOpaque(std::bit_cast<float>(0x00800000u), 0.5f)), 0u);
+        CHECK_EQ(std::bit_cast<std::uint32_t>(addOpaque(std::bit_cast<float>(0x00000001u), 0.0f)), 0u);
+    }
+    CHECK_EQ(std::bit_cast<std::uint32_t>(addOpaque(1.0f, tiny)), 0x3F800001u); // put back
+}
+
+TEST_CASE("locals other code reaches live on the guest stack")
+{
+    Fixture f;
+    p3g::GuestScope scope(f.guest);
+    {
+        p3g::StackLocal<char[0x100]> path;
+        // Below the caller's $sp, 16-aligned, and a guest address (no host copy to guess a size for).
+        CHECK_EQ(p3g::guestOf(&(*path)[0]), 0x01EFFF00u);
+        CHECK_EQ(f.cpu.r(29).u32(0), 0x01EFFF00u);
+        {
+            p3g::StackLocal<std::int32_t[3]> inner;
+            CHECK_EQ(p3g::guestOf(&(*inner)[0]), 0x01EFFEF0u);
+        }
+        CHECK_EQ(f.cpu.r(29).u32(0), 0x01EFFF00u);
+    }
+    CHECK_EQ(f.cpu.r(29).u32(0), 0x01F00000u); // put back
+}
+
+TEST_CASE("locals take the original's frame offsets, from the top down")
+{
+    Fixture f;
+    TestResolver r;
+    p3g::setResolver(&r);
+    const std::uint32_t addiu = 0x27BDFF70u; // addiu $sp, $sp, -0x90 at the function's entry
+    std::memcpy(f.mem.hostPointer(0x00200000, 4), &addiu, 4);
+    {
+        p3g::GuestScope scope(f.guest);
+        {
+            // Called from converted code: the frame is reserved here.
+            p3g::Frame frame(0x00111110, "rootProc");
+            CHECK_EQ(f.cpu.r(29).u32(0), 0x01F00000u - 0x90u);
+            p3g::StackLocal<std::uint8_t[0x40]> matrix; // mdl00317730 keeps its matrix at sp+0x50
+            CHECK_EQ(p3g::guestOf(&(*matrix)[0]), 0x01F00000u - 0x40u);
+            p3g::StackLocal<std::uint32_t[3]> next;
+            CHECK_EQ(p3g::guestOf(&(*next)[0]), 0x01F00000u - 0x40u - 12u);
+        }
+        CHECK_EQ(f.cpu.r(29).u32(0), 0x01F00000u);
+        {
+            // Entered from guest code: the binding reserved it already.
+            f.cpu.r(29).setU64(0, 0x01F00000u - 0x90u);
+            p3g::noteReservedFrame(0x00200000, 0x01F00000u);
+            p3g::Frame frame(0x00111110, "rootProc");
+            CHECK_EQ(f.cpu.r(29).u32(0), 0x01F00000u - 0x90u);
+            p3g::StackLocal<std::uint8_t[0x40]> matrix;
+            CHECK_EQ(p3g::guestOf(&(*matrix)[0]), 0x01F00000u - 0x40u);
+        }
+        CHECK_EQ(f.cpu.r(29).u32(0), 0x01F00000u - 0x90u);
+    }
+    p3g::setResolver(nullptr);
 }

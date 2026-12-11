@@ -94,16 +94,19 @@ std::size_t addPortedFunctions(hle::NativeFunctions& functions)
             // The original's stack frame (`addiu $sp, $sp, -n` at its entry) is reserved while the
             // C++ runs, so the guest functions it calls get the stack addresses they get under the
             // original (some keep pointers to their locals in game state).
-            functions.add({eur, f.name, f.returnsValue, [enter, eur](hle::Guest& g) {
+            functions.add({eur, f.name, f.returnsValue && !f.returnsFloat, [enter, eur](hle::Guest& g) {
                                const std::uint32_t w = g.memory().load32(eur);
                                const std::uint32_t frame =
                                    (w & 0xFFFF0000u) == 0x27BD0000u && (w & 0x8000u) != 0 ? 0x10000u - (w & 0xFFFFu) : 0;
                                auto& sp = g.cpu().r(29);
                                const std::uint64_t saved = sp.u64(0);
                                sp.setU64(0, saved - frame);
+                               p3g::noteReservedFrame(eur, static_cast<std::uint32_t>(saved));
                                enter(g);
+                               p3g::noteReservedFrame(0, 0);
                                sp.setU64(0, saved);
-                           }});
+                           },
+                           f.returnsFloat});
             ++added;
         }
     }

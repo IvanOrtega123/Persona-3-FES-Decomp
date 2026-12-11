@@ -1,0 +1,12 @@
+{
+  "about": "Where the European executable (SLES-55354) differs from the USA code the upstream decompilation matches. Each entry changes the converter's working copy of upstream for SLES-55354 only, and says how the difference was found. See docs/native-game-code.md.",
+  "patches": [
+    {
+      "file": "src/datCalendar.c",
+      "function": "func_001875f0 (EUR 0x00188D20)",
+      "find": "vertex->scrVertex.y = 406.0f + point->y;",
+      "replace": "vertex->scrVertex.y = 1.143f * (406.0f + point->y);",
+      "evidence": "Verify run on New Game: every vertex's screen y differed (433.78 original, 379.5 converted). The European code multiplies by the constant at $gp-0x7BB0 (0x007CD440 = 0x3F924DD3, 1.143f) before the store (mul.s at 0x001892A0); the upstream C has no factor. Likely the PAL screen's taller height; observed in this function only so far."
+    }
+  ]
+}

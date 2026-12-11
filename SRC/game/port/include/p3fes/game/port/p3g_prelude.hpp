@@ -30,8 +30,14 @@ namespace p3g {
 // Type-ids the converter writes where C's declarator syntax would be needed.
 template <typename T>
 using ptr = T*;
+namespace detail {
 template <typename T, std::size_t N>
-using arr = T[N];
+struct arr_of { using type = T[N]; };
+template <typename T>
+struct arr_of<T, 0> { using type = T[]; }; // `extern T x[];` and trailing `T x[0];`
+} // namespace detail
+template <typename T, std::size_t N>
+using arr = typename detail::arr_of<T, N>::type;
 
 // The EE's 128-bit integer (u_long128): only moved around by game code. Not over-aligned here:
 // the converter puts the PS2's 16-byte alignment on the records that need it (record_alignment).

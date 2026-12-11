@@ -60,7 +60,81 @@ private:
     p3fes::hle::Guest* previous_;
     std::uint8_t* previousRam_;
     std::uint8_t* previousSpr_;
+    unsigned previousFpu_;
 };
+
+// The EE FPU's arithmetic, as far as the host's single-precision unit can give it: results rounded
+// toward zero, denormal operands and results as zero. Set while converted code runs, and put back
+// to the host's own mode while guest code (the interpreter, native replacements) runs. What still
+// differs: a PS2 float with exponent 255 is a number, not Inf/NaN, and overflow clamps to
+// 0x7FFFFFFF (docs/native-game-code.md).
+unsigned enterEeFloatMode() noexcept;   // returns the previous mode
+std::uint8_t* hostOf(u32 a) noexcept;
+u32 stackPush(std::size_t size, u32& previous) noexcept; // lowers the guest $sp (16-aligned); returns it
+void stackPop(u32 sp) noexcept;
+u32 resolveFunction(u32 usa, const char* name);
+
+// The original's stack frame of a converted function that keeps locals on the guest stack.
+// Entered from guest code, the binding has already reserved it (`addiu $sp, $sp, -n` at the
+// original's entry); called from other converted code, it is reserved here. Locals are placed
+// from the top of the frame down in declaration order, as the Metrowerks code lays them out
+// (observed in mdl00317730 and func_001875f0, docs/native-game-code.md), so a field the C never
+// writes reads the bytes the original would read there.
+class Frame {
+public:
+    Frame(u32 usaFunction, const char* name);
+    ~Frame();
+    Frame(const Frame&) = delete;
+    Frame& operator=(const Frame&) = delete;
+    // A local of `size` bytes aligned to `align`: its guest address, or 0 when the frame is full.
+    u32 place(std::size_t size, std::size_t align) noexcept;
+    void release(u32 previousTop) noexcept { top_ = previousTop; }
+    u32 top() const noexcept { return top_; }
+
+private:
+    Frame* outer_;
+    u32 top_ = 0, bottom_ = 0, restoreSp_ = 0;
+    bool pushed_ = false;
+};
+Frame* currentFrame() noexcept;
+// The binding: guest code entered `eur` with $sp at `entrySp` and the frame below it reserved.
+void noteReservedFrame(u32 eur, u32 entrySp) noexcept;
+
+// A local whose address reaches other code (an array passed to a function, `&local`): kept on
+// the guest stack, as the original keeps it, so guest code reads and writes the real object
+// (a host copy would have to guess its size: `char path[0x100]` filled by the callee).
+template <typename T>
+class StackLocal {
+public:
+    StackLocal() noexcept
+    {
+        Frame* f = currentFrame();
+        u32 a = 0;
+        if (f != nullptr) {
+            frameTop_ = f->top();
+            a = f->place(sizeof(T), alignof(T));
+            if (a != 0) frame_ = f;
+        }
+        if (a == 0) a = stackPush(sizeof(T), saved_);
+        p_ = reinterpret_cast<T*>(hostOf(a));
+    }
+    ~StackLocal()
+    {
+        if (frame_ != nullptr) frame_->release(frameTop_);
+        else stackPop(saved_);
+    }
+    StackLocal(const StackLocal&) = delete;
+    StackLocal& operator=(const StackLocal&) = delete;
+    T& operator*() const noexcept { return *p_; }
+
+private:
+    Frame* frame_ = nullptr;
+    u32 frameTop_ = 0;
+    u32 saved_ = 0;
+    T* p_ = nullptr;
+};
+void restoreFloatMode(unsigned previous) noexcept;
+unsigned enterHostFloatMode() noexcept; // returns the previous mode
 
 // Host address of guest address `a` (RDRAM, its mirrors, the scratchpad). Other values, which the
 // game only ever uses as numbers smuggled through a pointer type, come back unchanged; using one
@@ -96,6 +170,8 @@ I toInt(const V& v)
             return static_cast<I>(guestOf(v));
     } else if constexpr (requires { v.addr; }) {
         return static_cast<I>(v.addr); // gptr, gfn
+    } else if constexpr (std::is_array_v<V>) {
+        return static_cast<I>(guestOf(&v[0])); // an array decays to its first element's address
     } else {
         return static_cast<I>(v);
     }
@@ -116,6 +192,10 @@ struct gptr {
     gptr() = default;
     constexpr gptr(std::nullptr_t) noexcept : addr(0) {}
     gptr(T* p) : addr(guestOf(p)) {}
+    // C assigns integers to pointers (with a warning): the integer is a guest address.
+    template <typename I>
+        requires(std::is_integral_v<I> && !std::is_same_v<I, bool>)
+    gptr(I v) noexcept : addr(static_cast<u32>(v)) {}
     // C converts void* to any object pointer implicitly.
     template <typename V>
         requires(std::is_void_v<V> && !std::is_void_v<T>)
@@ -149,9 +229,14 @@ struct gptr<T> {
     template <typename U>
     gptr(gptr<U> p) noexcept : addr(p.addr) {}
 
+    template <typename I>
+        requires(std::is_integral_v<I> && !std::is_same_v<I, bool>)
+    gptr(I v) noexcept : addr(static_cast<u32>(v)) {}
     operator T*() const noexcept { return hostOf(addr); }
+    // void* converts to any object pointer in C.
     template <typename U>
-    explicit operator U*() const noexcept { return reinterpret_cast<U*>(hostOf(addr)); }
+        requires(!std::is_void_v<U>)
+    operator U*() const noexcept { return reinterpret_cast<U*>(hostOf(addr)); }
     explicit operator u32() const noexcept { return addr; }
 };
 
@@ -165,6 +250,8 @@ static_assert(sizeof(gptr<void>) == 4 && std::is_trivially_copyable_v<gptr<void>
 struct FnRef {
     u32 usa;
     const char* name;
+    // A function's address kept as data (a task's next update, returned as void*).
+    operator void*() const;
 };
 
 template <typename Sig>
@@ -245,7 +332,7 @@ void pass(CallFrame& f, const T& v)
         if (!tryGuestOf(v, a)) {
             if constexpr (std::is_same_v<std::remove_cv_t<P>, char>) {
                 a = f.bounce(v, std::strlen(v) + 1, !std::is_const_v<P>);
-            } else if constexpr (!std::is_void_v<P> && !std::is_function_v<P>) {
+            } else if constexpr (!std::is_void_v<P> && !std::is_function_v<P> && requires { sizeof(P); }) {
                 a = f.bounce(v, sizeof(P), !std::is_const_v<P>);
             } else {
                 fail("a host object of unknown size is passed to guest code");
@@ -413,6 +500,7 @@ struct PortedFunction {
     const char* name;
     bool returnsValue;
     void (*enter)(p3fes::hle::Guest&);
+    bool returnsFloat = false; // result in $f0 (the verifier compares it there)
 };
 
 } // namespace p3g

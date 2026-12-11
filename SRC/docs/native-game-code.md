@@ -212,8 +212,14 @@ executable. Usage, from the repository root:
 python -I SRC/tools/game-port/port_units.py --upstream References/p3fes-decomp \
     --out SRC/game/port/upstream --elf P3FES-Extracted/executable/main.elf \
     --eur-symbols SRC/config/symbol_addrs_sles55354.txt --eur-data SRC/config/data_addrs_sles55354.txt \
-    --strings-out SRC/game/sles55354/src/generated/port_strings.inc  Kernel/Kwln/kwlnRoot.c ...
+    --strings-out SRC/game/sles55354/src/generated/port_strings.inc \
+    --region-patches SRC/tools/game-port/region_sles55354.json --work SRC/game/port/.port-work \
+    Kernel/Kwln/kwlnRoot.c Kosaka/k_data.c h_pad.c Main/OpEd/op_fade.c datCalendar.c Event/mt_evtMain.c \
+    Graphics/Model/mdlManager.c itfMesManager.c Main/g_data.c
 ```
+
+`P3FES_VERIFY_DETAIL=1` makes the verifier list the first differing words (native/original) of a
+mismatch.
 
 What the converter does, and why:
 
@@ -269,11 +275,85 @@ mismatches, 48 of the 53 converted functions that ran were compared; the other 5
 were skipped because they reach a kernel call (disc reads) or a timed event, which verify mode
 cannot replay.
 
+**Second batch (2026-12-11):** `datCalendar.c`, `Event/mt_evtMain.c`, `Graphics/Model/mdlManager.c`,
+`itfMesManager.c` and `Main/g_data.c` (message windows, models, events, calendar, game data) added
+to the four units above: 933 functions converted, 103 kept as guest code; p3fes-run binds 777 of
+them (the rest have no European address yet). New converter rules they needed:
+
+* **Old-style definitions** (`f(a, b) int a; u8 b; {`) become prototypes in the normalized copy. A
+  narrow parameter arrives promoted, so the prototype takes `int` and the body declares the narrow
+  variable from it, as the original callee does.
+* **Calls without a prototype** (`int f();`, or no declaration in the unit) go through a variadic
+  template thunk; with no declaration at all the result is C's implicit `int`. A function another
+  converted unit defines, called without a declaration, is declared with its real prototype.
+* **Bit-fields of mixed types** (`s8 day : 6; s16 month : 6;`) share a storage unit on the PS2 but
+  not under MSVC; such a run is declared with its widest type when MSVC's packing then gives
+  clang's `mipsel` bit positions (checked against the layout dump; two records so far).
+* **`bool`** is upstream's own typedef, which differs by unit (`int` in g_data.c, `u8` elsewhere):
+  it is spelled `cbool` and keeps its C type.
+* **Local pointers whose address is taken** are `gptr<T>`: the callee, often guest code, stores a
+  4-byte guest pointer through it.
+* **Structures by value:** a function that takes or returns one, or calls one that does, stays
+  guest code; no guest call carrying one is generated (the EE passes them in registers in a way
+  not yet modelled).
+* **Math functions** (`sinf`, `sqrtf`, ...) run the game's own libm as guest code.
+* **`extern const` tables** not defined by a converted unit are read from the executable; constants
+  a converted unit defines keep their host copy. A table with pointers and no address in this
+  executable is dropped (its users stay guest code; its host copy could not be built before the
+  guest exists).
+* **Block-scope function declarations** move before the function, spelled to match the thunk.
+
+Verify run 6 on the New Game script compared 30,816 calls and found 665 mismatches in 8
+functions. Three causes, all in the tools, not in the converted C:
+
+1. A float result is in `$f0`; the verifier compared `$v0` (whatever the original left there). Converted
+   functions that return a float now say so, and the verifier compares `$f0` for them.
+2. A RenderWare iterator calling the same callback recursively (`mdlFindFrameById` through
+   `RwFrameForAllChildren`) returns to the same address with a lower `$sp` first: the reference run
+   stopped at that inner return. It now ends at the return address with the entry's `$sp`.
+3. Float rounding: the EE FPU rounds toward zero and reads denormals as zero; the host rounds to
+   nearest (observed: one-ulp differences in model matrices and in calendar vertex data). Converted
+   code now runs with the host unit set to round toward zero with denormals as zero (MXCSR), put back
+   while guest code runs (the interpreter computes PS2 floats bit by bit and does not depend on it).
+   What still differs: exponent 255 (a number on the PS2, Inf/NaN on the host) and overflow
+   (clamps to 0x7FFFFFFF on the PS2). x86-64 only so far.
+
+Verify run 8 had 124 mismatches left, in 2 functions; the cause was in the converter. A local array
+handed to guest code was copied to the guest stack with the size of one element (`vertices` given
+to `RwIm2DRenderPrimitive`), or of the string it held before the call (`char path[0x100]` filled by
+`mdlFileResolvePackPath`). Locals that other code reaches (`&x`, `&x.f[i]`, an array decaying to a
+pointer other than for indexing) are now `p3g::StackLocal<T>`, on the guest stack (128 locals in
+the nine units). Locals of an anonymous structure type, or with an initializer, stay host objects
+(reported).
+
+Verify run 9 had 105 mismatches in 2 functions, which both read fields their C never writes: the
+padding words of a local `RwMatrix` copied into a frame (`mdl00317730`), and the UVs of untextured
+`RwIm2DVertex` locals (`func_001875f0`). The original reads whatever its stack held there. A
+function with stack locals now reserves the original's frame (`p3g::Frame`: the binding has
+reserved it when guest code calls in; a call from converted code reserves it), and its locals are
+placed from the frame's top down in declaration order. That is where the Metrowerks code keeps
+them in the two functions examined: `mdl00317730`'s matrix at `sp+0x50` in a 0x90 frame,
+`func_001875f0`'s `local` at `sp+0x190` and `transformed` at `sp+0x160` in a 0x1C0 frame. This is a
+**hypothesis checked in two functions**, not a rule known for every function. A function whose
+other locals live on the stack can place them elsewhere; the verifier would show it.
+
+The last difference was in the European code itself: `func_001875f0` multiplies each vertex's screen
+y by 1.143 (`$gp-0x7BB0`, 0x3F924DD3; `mul.s` at 0x001892A0), and the USA C upstream matches has no
+factor. Region differences like this are listed in `tools/game-port/region_sles55354.json`, each
+with its evidence, and applied to the converter's working copy (`--region-patches`). A patch must
+match its text exactly once, or the conversion stops.
+
+**Verify run 10 (2026-12-12), the whole New Game script, 220 billion instructions: 0 mismatches.**
+358 of the bound C++ functions ran. 316 of them were compared on 30,764 calls; 2,046 calls were
+skipped (a kernel call or a timed event comes first, which verify mode cannot replay). The other
+42 functions ran only in calls that were skipped, so they are not yet checked.
+
 Still open:
 
 * **Semantics:** game code is compiled with wrapping signed arithmetic; division by zero and
   shift counts follow MIPS through helpers where upstream relies on them. The verifier checks the
-  result either way. The verifier does not compare `$f0`, so float results are not yet checked.
+  result either way. Floats: see cause 3 above; the compiler may also fold constant expressions
+  with round-to-nearest.
 * **Casts inside macros** are not inserted (32 in the four units); C++ conversions on the runtime
   types (`gfn` arguments, `void*` results, enum `++`) cover the ones seen so far.
 * **Excluded:** the vendor trees (`src/rw`, `src/cri`, `src/sce`) are not converted; they are
@@ -282,6 +362,7 @@ Still open:
 
 ## Next
 
-* More of `g_data.c` and `datCalendar.c`, then the units the New Game path runs most.
+* The next units by use on the New Game path, and pad scripts past New Game (first battle,
+  Tartarus, save and load) so more of the converted code is compared.
 * A count of calls per function on the New Game path, to pick targets by use.
 * Struct layouts as real C++ types once several functions share them.

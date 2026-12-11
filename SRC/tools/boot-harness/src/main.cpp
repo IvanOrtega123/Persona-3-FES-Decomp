@@ -463,9 +463,19 @@ std::string Harness::runGuest(ee::EEState& state, std::uint32_t returnAddress, h
     fast.setExtraStop(returnAddress);
     if (!shadow) fast.setTrace(ring_, &ringPos_);
     const std::uint64_t start = state.retired;
+    // The run ends where the function returns to its caller: the return address with the entry's
+    // $sp. A recursive call (a RenderWare iterator calling the same callback) returns to the same
+    // address with a lower $sp first.
+    const std::uint32_t entrySp = state.r(29).u32(0);
     std::string failure;
     while (true) {
-        if (state.pc == returnAddress && state.inDelaySlot == 0) break;
+        if (state.pc == returnAddress && state.inDelaySlot == 0) {
+            if (state.r(29).u32(0) >= entrySp) break;
+            const auto r = in.step(); // past the inner return
+            if (r.ok()) continue;
+            failure = std::string(r.detail) + " at " + where(r.pc);
+            break;
+        }
         const std::uint64_t used = state.retired - start;
         if (used >= limit) {
             failure = reference ? "a timed event comes first" : "instruction limit";
