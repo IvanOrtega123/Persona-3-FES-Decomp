@@ -167,3 +167,19 @@ TEST_CASE("the adapter enters a converted function with the guest's arguments")
     }
     CHECK_EQ(static_cast<std::int64_t>(f.cpu.r(2).u64(0)), -42);
 }
+
+TEST_CASE("integer and pointer casts keep guest values")
+{
+    Fixture f;
+    p3g::GuestScope scope(f.guest);
+    // (void*)0x717fb passed back to guest code is the number again.
+    void* p = p3g::toPtr<void*>(0x717FB);
+    CHECK_EQ(p3g::guestOf(p), 0x000717FBu);
+    CHECK(p3g::toPtr<void*>(0) == nullptr);
+    // (u32)pointer is the guest address, for host pointers into guest memory and guest pointers.
+    auto* q = reinterpret_cast<std::int32_t*>(p3g::hostOf(0x00100400));
+    CHECK_EQ(p3g::toInt<std::uint32_t>(q), 0x00100400u);
+    p3g::gptr<std::int32_t> g = q;
+    CHECK_EQ(p3g::toInt<std::uint32_t>(g), 0x00100400u);
+    CHECK_EQ(p3g::toInt<std::uint32_t>(p3g::toPtr<void*>(0xFFFFFFFFu)), 0xFFFFFFFFu);
+}

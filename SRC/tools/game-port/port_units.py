@@ -857,6 +857,10 @@ class Converter:
             t = parse_type(n.qual)
         except Exception:
             return
+        ck = n.raw.get('castKind')
+        if ck in ('IntegralToPointer', 'PointerToIntegral') and n.children:
+            self.int_ptr_cast(n, f, types, t, ck)
+            return
         if not types.needs_rewrite(t, False):
             return
         s = n.span()
@@ -875,6 +879,31 @@ class Converter:
                     break
             i += 1
         self.ed(f).add(s[1] + 1, i, types.render(t, False))
+
+    def int_ptr_cast(self, n: Node, f: str, types: Types, t, ck: str):
+        """`(T*)integer` / `(u32)pointer` -> p3g::toPtr / toInt (guest addresses, not host ones)."""
+        s = n.span()
+        sub = n.children[0]
+        ss = sub.span() or self.object_macro_span(sub)
+        if not s or not ss or self.rel(s[0]) != f or self.rel(ss[0]) != f:
+            self.report['cast_in_macro'].append(f'{f}: {ck} to {n.qual}')
+            return
+        src = self.src_text(f)
+        if src[s[1]] != '(':
+            return
+        depth, i = 0, s[1]
+        while i < len(src):
+            if src[i] == '(':
+                depth += 1
+            elif src[i] == ')':
+                depth -= 1
+                if depth == 0:
+                    break
+            i += 1
+        fn = 'toPtr' if ck == 'IntegralToPointer' else 'toInt'
+        self.ed(f).add(s[1], i + 1, f'::p3g::{fn}<{types.render(t, False)}>', 0)
+        self.ed(f).add(ss[1], ss[1], '(', 50 - n.depth)
+        self.ed(f).add(ss[2], ss[2], ')', 100 + n.depth)
 
     def implicit_cast(self, n: Node, f: str, types: Types):
         ck = n.raw.get('castKind')
@@ -911,6 +940,13 @@ class Converter:
         except Exception:
             return
         rendered = types.render(tt, False)
+        if ck in ('IntegralToPointer', 'PointerToIntegral'):
+            fn = 'toPtr' if ck == 'IntegralToPointer' else 'toInt'
+            if sub.kind == 'IntegerLiteral' and sub.raw.get('value') == '0':
+                return  # a null pointer constant
+            self.ed(f).add(s[1], s[1], f'::p3g::{fn}<{rendered}>(', 50 - n.depth)
+            self.ed(f).add(s[2], s[2], ')', 100 + n.depth)
+            return
         self.ed(f).add(s[1], s[1], f'({rendered})(', 50 - n.depth)
         self.ed(f).add(s[2], s[2], ')', 100 + n.depth)
 
@@ -1116,6 +1152,9 @@ def cxx_fixups(text: str) -> str:
     # Alignment was placed as alignas() from the AST; the attributes themselves go.
     text = re.sub(r'__attribute__\s*\(\([^()]*(\([^()]*\))?[^()]*\)\)', '', text)
     text = re.sub(r'\b_N(?:onnull|ullable|ull_unspecified)\b', '', text)
+    # `(void*)(x)` in a macro body (RwRenderStateSet) casts integers and pointers alike: as guest values.
+    text = re.sub(r'^(\s*#\s*define\b.*)$',
+                  lambda m: re.sub(r'\(\s*void\s*\*\s*\)\s*\(', '::p3g::toPtr<void*>(', m.group(1)), text, flags=re.M)
     # Metrowerks code-generation pragmas mean nothing to the host compiler.
     text = re.sub(r'^\s*#\s*pragma\s+(opt_\w+|optimization_level|auto_inline|dont_inline|inline_depth|'
                   r'global_optimizer|scheduling|peephole|ipa|use_lmw_stmw|readonly_strings)\b.*$', '', text, flags=re.M)
@@ -1196,7 +1235,11 @@ def write_outputs(conv: Converter, args):
     sym_fn = load_usa_functions(getattr(conv, 'config_root', up))
 
     def fn_usa(name):
-        return usa_of_fn.get(name) or sym_fn.get(name)
+        a = usa_of_fn.get(name) or sym_fn.get(name)
+        if a is None:  # FUN_0017e480: Ghidra's names carry the USA address
+            m = re.fullmatch(r'(?:FUN|func)_([0-9A-Fa-f]{8})', name)
+            a = int(m.group(1), 16) if m else None
+        return a
 
     # Function references as values.
     for f, fe in conv.edits.items():
@@ -1475,10 +1518,15 @@ def rename_keywords_safe(text: str) -> str:
 def load_usa_functions(up: Path) -> dict[str, int]:
     out = {}
     pat = re.compile(r'^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*0x([0-9A-Fa-f]+);\s*//\s*type:func')
-    for line in (up / 'config/symbol_addrs.txt').read_text(encoding='utf-8', errors='replace').splitlines():
-        m = pat.match(line)
-        if m:
-            out.setdefault(m.group(1), int(m.group(2), 16))
+    # symbol_addrs.txt first; then the names upstream recovered from references (symbols_recovered.txt,
+    # e.g. scePadGetState, which the C declares but the symbol table does not name).
+    for cfg in ('config/symbol_addrs.txt', 'config/symbols_recovered.txt'):
+        if not (up / cfg).exists():
+            continue
+        for line in (up / cfg).read_text(encoding='utf-8', errors='replace').splitlines():
+            m = pat.match(line)
+            if m:
+                out.setdefault(m.group(1), int(m.group(2), 16))
     for p in (up / 'src').rglob('*.c'):
         t = p.read_text(encoding='latin-1')
         for m in re.finditer(r'^//\s*(?:FUN|func)_([0-9a-fA-F]{8})[^\n]*\n(?:#[^\n]*\n)?[^\n(]*?\b([A-Za-z_][A-Za-z0-9_]*)\s*\(', t, re.M):

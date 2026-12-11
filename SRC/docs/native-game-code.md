@@ -260,10 +260,14 @@ code. The first verify runs on the New Game script found three causes of mismatc
 the tools: the stack frame (rule above), the data map's boundary error (above) and the
 uninitialized read (exclusions above). Verify run 3 (220 billion instructions, the whole New Game
 script): **0 mismatches** in the 45 converted functions that were compared (53 of the 64 were called). Calls the verifier skips
-are not compared: those that reach a kernel call on the native side (disc reads), and 8 functions
-whose converted code stops (an integer passed as `void*` to RenderWare, `(void*)0x717fb`, is taken
-for a host object; `scePadGetState` and `FUN_0017e480` have no upstream address). The runtime then
-runs the original, so behaviour is unchanged; they are the converter's next fixes.
+are not compared: at first 8 functions whose converted code stopped (an integer cast to `void*`
+taken for a host object, and two functions with no upstream address). Fixed the same day: casts
+between integers and pointers go through `p3g::toPtr`/`toInt` (the integer is a guest address,
+also for `(void*)(x)` in macro bodies such as `RwRenderStateSet`), and function addresses also
+come from upstream's `symbols_recovered.txt` and from `FUN_xxxxxxxx` names. Verify run 5: 0
+mismatches, 48 of the 53 converted functions that ran were compared; the other 5 ran once each and
+were skipped because they reach a kernel call (disc reads) or a timed event, which verify mode
+cannot replay.
 
 Still open:
 

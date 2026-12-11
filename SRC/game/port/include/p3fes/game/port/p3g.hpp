@@ -74,6 +74,33 @@ u32 guestOf(const void* p);
 u32 resolveFunction(u32 usa, const char* name);
 u32 resolveData(u32 usa, const char* name);
 
+// C's casts between integers and pointers, as the PS2 does them: an integer is a guest address
+// (`(void*)0x717fb` is the guest's number 0x717fb, `(u32)ptr` the guest address of `ptr`).
+// toPtr also takes pointers, for macros whose `(void*)(x)` sees both (RwRenderStateSet).
+template <typename P, typename I>
+    requires std::is_pointer_v<P>
+P toPtr(const I& v) noexcept
+{
+    if constexpr (std::is_integral_v<I> || std::is_enum_v<I>) return reinterpret_cast<P>(hostOf(static_cast<u32>(v)));
+    else if constexpr (std::is_pointer_v<I>) return (P)(v);
+    else return (P)(v); // gptr, gfn: their own conversions
+}
+template <typename I, typename V>
+    requires(std::is_integral_v<I> || std::is_enum_v<I>)
+I toInt(const V& v)
+{
+    if constexpr (std::is_pointer_v<V>) {
+        if constexpr (std::is_function_v<std::remove_pointer_t<V>>)
+            static_assert(!sizeof(V), "a host function's address has no guest value");
+        else
+            return static_cast<I>(guestOf(v));
+    } else if constexpr (requires { v.addr; }) {
+        return static_cast<I>(v.addr); // gptr, gfn
+    } else {
+        return static_cast<I>(v);
+    }
+}
+
 // A string literal of the converted function `usaFunction`: the executable's copy when there is
 // one (so a pointer the guest keeps is the one the original code would keep), else the C++ text.
 char* lit(u32 usaFunction, const char* text);
