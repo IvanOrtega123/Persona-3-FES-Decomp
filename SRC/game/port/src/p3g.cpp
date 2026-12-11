@@ -1,0 +1,196 @@
+#include "p3fes/game/port/p3g.hpp"
+
+#include "p3fes/runtime/guest_memory.hpp"
+
+#include <cstdio>
+#include <unordered_map>
+
+namespace p3g {
+
+namespace {
+
+const Resolver* gResolver = nullptr;
+thread_local p3fes::hle::Guest* tGuest = nullptr;
+thread_local std::uint8_t* tRam = nullptr;
+thread_local std::uint8_t* tSpr = nullptr;
+
+std::string hex(u32 v)
+{
+    char b[16];
+    std::snprintf(b, sizeof b, "0x%08X", v);
+    return b;
+}
+
+} // namespace
+
+void setResolver(const Resolver* resolver) noexcept { gResolver = resolver; }
+
+void fail(const std::string& what) { throw p3fes::hle::GuestCallFailed("converted code: " + what); }
+
+p3fes::hle::Guest& guest()
+{
+    if (tGuest == nullptr) fail("no guest: converted code runs only inside an adapter or a GuestScope");
+    return *tGuest;
+}
+
+GuestScope::GuestScope(p3fes::hle::Guest& g) noexcept : previous_(tGuest), previousRam_(tRam), previousSpr_(tSpr)
+{
+    tGuest = &g;
+    tRam = g.memory().rdram().data();
+    tSpr = g.memory().scratchpad().data();
+}
+
+GuestScope::~GuestScope()
+{
+    tGuest = previous_;
+    tRam = previousRam_;
+    tSpr = previousSpr_;
+}
+
+std::uint8_t* hostOf(u32 a) noexcept
+{
+    using namespace p3fes::runtime;
+    if (a == 0) return nullptr;
+    if (tRam != nullptr) {
+        // kuseg/kseg0/kseg1 and the uncached mirrors (0x20000000, 0x30000000) of RDRAM.
+        const u32 seg = a & 0xF0000000u;
+        if ((seg == 0x00000000u || seg == 0x20000000u || seg == 0x30000000u || seg == 0x80000000u ||
+             seg == 0xA0000000u) &&
+            (a & 0x0FFFFFFFu) < kRdramSize)
+            return tRam + (a & 0x0FFFFFFFu);
+        if (a - kScratchpadBase < kScratchpadSize) return tSpr + (a - kScratchpadBase);
+    }
+    return reinterpret_cast<std::uint8_t*>(static_cast<std::uintptr_t>(a));
+}
+
+bool tryGuestOf(const void* p, u32& out) noexcept
+{
+    using namespace p3fes::runtime;
+    const auto* b = static_cast<const std::uint8_t*>(p);
+    if (b == nullptr) {
+        out = 0;
+        return true;
+    }
+    if (tRam != nullptr && b >= tRam && b < tRam + kRdramSize) {
+        out = static_cast<u32>(b - tRam);
+        return true;
+    }
+    if (tSpr != nullptr && b >= tSpr && b < tSpr + kScratchpadSize) {
+        out = kScratchpadBase + static_cast<u32>(b - tSpr);
+        return true;
+    }
+    const auto raw = reinterpret_cast<std::uintptr_t>(p);
+    // A number smuggled through a pointer type (KWLNTASK_STOP is (void*)0xFFFFFFFF), or a PS2 I/O address.
+    if (raw < 0x10000u || (raw >= 0x10000000u && raw < 0x20000000u) || (raw >= 0xFFFF0000u && raw <= 0xFFFFFFFFu)) {
+        out = static_cast<u32>(raw);
+        return true;
+    }
+    return false;
+}
+
+u32 guestOf(const void* p)
+{
+    u32 a = 0;
+    if (!tryGuestOf(p, a)) fail("a host pointer is stored in guest memory");
+    return a;
+}
+
+u32 resolveFunction(u32 usa, const char* name)
+{
+    const u32 a = gResolver != nullptr ? gResolver->function(usa) : 0;
+    if (a == 0) fail(std::string("no address in this executable for function ") + name + " (USA " + hex(usa) + ")");
+    return a;
+}
+
+u32 resolveData(u32 usa, const char* name)
+{
+    const u32 a = gResolver != nullptr ? gResolver->data(usa) : 0;
+    if (a == 0) fail(std::string("no address in this executable for data ") + name + " (USA " + hex(usa) + ")");
+    return a;
+}
+
+char* lit(u32 usaFunction, const char* text)
+{
+    struct Key {
+        u32 fn;
+        const char* text;
+        bool operator==(const Key&) const = default;
+    };
+    struct Hash {
+        std::size_t operator()(const Key& k) const noexcept
+        {
+            return std::hash<const void*>{}(k.text) ^ (static_cast<std::size_t>(k.fn) * 0x9E3779B97F4A7C15ull);
+        }
+    };
+    static std::unordered_map<Key, u32, Hash> cache;
+    auto it = cache.find({usaFunction, text});
+    if (it == cache.end()) {
+        const u32 a = gResolver != nullptr ? gResolver->string(usaFunction, text) : 0;
+        it = cache.emplace(Key{usaFunction, text}, a).first;
+    }
+    if (it->second != 0 && tRam != nullptr) return reinterpret_cast<char*>(hostOf(it->second));
+    return const_cast<char*>(text);
+}
+
+namespace detail {
+
+namespace {
+constexpr unsigned kSp = 29;
+}
+
+CallFrame::CallFrame(p3fes::hle::Guest& guest) : g(guest)
+{
+    savedSp = g.cpu().r(kSp).u32(0);
+    sp = savedSp;
+}
+
+void CallFrame::setGpr(std::uint64_t v)
+{
+    if (gpr >= 8) fail("more than 8 integer arguments to a guest function (stack arguments are not handled)");
+    const unsigned reg = gpr < 4 ? 4 + gpr : 8 + (gpr - 4);
+    g.cpu().r(reg).setU64(0, v);
+    ++gpr;
+}
+
+void CallFrame::setFpr(float v)
+{
+    if (fpr >= 8) fail("more than 8 float arguments to a guest function");
+    g.cpu().fpu.fpr[12 + fpr++] = std::bit_cast<u32>(v);
+}
+
+u32 CallFrame::bounce(const void* host, std::size_t size, bool back)
+{
+    if (ncopies == std::size(copies)) fail("too many host objects passed to one guest call");
+    const u32 n = static_cast<u32>((size + 15) & ~std::size_t{15});
+    sp -= n;
+    std::uint8_t* dst = g.memory().hostPointer(sp, n);
+    if (dst == nullptr) fail("guest stack is not in RAM");
+    std::memcpy(dst, host, size);
+    if (size < n) std::memset(dst + size, 0, n - size);
+    copies[ncopies++] = {sp, const_cast<void*>(host), size, back};
+    return sp;
+}
+
+std::uint64_t CallFrame::call(u32 function, const char* name)
+{
+    // Bounced objects sit below the caller's stack pointer; the callee's frame goes below them.
+    g.cpu().r(kSp).setU64(0, static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(sp))));
+    try {
+        return g.call(function, {});
+    } catch (const p3fes::hle::GuestCallFailed& e) {
+        g.cpu().r(kSp).setU64(0, static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(savedSp))));
+        throw p3fes::hle::GuestCallFailed(std::string(name) + ": " + e.what());
+    }
+}
+
+void CallFrame::finish()
+{
+    for (unsigned i = 0; i < ncopies; ++i)
+        if (copies[i].back)
+            std::memcpy(copies[i].host, g.memory().hostPointer(copies[i].guest, static_cast<u32>(copies[i].size)), copies[i].size);
+    g.cpu().r(kSp).setU64(0, static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(savedSp))));
+}
+
+} // namespace detail
+
+} // namespace p3g

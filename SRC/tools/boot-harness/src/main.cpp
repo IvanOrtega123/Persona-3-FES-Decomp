@@ -39,6 +39,7 @@
 #include "p3fes/ee/ee_state.hpp"
 #include "p3fes/elf/elf32.hpp"
 #include "p3fes/game/sles55354_decomp.hpp"
+#include "p3fes/game/sles55354_port.hpp"
 #include "p3fes/game/sles55354_hle.hpp"
 #include "p3fes/hle/function_hooks.hpp"
 #include "p3fes/hle/native_functions.hpp"
@@ -723,8 +724,12 @@ int Harness::run()
                 [this](ee::EEState& s, std::uint32_t ret, hle::GuestRunKind kind) { return runGuest(s, ret, kind); },
                 [this](const std::string& l) { log(l); });
             game::sles55354::addDecompFunctions(*decomp_);
+            const std::size_t handWritten = decomp_->size();
+            const std::size_t converted = game::sles55354::addPortedFunctions(*decomp_);
             decomp_->bind(hooks_);
             log(std::string("decomp: ") + std::to_string(decomp_->size()) + " readable C++ game functions bound (" +
+                std::to_string(handWritten) + " written by hand, " + std::to_string(converted) +
+                " converted from the upstream decompilation; " +
                 (opt_.decomp == hle::NativeMode::Native ? "native" : "verify") + ")");
         }
         log("bound " + std::to_string(hooks_.all().size()) + " native replacements for SLES-55354");

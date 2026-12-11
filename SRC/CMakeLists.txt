@@ -91,4 +91,5 @@ add_subdirectory(compatibility/sofdec)
 # Game code rewritten as readable C++ (docs/native-game-code.md), then the executable-specific
 # bindings (game layer).
 add_subdirectory(game/decomp)
+add_subdirectory(game/port)
 add_subdirectory(game/sles55354)

@@ -202,20 +202,76 @@ upstream's (`gGlobalWork.heroMoney = finalMoney;`).
 function-pointer call). The clang layout dump for `mipsel` gives `DatGlobal` the offsets this
 project measured in European code (`calendarWork` +0x59C, `flags` +0x401C, `heroMoney` +0x44DC).
 
-The pieces still to build:
+**Built (2026-12-11):** `tools/game-port/port_units.py` converts named upstream units into
+`game/port/upstream/` (generated, not committed: it is upstream text plus the converter's edits,
+rebuilt from a local clone). `game/port` is the runtime the converted code needs (`p3g.hpp`) and
+the library p3fes-run links; `game/sles55354/src/sles55354_port.cpp` binds it to the European
+executable. Usage, from the repository root:
 
-* **Layout checks:** every rewritten struct gets `static_assert`s of size and field offsets from
-  the `mipsel` layout dump, so a host layout that differs fails the build.
-* **Data addresses:** upstream names globals with USA addresses in comments; the European address
-  of each is derived the way the function map was (votes from references in mapped functions), and
-  recorded in `game/sles55354` with evidence. The game layer itself keeps no addresses.
-* **Calls:** a call to a function not yet ported goes to a generated thunk that converts host
-  pointers to guest addresses and runs the original through `Guest::call`; a pointer that is not in
-  guest memory (a host local) stops the run with the function's name. Ported functions are bound at
-  their entries by generated adapters, from the upstream prototypes.
+```
+python -I SRC/tools/game-port/port_units.py --upstream References/p3fes-decomp \
+    --out SRC/game/port/upstream --elf P3FES-Extracted/executable/main.elf \
+    --eur-symbols SRC/config/symbol_addrs_sles55354.txt --eur-data SRC/config/data_addrs_sles55354.txt \
+    --strings-out SRC/game/sles55354/src/generated/port_strings.inc  Kernel/Kwln/kwlnRoot.c ...
+```
+
+What the converter does, and why:
+
+* **Source normalization.** It works on a normalized copy of upstream (`.port-work`): Metrowerks'
+  `#pragma push`/`pop` become `pack(push)`/`pack(pop)`. Without that clang (and MSVC) ignore the
+  pop and a `pack(4)` leaks into every later header (observed: `BrLvpnlWork` came out 0x618 bytes
+  instead of 0x620). Metrowerks code-generation pragmas are dropped from the output.
+* **Layout checks.** Every structure gets `static_assert`s of its size and field offsets from
+  clang's `mipsel` layout dump, so a host layout that differs from the PS2's fails the build.
+* **16-byte alignment.** `u_long128` is a plain 16-byte type on the host; the converter puts the
+  PS2's alignment on each record clang lays out with alignment above 8
+  (`P3G_ALIGNAS(16)` on the definition), except records used inside a packed record. MSVC lets a
+  member's own alignment win over `#pragma pack`, so an over-aligned leaf type would change the
+  packed records' size (observed for `BcmPanelSlot`/`OpTailWork`).
+* **Addresses.** Functions, data and string literals are named by their upstream (USA) address; the
+  converter writes the European address tables next to the binding (`generated/*.inc`, not
+  committed: the string table holds text from the executable). Functions missing from the function
+  map are placed when both neighbours share one offset (`interpolated`) or when the callers'
+  European code calls exactly one address between them (`call_site`). A string literal resolves to
+  the executable's own copy (found in the European function that uses it), so a pointer guest code
+  keeps is the one the original keeps.
+* **Exclusions.** A function keeps running as guest code (its C++ body becomes a call to the
+  original) when it uses inline assembly, varargs, structures or doubles by value, hardware
+  registers, or a global with no known address in this executable (a host copy of guest state
+  would drift from the game's), or when clang finds a read of a local that may be uninitialized
+  (`-Wconditional-uninitialized`): the original then reads whatever its register held, which C++
+  cannot reproduce. Observed: `func_00271ec0` (op_fade.c) has no `default` in a switch and the
+  original keeps the caller's `$f20`.
+* **Stack frame.** While a converted function runs, the binding lowers `$sp` by the original's
+  frame size (its `addiu $sp, $sp, -n`), so guest functions it calls get the stack addresses they
+  get under the original.
+
+**Data map correction (2026-12-11):** the shadow verifier showed `gRwAllocatedBytes` written 8
+bytes off. `eur_data_map.py` had taken the commonest delta of the nearby strong symbols, which at
+the start of a new run of deltas belongs to the run before. It now takes the commonest of those
+deltas that the symbol's own accesses show. 258 entries changed; spot checks of string data
+(`sKLboxSourceFile` now reads "k_lbox.c", `sFieldRootTaskName` "field root", `sEnv001AdxName`
+"ENV_001.ADX", where the old addresses held other text) and `_mips_gp0_value` (now the `$gp`
+the executable sets, 0x007D4FF0) agree with the new map.
+
+**Observed (2026-12-11):** `kwlnRoot.c`, `Kosaka/k_data.c`, `h_pad.c` and `Main/OpEd/op_fade.c`
+convert and compile with every layout check passing: 64 functions converted, 11 kept as guest
+code. The first verify runs on the New Game script found three causes of mismatches, each fixed in
+the tools: the stack frame (rule above), the data map's boundary error (above) and the
+uninitialized read (exclusions above). Verify run 3 (220 billion instructions, the whole New Game
+script): **0 mismatches** in 47 converted functions that were compared. Calls the verifier skips
+are not compared: those that reach a kernel call on the native side (disc reads), and 8 functions
+whose converted code stops (an integer passed as `void*` to RenderWare, `(void*)0x717fb`, is taken
+for a host object; `scePadGetState` and `FUN_0017e480` have no upstream address). The runtime then
+runs the original, so behaviour is unchanged; they are the converter's next fixes.
+
+Still open:
+
 * **Semantics:** game code is compiled with wrapping signed arithmetic; division by zero and
   shift counts follow MIPS through helpers where upstream relies on them. The verifier checks the
-  result either way.
+  result either way. The verifier does not compare `$f0`, so float results are not yet checked.
+* **Casts inside macros** are not inserted (32 in the four units); C++ conversions on the runtime
+  types (`gfn` arguments, `void*` results, enum `++`) cover the ones seen so far.
 * **Excluded:** the vendor trees (`src/rw`, `src/cri`, `src/sce`) are not converted; they are
   replaced at their API boundaries (plan phases 2 and 4). Upstream is CC0; converted units keep its
   names and comments and cite it.
