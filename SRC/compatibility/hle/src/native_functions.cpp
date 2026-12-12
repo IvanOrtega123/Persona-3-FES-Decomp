@@ -259,7 +259,7 @@ HookOutcome NativeFunctions::verify(Entry& e, ee::EEState& state, runtime::Guest
     if (diff.empty()) return HookOutcome::resumed();
 
     ++e.stats.mismatches;
-    const std::string args = "a0-a3 " + hex(entry.r(4).u32(0)) + " " + hex(entry.r(5).u32(0)) + " " +
+    const std::string args = "sp " + hex(sp) + ", a0-a3 " + hex(entry.r(4).u32(0)) + " " + hex(entry.r(5).u32(0)) + " " +
                              hex(entry.r(6).u32(0)) + " " + hex(entry.r(7).u32(0)) + ", called from " +
                              hex(returnAddress) + " at instruction " + std::to_string(entry.retired);
     if (e.stats.firstMismatch.empty()) e.stats.firstMismatch = diff + " (" + args + ")";

@@ -151,11 +151,21 @@ u32 resolveData(u32 usa, const char* name);
 // C's casts between integers and pointers, as the PS2 does them: an integer is a guest address
 // (`(void*)0x717fb` is the guest's number 0x717fb, `(u32)ptr` the guest address of `ptr`).
 // toPtr also takes pointers, for macros whose `(void*)(x)` sees both (RwRenderStateSet).
+template <typename S>
+struct gfn;
+template <typename P>
+inline constexpr bool isGfn = false;
+template <typename S>
+inline constexpr bool isGfn<gfn<S>> = true;
+
 template <typename P, typename I>
-    requires std::is_pointer_v<P>
+    requires(std::is_pointer_v<P> || isGfn<P>)
 P toPtr(const I& v) noexcept
 {
-    if constexpr (std::is_integral_v<I> || std::is_enum_v<I>) return reinterpret_cast<P>(hostOf(static_cast<u32>(v)));
+    if constexpr (isGfn<P>) {
+        if constexpr (std::is_integral_v<I> || std::is_enum_v<I>) return P(static_cast<u32>(v));
+        else return (P)(v);
+    } else if constexpr (std::is_integral_v<I> || std::is_enum_v<I>) return reinterpret_cast<P>(hostOf(static_cast<u32>(v)));
     else if constexpr (std::is_pointer_v<I>) return (P)(v);
     else return (P)(v); // gptr, gfn: their own conversions
 }
@@ -201,7 +211,7 @@ struct gptr {
         requires(std::is_void_v<V> && !std::is_void_v<T>)
     gptr(V* p) : addr(guestOf(p)) {}
     template <typename U>
-        requires(!std::is_same_v<std::remove_cv_t<U>, std::remove_cv_t<T>> && std::is_convertible_v<U*, T*>)
+        requires(!std::is_same_v<U, T> && std::is_convertible_v<U*, T*>)
     gptr(gptr<U> p) noexcept : addr(p.addr) {}
 
     operator T*() const noexcept { return reinterpret_cast<T*>(hostOf(addr)); }
@@ -233,6 +243,12 @@ struct gptr<T> {
         requires(std::is_integral_v<I> && !std::is_same_v<I, bool>)
     gptr(I v) noexcept : addr(static_cast<u32>(v)) {}
     operator T*() const noexcept { return hostOf(addr); }
+    // `(void*)p` on a const void pointer: C casts the const away.
+    explicit operator void*() const noexcept
+        requires std::is_const_v<T>
+    {
+        return hostOf(addr);
+    }
     // void* converts to any object pointer in C.
     template <typename U>
         requires(!std::is_void_v<U>)
@@ -266,6 +282,10 @@ struct VoidResult {
     template <typename T>
         requires(!std::is_void_v<T>)
     operator T*() const noexcept { return static_cast<T*>(p); }
+    // `(u32)call()`: the guest address.
+    template <typename I>
+        requires(std::is_integral_v<I> && !std::is_same_v<I, bool>)
+    explicit operator I() const { return static_cast<I>(guestOf(p)); }
     template <typename T>
     operator gptr<T>() const { return gptr<T>(static_cast<T*>(p)); }
 };
@@ -402,6 +422,10 @@ struct gfn<R(A...)> {
     template <typename S>
     gfn(gfn<S> o) noexcept : addr(o.addr) {}
     explicit gfn(u32 a) noexcept : addr(a) {}
+    // `(Func)ptr`: a guest pointer used as a code address (a task's next update function).
+    template <typename V>
+        requires(!std::is_function_v<V>)
+    explicit gfn(V* p) : addr(guestOf(p)) {}
     explicit operator u32() const noexcept { return addr; }
     explicit operator bool() const noexcept { return addr != 0; }
     friend bool operator==(gfn a, gfn b) noexcept { return a.addr == b.addr; }

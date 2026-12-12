@@ -173,6 +173,23 @@ def parse_type(text: str):
     return TypeParser(text).parse()
 
 
+def canon_type(t, types) -> str:
+    """A type with its typedefs resolved, to tell two declarations of one function apart
+    (`u32 f(s32)` and `u32 f(int)` are the same)."""
+    t = types.resolve(t)
+    if isinstance(t, Named):
+        sp = ' '.join(w for w in t.spec.split() if w not in ('const', 'volatile', 'signed'))
+        return {'': 'int', 'unsigned': 'unsigned int', 'long int': 'long'}.get(sp, sp)
+    if isinstance(t, Pointer):
+        return canon_type(t.to, types) + '*'
+    if isinstance(t, Array):
+        return canon_type(t.of, types) + '*'
+    if isinstance(t, Function):
+        return canon_type(t.ret, types) + '(' + ','.join(canon_type(p, types) for p in t.params) + \
+            (',...' if t.variadic else '') + ')'
+    return repr(t)
+
+
 class Types:
     """C++ rendering of C types, with the typedefs of the unit known (a typedef can name a
     function type or a pointer)."""
@@ -425,7 +442,13 @@ class Converter:
         self.unit_declared: dict[str, set] = {}  # unit -> functions its translation unit declares
         self.addr_taken: set = set()
         self.escaping: set = set()
+        self.frame_fns: set = set()
+        self.enclosing_fn_of = lambda c: None
         self.frame_needed: set = set()  # functions with locals on the guest stack
+        self.asm_helpers: set = set()
+        self.region_guest: dict[str, str] = {}  # functions the target region keeps as guest code
+        self.called_here: dict[str, dict] = {}  # unit -> callee name -> the declaration it sees
+        self.cur_unit = ''
         self.const_defined: set = set()
         self.const_defined_all: set = set()  # every requested unit's, found before converting
         self.block_fn_decls: dict[str, list] = {}  # unit -> block-scope function declarations
@@ -504,6 +527,7 @@ class Converter:
 
     # ---------------------------------------------------------------------------------------
     def convert_unit(self, unit: str):
+        self.cur_unit = unit
         tree = build_tree(self.clang_ast(unit))
         self.addressless = set()
         self.uninit = self.uninitialized_reads(unit)
@@ -547,6 +571,37 @@ class Converter:
                 v = base_var(n.children[0])
                 if v:
                     self.escaping.add(v)
+            elif n.kind == 'ImplicitCastExpr' and n.raw.get('castKind') == 'LValueToRValue' and n.children:
+                # A structure local copied whole (`pc->equipments[0] = standardRecord;`): fields
+                # the C never set are copied too, and the original copies what its stack held
+                # there (kwlnInitGameData). Such locals live in the original's frame.
+                c = n.children[0]
+                while c.kind == 'ParenExpr' and c.children:
+                    c = c.children[0]
+                ty = n.raw.get('type', {})
+                q = ty.get('desugaredQualType') or ty.get('qualType') or ''
+                if c.kind == 'DeclRefExpr' and re.match(r'(const )?(struct|union) ', q) and '*' not in q:
+                    v = base_var(c)
+                    if v:
+                        self.escaping.add(v)
+        # A function with such a local keeps every aggregate local (array, structure) in the
+        # original's frame, so each sits at the original's offset (kwlnInitGameData: the
+        # preserved-flags array above the two equipment records).
+        def enclosing_fn(c):
+            a = c.parent
+            while a is not None and a.kind != 'FunctionDecl':
+                a = a.parent
+            return a.raw.get('id') if a is not None else None
+        self.frame_fns = set()
+        for n in nodes:
+            if n.kind == 'VarDecl' and n.raw.get('id') in self.escaping and n.parent and n.parent.kind == 'DeclStmt':
+                q = n.raw.get('type', {})
+                q = q.get('desugaredQualType') or q.get('qualType') or ''
+                if '[' in q or re.match(r'(const )?(struct|union) ', q) and '*' not in q:
+                    fid = enclosing_fn(n)
+                    if fid:
+                        self.frame_fns.add(fid)
+        self.enclosing_fn_of = enclosing_fn
         # Typedefs first (a declaration's meaning depends on them).
         for n in nodes:
             if n.kind == 'TypedefDecl' and n.name:
@@ -609,6 +664,8 @@ class Converter:
                 self.aligned_attr(n, nodes)
             elif n.kind == 'StringLiteral' and f in unit_files:
                 self.string_literal(n, f)
+            elif n.kind == 'UnaryExprOrTypeTraitExpr' and f in unit_files and n.raw.get('name') == 'sizeof':
+                self.sizeof_pointer(n, f, types)
 
         dump = self.clang_layouts(unit)
         self.record_alignment(nodes, dump)
@@ -836,7 +893,8 @@ class Converter:
                 self.guest_data(f, src, group, parsed, guest, types, static_local, data)
                 return
 
-        if kind == 'VarDecl' and par == 'DeclStmt' and len(group) == 1 and first.raw.get('id') in self.escaping \
+        if kind == 'VarDecl' and par == 'DeclStmt' and len(group) == 1 and \
+                (first.raw.get('id') in self.escaping or self.enclosing_fn_of(first) in self.frame_fns) \
                 and first.raw.get('storageClass') not in ('static', 'extern') and not in_macro:
             r_ = types.resolve(parsed[0])
             aggregate = isinstance(r_, Array) or (isinstance(r_, Named) and re.match(r'(const )?(struct|union) ', r_.spec))
@@ -885,6 +943,13 @@ class Converter:
                 self.report['grouped_definition'].append(f'{f}: {first.name}')
             return
         end = max(s[2] for s in spans)
+        init = self.init_child(first) if kind == 'VarDecl' and len(group) == 1 else None
+        if init is not None and init.begin.offset is not None and self.rel(init.begin.file) == f:
+            # Only the declarator changes: the initializer keeps its own edits (casts, literals).
+            eq = src.rfind('=', start, init.begin.offset)
+            if eq > start:
+                self.ed(f).add(start, eq, self.decl_text(first, parsed[0], types, mem, src, spelled=True) + ' ')
+                return
         parts = [self.decl_text(n, t, types, mem or (kind == 'TypedefDecl'), src) for n, t in zip(group, parsed)]
         prefix = ''
         if kind == 'TypedefDecl':
@@ -1002,6 +1067,19 @@ class Converter:
                     pre += kw + ' '
             del st
             self.ed(f).add(n.begin.offset, no, pre + types.render(ft.ret, False) + ' ')
+        if has_body and f not in unit_files and any(c.kind in ('GCCAsmStmt', 'MSAsmStmt') for c in walk(n)):
+            # A header's inline helper written in EE assembly (VU0 macros): it has no address of
+            # its own to call, so a converted caller fails loudly; such callers are themselves
+            # excluded only when they contain assembly, so report them.
+            body = next(c for c in n.children if c.kind == 'CompoundStmt')
+            bs = body.span()
+            if bs and name not in self.asm_helpers:
+                self.asm_helpers.add(name)
+                self.ed(f).add(bs[1], bs[2], '{ ::p3g::fail("' + name + ': EE assembly helper, not converted"); '
+                               + ('' if isinstance(ft, Function) and types.render(ft.ret, False).strip() == 'void'
+                                  else 'return {}; ') + '}')
+                self.report['asm_helpers'].append(f'{f}: {name}')
+            return
         if has_body and f in unit_files:
             body = next(c for c in n.children if c.kind == 'CompoundStmt')
             usa = self.marker_address(f, n)
@@ -1020,7 +1098,10 @@ class Converter:
                         stub = self.thunk_body(info)
                     self.ed(f).add(bs[1], bs[2], '{ ' + stub + ' }  /* kept as guest code: ' + reason + ' */')
                 self.report['excluded'].append(f'{name}: {reason}')
-            elif n.raw.get('id') in self.frame_needed and usa is not None:
+            elif usa is not None and (n.raw.get('id') in self.frame_needed or self.calls_out(n)):
+                # Every converted function that calls other code reserves the original's frame:
+                # a guest callee then runs at the original's $sp, and the stack bytes it leaves
+                # (which later code may read unset) land where they do in the original.
                 bs = body.span()
                 if bs:
                     self.ed(f).add(bs[1] + 1, bs[1] + 1,
@@ -1032,6 +1113,15 @@ class Converter:
             old = self.called.get(name)
             if old is None or old.get('lazy') or (old.get('implicit') and not info['implicit']):
                 self.called[name] = info
+            # Headers disagree on some prototypes (`FUN_00530da0` returns f64 in one, u32 in
+            # another): each unit's thunk follows the declaration that unit sees.
+            mine = self.called_here.setdefault(self.cur_unit, {})
+            o2 = mine.get(name)
+            if o2 is None or (o2.get('implicit') and not info['implicit']):
+                mine[name] = info
+
+    def calls_out(self, n: Node) -> bool:
+        return any(c.kind == 'CallExpr' for c in walk(n))
 
     def marker_address(self, f: str, n: Node):
         src = self.src_text(f)
@@ -1040,11 +1130,11 @@ class Converter:
         return int(m[-1].group(1), 16) if m else None
 
     def exclusion(self, n: Node, ft, types: Types, f: str) -> str | None:
+        if n.name in self.region_guest:
+            return 'region: ' + self.region_guest[n.name]
         if any(c.kind in ('GCCAsmStmt', 'MSAsmStmt') for c in walk(n)):
             return 'inline assembly'
         if isinstance(ft, Function):
-            if ft.variadic:
-                return 'variadic'
             for p in list(ft.params) + [ft.ret]:
                 r = types.resolve(p)
                 if isinstance(r, Named) and re.match(r'(const )?(struct|union) ', r.spec) and p is not ft.ret:
@@ -1053,6 +1143,8 @@ class Converter:
                     return 'structure returned by value'
                 if isinstance(r, Named) and r.spec in ('double', 'long double'):
                     return 'double argument'
+            if ft.variadic:
+                return 'variadic'
         sp = n.span()
         if sp:
             for off, var in self.uninit.get(f, []):
@@ -1233,13 +1325,40 @@ class Converter:
             return None
         return b.file, b.offset, end
 
+    def sizeof_pointer(self, n: Node, f: str, types: Types):
+        """`sizeof(void*)`, `sizeof(ptr)`: a pointer is 4 bytes on the PS2, 8 on the host
+        (H_ChkMem_RwMalloc stores its block address at `aligned - sizeof(void*)`). Records and
+        their gptr fields already have the guest size."""
+        at = n.raw.get('argType')
+        if at is None and n.children:
+            at = n.children[0].raw.get('type')
+        q = (at or {}).get('desugaredQualType') or (at or {}).get('qualType')
+        if not q:
+            return
+        try:
+            t = types.resolve(parse_type(q))
+        except Exception:
+            return
+        if not isinstance(t, Pointer):
+            return
+        s = n.span()
+        if s and not n.begin.macro:
+            self.ed(f).add(s[1], s[2], '((size_t)4)')
+            self.report['sizeof_pointer'].append(f'{f}: {q}')
+
     def decl_ref(self, n: Node, f: str, unit: str, in_unit: bool):
         ref = n.raw.get('referencedDecl', {})
         if ref.get('kind') != 'FunctionDecl':
             return
         p = n.parent
+        while p and p.kind == 'ParenExpr':  # `(f)(x)`
+            p = p.parent
+        q = p.parent if p else None
+        while q and q.kind == 'ParenExpr':
+            p, q = q, q.parent
         # A direct call: the callee of a CallExpr through FunctionToPointerDecay.
-        if p and p.kind == 'ImplicitCastExpr' and p.raw.get('castKind') == 'FunctionToPointerDecay' and \
+        if p and (p.kind == 'ImplicitCastExpr' and p.raw.get('castKind') == 'FunctionToPointerDecay' or
+                  p.kind == 'ParenExpr') and \
                 p.parent and p.parent.kind == 'CallExpr' and p.parent.children and p.parent.children[0] is p:
             name = ref.get('name')
             if name:
@@ -1426,7 +1545,15 @@ def normalize_source(text: str) -> str:
     # `typedef int code(...)` (no named parameter): Metrowerks accepts it; C17 spells it `()`.
     text = re.sub(r'^(?!\s*#)(.*)$', lambda m: re.sub(r'([\w)]\s*)\(\s*\.\.\.\s*\)', r'\1()', m.group(1)), text, flags=re.M)
     text = re.sub(r'^(\s*)#\s*pragma\s+pop\s*$', r'\1#pragma pack(pop)', text, flags=re.M)
-    return knr_to_prototypes(text)
+    # VU0 register clobbers (`"$vf2"`) in inline assembly: clang's MIPS target does not know them.
+    # Such functions stay guest code (inline assembly); clang only has to parse them.
+    vu = r'"\$?(?:v[fi]\d+|Q|ACC|I|R|P)"'
+    text = re.sub(r',\s*' + vu, '', text)
+    text = re.sub(vu + r'\s*,\s*', '', text)
+    text = re.sub(r':\s*' + vu + r'\s*\)', ':)', text)
+    # `extern const void x[];` (an address only): Metrowerks accepts arrays of void; read as bytes.
+    text = re.sub(r'\b(extern\s+(?:const\s+)?)void(\s+[A-Za-z_]\w*\s*\[\s*\])', r'\1unsigned char\2', text)
+    return hoist_block_externs(knr_to_prototypes(text))
 
 
 KNR_DEF = re.compile(r'^([A-Za-z_][^;{}()\r\n]*?\b[A-Za-z_]\w*)[ \t]*\([ \t]*([A-Za-z_]\w*(?:[ \t]*,[ \t]*[A-Za-z_]\w*)*)[ \t]*\)[ \t]*\r?\n'
@@ -1479,6 +1606,62 @@ def knr_to_prototypes(text: str) -> str:
     return KNR_DEF.sub(one, text)
 
 
+def rename_clashing_tags(work: Path) -> list[str]:
+    """C keeps structure tags apart from typedef names; C++ does not. Where upstream has a
+    `struct X { ... }` and also a typedef `X` naming another type (MtScene: a 0xC-byte twin layout
+    and the 0xB0-byte scene), the tag becomes `X_tag` in the working copy."""
+    files = [p for p in list(work.glob('include/**/*.h')) + list(work.glob('src/**/*.[ch]'))]
+    texts = {p: p.read_bytes().decode('latin-1') for p in files}
+    tags, tdefs = set(), {}
+    for t in texts.values():
+        tags.update(m.group(1) for m in re.finditer(r'(?<!typedef )\bstruct\s+([A-Za-z_]\w*)\s*\{', t))
+        for m in re.finditer(r'typedef\s+struct\s*([A-Za-z_]\w*)?\s*\{', t):
+            i, d, j = m.end() - 1, 0, m.end() - 1
+            for j in range(i, len(t)):
+                if t[j] == '{':
+                    d += 1
+                elif t[j] == '}':
+                    d -= 1
+                    if d == 0:
+                        break
+            n = re.match(r'\s*([A-Za-z_]\w*)', t[j + 1:])
+            if n:
+                tdefs.setdefault(n.group(1), set()).add(m.group(1))
+        for m in re.finditer(r'typedef\s+struct\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*;', t):
+            tdefs.setdefault(m.group(2), set()).add(m.group(1))
+    clash = sorted(x for x in tags if x in tdefs and any(tg != x for tg in tdefs[x]))
+    for x in clash:
+        pat = re.compile(rf'\bstruct\s+{x}\b')
+        for p, t in texts.items():
+            if pat.search(t):
+                texts[p] = pat.sub(f'struct {x}_tag', t)
+                p.write_bytes(texts[p].encode('latin-1'))
+    return clash
+
+
+def hoist_block_externs(text: str) -> str:
+    """A block-scope `extern s16 DAT_0095b730[];` names guest data, which the converter maps at
+    file scope only: the declaration moves to the start of the enclosing function's first line
+    (the line count stays, so clang's locations still match the upstream file)."""
+    lines = text.split('\n')
+    pat = re.compile(r'^([ \t]+)(extern\s+[^();{}=]+;)[ \t]*(\r?)$')
+    for i, line in enumerate(lines):
+        m = pat.match(line)
+        if not m:
+            continue
+        k = i - 1
+        while k >= 0 and lines[k].rstrip('\r') != '{':
+            k -= 1
+        k -= 1
+        while k > 0 and lines[k][:1] in (' ', '\t'):
+            k -= 1
+        if k < 0 or not re.match(r'[A-Za-z_]', lines[k]):
+            continue
+        lines[i] = m.group(1) + m.group(3)
+        lines[k] = m.group(2) + ' ' + lines[k]
+    return '\n'.join(lines)
+
+
 def apply_region_patches(work: Path, path: Path):
     """The target executable's own code where it differs from the USA code upstream matches.
     Every patch must match its text exactly once, or the conversion stops."""
@@ -1526,9 +1709,13 @@ def main() -> int:
 
     usa_data = load_usa_data_symbols(args.upstream)
     work = prepare_mirror(args.upstream, args.work or (args.out.parent / '.port-work'))
+    renamed_tags = rename_clashing_tags(work)
     if args.region_patches:
         apply_region_patches(work, args.region_patches)
     conv = Converter(work, args.out, usa_data)
+    if args.region_patches:
+        for g in json.loads(args.region_patches.read_text(encoding='utf-8')).get('keep_as_guest', []):
+            conv.region_guest[g['function']] = g['reason']
     conv.config_root = args.upstream
     if args.eur_data:
         conv.exe_data = set(load_data_map(args.eur_data))
@@ -1649,6 +1836,11 @@ def write_outputs(conv: Converter, args):
                     and name not in conv.unit_declared.get(unit, set()) and pinfo['file'] not in files:
                 # Defined by another converted unit, called here without a declaration.
                 cinfo = {'type': pinfo['type'], 'types': pinfo['types']}
+            elif pinfo and pinfo['file'] in files and name in conv.unit_callees.get(unit, set()) \
+                    and conv.called_here.get(unit, {}).get(name, {}).get('noproto'):
+                # Defined in this unit and declared `f();` by a header: C++ needs the prototype
+                # before the calls that come ahead of the definition.
+                cinfo = {'type': pinfo['type'], 'types': pinfo['types']}
             elif not (cinfo.get('implicit') and cinfo.get('type') is not None and name in conv.unit_callees.get(unit, set())
                       and name not in conv.defined and name not in HOST_LIBC and not cinfo.get('noproto')):
                 continue
@@ -1737,10 +1929,31 @@ def write_outputs(conv: Converter, args):
         for name in variadic_thunks:  # an excluded variadic function: its callers use the template
             if name in conv.ported:
                 candidates[name] = conv.ported[name]
+        for name in list(candidates):
+            here = conv.called_here.get(unit, {}).get(name)
+            if here is not None and here.get('type') is not None and not here.get('lazy'):
+                candidates[name] = here
         for name, cinfo in sorted(candidates.items()):
-            if name in conv.ported and not conv.ported[name].get('excluded'):
+            # Declared here as `f();` without a prototype: in C++ that names a zero-argument f, and
+            # the parameter types may not be visible in this unit, so the call goes through the
+            # guest entry point (bound to the converted function, so it still runs as C++).
+            here_ = conv.called_here.get(unit, {}).get(name, {})
+            elsewhere = name in conv.ported and conv.ported[name]['file'] not in files
+            noproto_here = bool(here_.get('noproto')) and elsewhere
+            # Declared here with other types than its definition (headers disagree: `func_003bd890`
+            # returns a CalendarDateTable* in one, a ComuTableRef* in another). The call keeps
+            # this unit's types and goes through the guest entry point. MSVC names the two
+            # functions apart by their types; on other compilers this needs a distinct name.
+            mismatch_here = False
+            if elsewhere and not noproto_here and here_.get('type') is not None and not conv.ported[name].get('excluded'):
+                try:
+                    mismatch_here = canon_type(here_['type'], here_['types']) != \
+                        canon_type(conv.ported[name]['type'], conv.ported[name]['types'])
+                except Exception:
+                    mismatch_here = False
+            if name in conv.ported and not conv.ported[name].get('excluded') and not noproto_here and not mismatch_here:
                 continue
-            if name in conv.ported and name not in variadic_thunks:
+            if name in conv.ported and name not in variadic_thunks and not noproto_here and not mismatch_here:
                 continue  # excluded: its own body became a thunk
             if name in HOST_LIBC or cinfo.get('lazy') and name not in conv.call_sites:
                 continue
@@ -1772,7 +1985,8 @@ def write_outputs(conv: Converter, args):
                 ret, rkw = 'int', 'return '
             if cinfo.get('noproto') or (name not in conv.unit_declared.get(unit, set()) and name not in variadic_thunks):
                 # `int f();` in C takes any arguments; C++ reads it as no arguments.
-                thunks.append(f'{st}{ret} {name}() {{ {rkw}::p3g::callGuest<{ret}>({addr}, "{name}"); }}')
+                if not noproto_here:  # a converted f() of its own exists: the template covers f()
+                    thunks.append(f'{st}{ret} {name}() {{ {rkw}::p3g::callGuest<{ret}>({addr}, "{name}"); }}')
                 early_thunks.append(f'template <typename... V> {ret} {name}(V... v) {{ {rkw}::p3g::callGuest<{ret}>({addr}, "{name}", v...); }}')
             elif name in variadic_thunks:
                 tp = decl_params + (', ' if decl_params else '') + 'V... v'

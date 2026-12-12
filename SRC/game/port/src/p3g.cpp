@@ -113,6 +113,9 @@ Frame::~Frame()
 u32 Frame::place(std::size_t size, std::size_t align) noexcept
 {
     if (align == 0) align = 1;
+    // The Metrowerks code aligns a local aggregate of 16 bytes or more to 16 (kwlnInitGameData:
+    // 0x1C-byte array at sp+0x60, 0x14-byte records at sp+0x40 and sp+0x20 in a 0x80 frame).
+    if (size >= 16 && align < 16) align = 16;
     const std::uint64_t a = (static_cast<std::uint64_t>(top_) - size) & ~static_cast<std::uint64_t>(align - 1);
     if (size > top_ || a < bottom_) return 0;
     top_ = static_cast<u32>(a);

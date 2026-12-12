@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "p3fes/game/port/p3g_prelude.hpp"
@@ -22,6 +23,9 @@ char* strcat(char* dst, const char* src) { return std::strcat(dst, src); }
 char* strchr(const char* string, int character) { return const_cast<char*>(std::strchr(string, character)); }
 int strcmp(const char* left, const char* right) { return std::strcmp(left, right); }
 int strncmp(const char* left, const char* right, size_t size) { return std::strncmp(left, right, size); }
+// rw/std/stdlib.h's view (k_fldrc.c reads map ids from file names). The verifier compares it with
+// the game's own atoi on every call.
+int atoi(const char* string) { return std::atoi(string); }
 
 // The template sprintf in the prelude takes calls with arguments (it passes guest pointers as host
 // pointers); this one is a call with the format alone.

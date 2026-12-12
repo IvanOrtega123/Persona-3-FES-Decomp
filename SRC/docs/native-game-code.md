@@ -348,6 +348,74 @@ match its text exactly once, or the conversion stops.
 skipped (a kernel call or a timed event comes first, which verify mode cannot replay). The other
 42 functions ran only in calls that were skipped, so they are not yet checked.
 
+### Third batch (2026-12-12)
+
+Eighteen more units, picked by executed instructions on New Game (`tools/scripts/decomp_coverage.py`):
+h_dbprt, frFontRaster, k_clump, k_fldFilter, kwlnTask, kwln, k_sceneDraw, h_malloc, mt_sceneFunc,
+mt_scene, h_fade, op_wait, k_fldrc, k_fldFrame, mdlFile, mt_evtMisc, scrScriptProcess,
+resrcManager. Four units by use are not converted yet, because upstream's C is not standard C there
+(Metrowerks accepts it, clang does not): h_cutin.c (a typedef used without its `struct` tag, an
+incomplete array element type), _frFont.c (an undeclared identifier), mdlEffect.c (inline
+assembly that is not a string literal, a conflicting prototype) and mt_evtMenu.c (a call with
+fewer arguments than its prototype).
+
+New converter and runtime rules, each from a compile error or a verify mismatch:
+
+* **`sizeof` of a pointer is 4.** `sizeof(void*)` and `sizeof(ptr)` become `((size_t)4)`; the host's
+  8 broke `H_ChkMem_RwMalloc`, which stores its block address at `aligned - sizeof(void*)`, and so
+  every RenderWare allocation after it (verify run 11: 37 functions differed, then a crash).
+  Records already have the guest size (their pointer fields are `gptr`).
+* **Headers that disagree on a prototype.** Upstream declares some functions with other types in
+  other headers (`func_003bd890` returns `CalendarDateTable*` in one, `ComuTableRef*` in another).
+  Each unit's call follows the declaration that unit sees; where it differs from the definition
+  (typedefs resolved, `canon_type`), the call goes through the guest entry point. MSVC tells the
+  two apart by their types; another compiler needs a distinct name. A header's `f();` without a
+  prototype for a function converted in another unit also calls through the guest entry point.
+* **Tag and typedef with one name** (`struct MtScene` of 0xC bytes, typedef `MtScene` of 0xB0):
+  C keeps them apart, C++ does not, so the tag becomes `MtScene_tag` (3 names upstream).
+* Inline-assembly helpers in headers (VU0 macros) become a `fail()` body: they have no address of
+  their own. VU0 register clobbers are dropped before clang parses the unit. `extern void x[]`
+  becomes `unsigned char x[]`. A block-scope `extern` data declaration moves to file scope.
+  `(f)(x)` is a direct call. `gptr<T>` converts to `gptr<const T>`; `(u32)` of a `void*` result
+  gives its guest address; a guest pointer converts to a code address (`gfn`) explicitly.
+* **Stack frames.** Every converted function that calls other code, or keeps locals on the guest
+  stack, reserves the original's frame (read from its first instruction), so a guest callee runs at
+  the original's `$sp`. In a function with one such local, every aggregate local (array, record) is
+  placed in the frame, top down in declaration order, and an aggregate of 16 bytes or more is
+  aligned to 16. Observed in `kwlnInitGameData` (0x80 frame: a 0x1C-byte array at sp+0x60, two
+  0x14-byte records at sp+0x40 and sp+0x20). A whole-structure read of a local
+  (`pc->equipments[0] = standardRecord;`) also keeps it on the guest stack.
+
+**European code that differs from the USA C.** The European executable loads a constant 1.143f
+(`$gp-0x7BB0`) in 40 functions, which scales screen y (likely for the PAL screen); the USA C
+upstream matches has no factor there. Eight of those 40 are in converted units. Three are patched
+in `region_sles55354.json`: `func_001875f0` (verify run 9), `K_FldFilter_InitQuads` (two sites,
+verify run 11) and `FUN_003a8710` (found by scanning the executable for `lwc1 *, -0x7BB0(gp)`,
+before any verify run reached it). Four (`FUN_003a87d0`, `FUN_003a96b0` with 31 sites,
+`FUN_00388a40`, `H_Dbprt_CalculateScreenZ`) are kept as guest code until each site is patched. The eighth, `H_Dbprt_Main`, is guest code already (it reads a global
+with no known address). The other 32 functions are not converted.
+
+**Kept as guest code, cause not found yet** (`keep_as_guest` in `region_sles55354.json`, each with
+what the verifier showed): `kwlnInitGameData` (copies a record whose field +0x10 the C never sets,
+so it copies what the stack held, which converted callers do not reproduce), `FldRc_CreateResourceFromPath`,
+`FUN_003a9080` and `itfMesFlushPending` (message-window frame records differ in one pattern),
+`H_Fade_Main` and `kwlnTaskUpdate`. With `kwlnTaskUpdate` converted, one task
+update reached through it wrote 2D vertex data the original did not; as guest code, every task
+update is compared on its own and none differs. A function a converted function reaches through a
+guest call is not compared separately, which is why that one is not identified yet.
+
+**A wrong European data address.** Verify run 12 found `MT_Scene_GetCurveLength` returning a curve
+36 times too long: `gSceneCurveStep` was mapped to 0x007CD3B8 by interpolation (`votes:0/2`),
+which holds 0.35f; the European code reads `$gp-0x7C08` = 0x007CD3E8, 0.05f (1/20, the step
+count). The entry in `config/data_addrs_sles55354.txt` now cites that load. 407 data entries are
+interpolated like it; converted code that reads one is only as right as the entry, and the
+verifier catches it only on a path a script takes.
+
+**Verify run 13 (2026-12-12), the whole New Game script, 220 billion instructions: 0 mismatches.**
+27 units convert (1,546 functions); 653 bound C++ functions ran, 574 of them were compared on 70,852
+calls, and 4,962 calls were skipped (a kernel call or a timed event comes first). The other 79
+functions ran only in skipped calls, so they are not yet checked.
+
 Still open:
 
 * **Semantics:** game code is compiled with wrapping signed arithmetic; division by zero and
@@ -362,7 +430,12 @@ Still open:
 
 ## Next
 
-* The next units by use on the New Game path, and pad scripts past New Game (first battle,
-  Tartarus, save and load) so more of the converted code is compared.
+* Check the interpolated data addresses that converted units read against the European code's
+  own loads (as for `gSceneCurveStep`).
+* Find the functions kept as guest code above, and patch the four 1.143f functions site by site.
+* Compare converted functions reached through guest calls from converted code (now skipped), so a
+  difference points at the function that makes it.
+* Pad scripts past New Game (first battle, Tartarus, save and load) so more of the converted code
+  is compared; a save made in a live run (`--window`) would let a script start from Continue.
 * A count of calls per function on the New Game path, to pick targets by use.
 * Struct layouts as real C++ types once several functions share them.

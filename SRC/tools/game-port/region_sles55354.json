@@ -7,6 +7,79 @@
       "find": "vertex->scrVertex.y = 406.0f + point->y;",
       "replace": "vertex->scrVertex.y = 1.143f * (406.0f + point->y);",
       "evidence": "Verify run on New Game: every vertex's screen y differed (433.78 original, 379.5 converted). The European code multiplies by the constant at $gp-0x7BB0 (0x007CD440 = 0x3F924DD3, 1.143f) before the store (mul.s at 0x001892A0); the upstream C has no factor. Likely the PAL screen's taller height; observed in this function only so far."
+    },
+    {
+      "file": "src/Kosaka/Field/k_fldFilter.c",
+      "function": "K_FldFilter_InitQuads (EUR 0x001D5BD0)",
+      "find": "top = (f32)topY;",
+      "replace": "top = 1.143f * (f32)topY;",
+      "evidence": "Verify run 11 on New Game: the filter grid's screen y differed (native 64.0, original 73.15). The European code multiplies each row's top and bottom y by the constant at $gp-0x7BB0 (1.143f, as in func_001875f0) after the int-to-float conversion (mul.s at 0x001D5C18 and 0x001D5C2C); the upstream C has no factor."
+    },
+    {
+      "file": "src/Kosaka/Field/k_fldFilter.c",
+      "function": "K_FldFilter_InitQuads (EUR 0x001D5BD0)",
+      "find": "bottom = (f32)bottomY;",
+      "replace": "bottom = 1.143f * (f32)bottomY;",
+      "evidence": "Verify run 11 on New Game: the filter grid's screen y differed (native 64.0, original 73.15). The European code multiplies each row's top and bottom y by the constant at $gp-0x7BB0 (1.143f, as in func_001875f0) after the int-to-float conversion (mul.s at 0x001D5C18 and 0x001D5C2C); the upstream C has no factor."
+    },
+    {
+      "file": "src/itfMesManager.c",
+      "function": "FUN_003a8710 (EUR 0x003AA290)",
+      "find": "sprite->y = (float)y;",
+      "replace": "sprite->y = 1.143f * (float)y;",
+      "evidence": "Found by scanning the European executable for loads of the 1.143f constant ($gp-0x7BB0): the European code multiplies the sprite's y by it (mul.s at 0x003AA2F4) before the store at +0x14; the upstream C has no factor. Not yet reached by a verify run."
+    }
+  ],
+  "keep_as_guest": [
+    {
+      "function": "FUN_003a87d0",
+      "eur": "0x003AA360",
+      "reason": "The European code scales screen y by 1.143f ($gp-0x7BB0) at sites the upstream C does not; found by scanning the executable for loads of that constant. Kept as guest code until each site is patched. 1 site (0x003AA504)."
+    },
+    {
+      "function": "FUN_003a96b0",
+      "eur": "0x003AB250",
+      "reason": "The European code scales screen y by 1.143f ($gp-0x7BB0) at sites the upstream C does not; found by scanning the executable for loads of that constant. Kept as guest code until each site is patched. 31 sites."
+    },
+    {
+      "function": "FUN_00388a40",
+      "eur": "0x0038A5B0",
+      "reason": "The European code scales screen y by 1.143f ($gp-0x7BB0) at sites the upstream C does not; found by scanning the executable for loads of that constant. Kept as guest code until each site is patched. 2 sites."
+    },
+    {
+      "function": "H_Dbprt_CalculateScreenZ",
+      "eur": "0x00105240",
+      "reason": "The European code scales screen y by 1.143f ($gp-0x7BB0) at sites the upstream C does not; found by scanning the executable for loads of that constant. Kept as guest code until each site is patched. 5 sites."
+    },
+    {
+      "function": "kwlnInitGameData",
+      "eur": "0x00197540",
+      "reason": "Copies DatEquipment locals whose field +0x10 the C never sets: the original copies the stack bytes left at sp+0x50 by code that ran before (0x7CC8 on New Game), which converted callers do not reproduce. Kept as guest code."
+    },
+    {
+      "function": "FldRc_CreateResourceFromPath",
+      "eur": "",
+      "reason": "Verify on New Game (2026-12-12) still shows a difference after the frame and stack-local rules; cause not found yet. Kept as guest code so the run stays exact. One word of the new resource (+0x14) differs: 0x0006000F original, 0xFFFFFFFF converted."
+    },
+    {
+      "function": "FUN_003a9080",
+      "eur": "0x003AAC20",
+      "reason": "Verify on New Game (2026-12-12) still shows a difference after the frame and stack-local rules; cause not found yet. Kept as guest code so the run stays exact. Heap records at 0x009B6xxx differ after the frame-kind dispatch (a guest call)."
+    },
+    {
+      "function": "H_Fade_Main",
+      "eur": "",
+      "reason": "Verify on New Game (2026-12-12) still shows a difference after the frame and stack-local rules; cause not found yet. Kept as guest code so the run stays exact. Two scratchpad words differ after the render-state calls."
+    },
+    {
+      "function": "kwlnTaskUpdate",
+      "eur": "0x00195620",
+      "reason": "Verify on New Game (2026-12-12): one call at 24.8G instructions (task 0x010260E0) writes 2D vertex data the original does not. With kwlnTaskUpdate as guest code every task update is compared on its own and none differs, so the difference comes from a converted function the task update reaches through guest code without being compared; not identified yet. Kept as guest code."
+    },
+    {
+      "function": "itfMesFlushPending",
+      "eur": "",
+      "reason": "Verify run 12 on New Game (2026-12-12): heap records at 0x009E8xxx differ in the same pattern as FUN_003a9080 (the message-window frames: 1 converted, 0x00040000 original). Cause not found yet. Kept as guest code."
     }
   ]
 }
