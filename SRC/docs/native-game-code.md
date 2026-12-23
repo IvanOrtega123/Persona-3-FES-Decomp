@@ -411,6 +411,37 @@ count). The entry in `config/data_addrs_sles55354.txt` now cites that load. 407 
 interpolated like it; converted code that reads one is only as right as the entry, and the
 verifier catches it only on a path a script takes.
 
+**A data-address audit (2026-12-12).** `tools/scripts/eur_data_check.py` checks the data map
+against the European code's own loads: it decodes every `lui`+`addiu`/`ori`-formed and `$gp`-relative
+address the European functions reach and grades each entry `confirmed` (its own naming
+functions load exactly it), `accessed` (some other code does) or `unconfirmed` (nothing does,
+with the candidates its naming functions load near it). Over the whole map: 858 confirmed,
+373 accessed, 87 unconfirmed. The 404 interpolated entries the converted units read were each
+audited; four kinds of wrong entries were found and corrected (each now carries an `evidence:code`
+citation in `config/data_addrs_sles55354.txt`):
+
+* `kKwlnPluginData00`-`32` (33 entries): the whole plugin-data run is at USA + 0x2280, not the
+  +0x22B0 of the data around it (a boundary between runs, as `gRwAllocatedBytes` was). Every
+  blob's base load is in `kwlnInitRenderer`, and the flags argument of each `KWLN_REGISTER`
+  confirms the order.
+* `gCtypeClassTable` is 0x007C0C88: `FldRc_CreateResourceFromPath` loads `0x007C0C88[cursor[k]]`
+  (digits 0x30-0x39 hold 0x04, `CTYPE_DIGIT`), while the interpolated 0x007C0C78 held 16-bit
+  `is*` data.
+* `func_004ba2a0`/`func_004bad50` are 0x004BC4E0/0x004BCF90: the callback and cleanup arguments
+  of the `func_004ccd50(&DAT_007cc10c, ...)` call at 0x00199638-44 (its callee 0x004CEF90 and
+  `a0` both carry the +0x2240/+0x2380 deltas of their runs).
+
+None of the corrections changes what converted code does: `kKwlnPluginData26` and
+`gCtypeClassTable` are read only by functions kept as guest code (`kwlnInitRenderer`,
+`FldRc_CreateResourceFromPath`), and the two function entries go through the function map, which
+already had the loads' addresses. `gPcLevelStats`, also interpolated and read by converted
+`g_data.cpp`, was checked by hand and is right: `datGetBaseMaxHp` forms `lui 0x5E / addiu
+-0x1BCC` = 0x005DE434, which is the base minus the 44-byte row stride the compiler folded in
+(`gPcLevelStats[level-1][pcId]`), so the base is 0x005DE460, right after `sPlayerExpThreshold`
+(0x005DE2D0 + 0x18C). The neighbour-access grade that misled the entries above accepted a
+neighbour's load inside a span, so an entry can be graded with a delta its own functions never
+form; the audit tool is the check for that.
+
 **Verify run 13 (2026-12-12), the whole New Game script, 220 billion instructions: 0 mismatches.**
 27 units convert (1,546 functions); 653 bound C++ functions ran, 574 of them were compared on 70,852
 calls, and 4,962 calls were skipped (a kernel call or a timed event comes first). The other 79
@@ -430,12 +461,11 @@ Still open:
 
 ## Next
 
-* Check the interpolated data addresses that converted units read against the European code's
-  own loads (as for `gSceneCurveStep`).
+* Audit the 87 unconfirmed data entries that no converted unit reads yet (each needs its own
+  hand check as above, before its unit converts).
 * Find the functions kept as guest code above, and patch the four 1.143f functions site by site.
 * Compare converted functions reached through guest calls from converted code (now skipped), so a
   difference points at the function that makes it.
 * Pad scripts past New Game (first battle, Tartarus, save and load) so more of the converted code
   is compared; a save made in a live run (`--window`) would let a script start from Continue.
-* A count of calls per function on the New Game path, to pick targets by use.
 * Struct layouts as real C++ types once several functions share them.
