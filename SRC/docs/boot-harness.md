@@ -11,7 +11,7 @@ p3fes-run <elf> [--symbols <symbol_addrs.txt>] [--max <instructions>] [--out <di
           [--bindings sles55354] [--memcard <folder>] [--peek <addr>:<bytes>]...
           [--reference-interpreter] [--quiet]
           [--decomp native|verify] [--decomp-verify-first <n>] [--decomp-verify-every <n>]
-          [--decomp-stop-on-mismatch] [--profile <csv>]
+          [--decomp-stop-on-mismatch] [--profile <csv>] [--call-counts <csv>]
 ```
 
 * `--decomp` (needs `--bindings sles55354`): binds the game functions rewritten as readable C++.
@@ -22,6 +22,13 @@ p3fes-run <elf> [--symbols <symbol_addrs.txt>] [--max <instructions>] [--out <di
   Code run in nested runs (interrupt handlers, kernel callbacks) and inside native replacements is
   not counted. It does not change what the guest does (the New Game peeks are identical); the run
   takes about 25% longer.
+* `--call-counts <csv>`: one line per function start, most called first: `pc,calls,name`. Every
+  function start stays a fast-interpreter stop, so every call (or jump or fall-through into a
+  function; nested runs included) ends a slice and is counted. The log ends with the 25 most called
+  functions. It does not change what the guest does (the run's log, apart from the counting lines
+  and timings, is identical); a run with it takes longer, every call being a loop pass (observed:
+  500M instructions, 2.9 s without, 5.7 s with). For picking conversion targets by use
+  ([native-game-code.md](native-game-code.md)).
 * `--peek` (repeatable): at the stop, the guest memory range is written to the log as 32-bit
   words (`peek 0x...: ...`). For investigating a stall without a debugger.
 

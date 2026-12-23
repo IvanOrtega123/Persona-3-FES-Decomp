@@ -216,6 +216,7 @@ struct Options {
     hle::NativeMode decomp = hle::NativeMode::Off; // --decomp: readable C++ game functions
     hle::VerifyPolicy decompVerify;                // --decomp-verify-*: which calls verify mode compares
     std::filesystem::path profile;                 // --profile: sampled guest instructions per PC, as CSV
+    std::filesystem::path callCounts;              // --call-counts: entries per function start, as CSV
 };
 
 struct MmioKey {
@@ -271,6 +272,12 @@ private:
     static constexpr std::uint64_t kProfileStride = 1009;
     std::unordered_map<std::uint32_t, std::pair<std::uint64_t, std::uint64_t>> profile_;
     void writeProfile();
+    // --call-counts: entries per function start. Counting keeps every function start a
+    // fast-interpreter stop, so every call ends a slice and passes notePc (many extra slices:
+    // a run with it takes longer). Nested runs (interrupt handlers, kernel callbacks, guest
+    // calls the readable C++ makes) count like the main loop.
+    std::unordered_map<std::uint32_t, std::uint64_t> callCounts_;
+    void writeCallCounts();
     std::vector<std::pair<std::uint32_t, std::uint64_t>> firstEntries_;
     std::map<MmioKey, MmioStat> mmio_;
     std::array<std::uint32_t, 64> ring_{};
@@ -348,11 +355,16 @@ private:
 void Harness::notePc(const ee::EEState& s)
 {
     ring_[ringPos_++ % ring_.size()] = s.pc;
-    if (functionStarts_.count(s.pc) != 0 && entered_.insert(s.pc).second) {
-        firstEntries_.emplace_back(s.pc, s.retired);
-        logFile_ << "enter " << where(s.pc) << " @" << s.retired << '\n';
-        // Entered once: notePc has nothing more to do there, so slices need not stop for it.
-        if (codeCache_ && keepStops_.count(s.pc) == 0) codeCache_->removeStop(s.pc);
+    if (functionStarts_.count(s.pc) != 0) {
+        if (!opt_.callCounts.empty()) ++callCounts_[s.pc]; // every entry passes here (slices stop at it)
+        if (entered_.insert(s.pc).second) {
+            firstEntries_.emplace_back(s.pc, s.retired);
+            logFile_ << "enter " << where(s.pc) << " @" << s.retired << '\n';
+            // Entered once: without --call-counts notePc has nothing more to do there, so slices
+            // need not stop for it; counting needs every entry to pass notePc.
+            if (codeCache_ && keepStops_.count(s.pc) == 0 && opt_.callCounts.empty())
+                codeCache_->removeStop(s.pc);
+        }
     }
 }
 
@@ -920,6 +932,7 @@ int Harness::run()
     log(ee::formatState(cpu_));
     writeReport(stopReason, stopDetail);
     if (!opt_.profile.empty()) writeProfile();
+    if (!opt_.callCounts.empty()) writeCallCounts();
     return 0;
 }
 
@@ -934,6 +947,28 @@ void Harness::writeProfile()
     f << "pc,instructions,samples\n";
     for (const auto& [pc, v] : rows) f << hex32(pc) << ',' << v.first << ',' << v.second << '\n';
     log("profile: " + std::to_string(rows.size()) + " sampled PCs written to " + opt_.profile.string());
+}
+
+// --call-counts: one line per function start: pc, calls (entries seen by the run loop, including
+// nested runs), symbol name; most called first. Counting keeps every function start a fast-
+// interpreter stop, so a call ends its slice (a shorter slice than without it) and passes
+// notePc, which counts it. Written even for functions the run only entered once.
+void Harness::writeCallCounts()
+{
+    std::vector<std::pair<std::uint32_t, std::uint64_t>> rows(callCounts_.begin(), callCounts_.end());
+    std::sort(rows.begin(), rows.end(), [](const auto& a, const auto& b) {
+        return a.second != b.second ? a.second > b.second : a.first < b.first;
+    });
+    std::uint64_t total = 0;
+    for (const auto& [pc, n] : rows) total += n;
+    std::ofstream f(opt_.callCounts);
+    f << "pc,calls,name\n";
+    for (const auto& [pc, n] : rows) f << hex32(pc) << ',' << n << ',' << symbols_.describe(pc) << '\n';
+    log("call counts: " + std::to_string(rows.size()) + " functions, " + std::to_string(total) +
+        " calls written to " + opt_.callCounts.string());
+    constexpr std::size_t kTop = 25;
+    for (std::size_t i = 0; i < rows.size() && i < kTop; ++i)
+        log("calls: " + std::to_string(rows[i].second) + " " + where(rows[i].first));
 }
 
 // The GPU's local memory, read back into the core's copy.
@@ -1271,6 +1306,7 @@ int main(int argc, char** argv)
             else if (a == "--reference-interpreter") o.referenceInterpreter = true;
             else if (a == "--quiet") o.quiet = true;
             else if (a == "--profile") o.profile = next();
+            else if (a == "--call-counts") o.callCounts = next();
             else if (a == "--decomp") {
                 const std::string m = next();
                 if (m == "native") o.decomp = hle::NativeMode::Native;
@@ -1298,7 +1334,7 @@ int main(int argc, char** argv)
         return h.run();
     } catch (const std::exception& e) {
         std::cerr << "error: " << e.what() << "\nusage: p3fes-run <elf> [--symbols <file>] [--max <n>] [--out <dir>] "
-                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--peek <addr>:<bytes>] [--gs-dump <instructions>] [--audio-out <wav>] [--audio-live] [--window] [--no-pace] [--pad-script <file>] [--reference-interpreter] [--quiet] [--decomp native|verify] [--decomp-verify-first <n>] [--decomp-verify-every <n>] [--decomp-stop-on-mismatch] [--profile <csv>]\n";
+                     "[--cycles-per-vblank <n>] [--argv0 <path>] [--disc <dir>] [--bindings sles55354] [--memcard <dir>] [--peek <addr>:<bytes>] [--gs-dump <instructions>] [--audio-out <wav>] [--audio-live] [--window] [--no-pace] [--pad-script <file>] [--reference-interpreter] [--quiet] [--decomp native|verify] [--decomp-verify-first <n>] [--decomp-verify-every <n>] [--decomp-stop-on-mismatch] [--profile <csv>] [--call-counts <csv>]\n";
         return 1;
     }
 }
