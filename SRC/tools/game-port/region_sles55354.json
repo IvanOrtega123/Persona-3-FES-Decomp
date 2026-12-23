@@ -28,29 +28,30 @@
       "find": "sprite->y = (float)y;",
       "replace": "sprite->y = 1.143f * (float)y;",
       "evidence": "Found by scanning the European executable for loads of the 1.143f constant ($gp-0x7BB0): the European code multiplies the sprite's y by it (mul.s at 0x003AA2F4) before the store at +0x14; the upstream C has no factor. Not yet reached by a verify run."
+    },
+    {
+      "file": "src/itfMesManager.c",
+      "function": "FUN_003a87d0 (EUR 0x003AA360)",
+      "find": "v->u.els.scrVertex.y = fy + pt->y;",
+      "replace": "v->u.els.scrVertex.y = 1.143f * (fy + pt->y);",
+      "evidence": "Its own code scales screen y: the store at +4 follows add.s fy+pt->y (add.s at 0x003AA550) then mul.s by the constant at $gp-0x7BB0 (lwc1 at 0x003AA504, mul.s at 0x003AA554, swc1 +4 at 0x003AA558). 1.143f, as in func_001875f0; the upstream C has no factor."
+    },
+    {
+      "file": "src/Event/mt_evtMisc.c",
+      "function": "FUN_00388a40 (EUR 0x0038A5B0)",
+      "find": "  right = (s32)to->x;\r\n  top = (s32)from->y;\r\n  bottom = (s32)to->y;\r\n  color = *colorValue;\r\n\r\n  camera = (EvtRenderFrame *)kwlnGetMainCamera();\r\n  recipZ = 1.0f / camera->scale;\r\n  z = RwIm2DGetNearScreenZ() - depth;\r\n\r\n  vertices[0].u.els.scrVertex.x = (f32)left;\r\n  vertices[0].u.els.scrVertex.y = (f32)top;",
+      "replace": "  right = (s32)to->x;\r\n  top = (s32)from->y;\r\n  bottom = (s32)to->y;\r\n  color = *colorValue;\r\n\r\n  camera = (EvtRenderFrame *)kwlnGetMainCamera();\r\n  recipZ = 1.0f / camera->scale;\r\n  z = RwIm2DGetNearScreenZ() - depth;\r\n\r\n  vertices[0].u.els.scrVertex.x = (f32)left;\r\n  vertices[0].u.els.scrVertex.y = 1.143f * (f32)top;",
+      "evidence": "The longer find distinguishes this vertices[0].y store from FUN_00386f70's identical one. The European code scales screen y by the constant at $gp-0x7BB0 (1.143f): site 1 lwc1 -0x7BB0(gp) at 0x0038A660, mul.s at 0x0038A664, swc1 +0x64(sp) = vertices[0].y; site 2 lwc1 at 0x0038A790, mul.s at 0x0038A794, swc1 +0xA4(sp) = vertices[1].y (from top = (s32)from->y at 0x0038A5EC and bottom = (s32)to->y at 0x0038A5FC). The upstream C has no factor."
+    },
+    {
+      "file": "src/Event/mt_evtMisc.c",
+      "function": "FUN_00388a40 (EUR 0x0038A5B0)",
+      "find": "  vertices[1].u.els.scrVertex.y = (f32)bottom;",
+      "replace": "  vertices[1].u.els.scrVertex.y = 1.143f * (f32)bottom;",
+      "evidence": "The European code scales screen y by the constant at $gp-0x7BB0 (1.143f): site 1 lwc1 -0x7BB0(gp) at 0x0038A660, mul.s at 0x0038A664, swc1 +0x64(sp) = vertices[0].y; site 2 lwc1 at 0x0038A790, mul.s at 0x0038A794, swc1 +0xA4(sp) = vertices[1].y (from top = (s32)from->y at 0x0038A5EC and bottom = (s32)to->y at 0x0038A5FC). The upstream C has no factor. The find spans lines: the patch text uses the mirror copy\\r\\n line endings, which apply_region_patches compares byte for byte."
     }
   ],
   "keep_as_guest": [
-    {
-      "function": "FUN_003a87d0",
-      "eur": "0x003AA360",
-      "reason": "The European code scales screen y by 1.143f ($gp-0x7BB0) at sites the upstream C does not; found by scanning the executable for loads of that constant. Kept as guest code until each site is patched. 1 site (0x003AA504)."
-    },
-    {
-      "function": "FUN_003a96b0",
-      "eur": "0x003AB250",
-      "reason": "The European code scales screen y by 1.143f ($gp-0x7BB0) at sites the upstream C does not; found by scanning the executable for loads of that constant. Kept as guest code until each site is patched. 31 sites."
-    },
-    {
-      "function": "FUN_00388a40",
-      "eur": "0x0038A5B0",
-      "reason": "The European code scales screen y by 1.143f ($gp-0x7BB0) at sites the upstream C does not; found by scanning the executable for loads of that constant. Kept as guest code until each site is patched. 2 sites."
-    },
-    {
-      "function": "H_Dbprt_CalculateScreenZ",
-      "eur": "0x00105240",
-      "reason": "The European code scales screen y by 1.143f ($gp-0x7BB0) at sites the upstream C does not; found by scanning the executable for loads of that constant. Kept as guest code until each site is patched. 5 sites."
-    },
     {
       "function": "kwlnInitGameData",
       "eur": "0x00197540",

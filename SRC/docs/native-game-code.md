@@ -388,12 +388,22 @@ New converter and runtime rules, each from a compile error or a verify mismatch:
 
 **European code that differs from the USA C.** The European executable loads a constant 1.143f
 (`$gp-0x7BB0`) in 40 functions, which scales screen y (likely for the PAL screen); the USA C
-upstream matches has no factor there. Eight of those 40 are in converted units. Three are patched
+upstream matches has no factor there. Eight of those 40 are in converted units. Five are patched
 in `region_sles55354.json`: `func_001875f0` (verify run 9), `K_FldFilter_InitQuads` (two sites,
-verify run 11) and `FUN_003a8710` (found by scanning the executable for `lwc1 *, -0x7BB0(gp)`,
-before any verify run reached it). Four (`FUN_003a87d0`, `FUN_003a96b0` with 31 sites,
-`FUN_00388a40`, `H_Dbprt_CalculateScreenZ`) are kept as guest code until each site is patched. The eighth, `H_Dbprt_Main`, is guest code already (it reads a global
-with no known address). The other 32 functions are not converted.
+verify run 11), `FUN_003a8710` (found by scanning the executable for `lwc1 *, -0x7BB0(gp)`,
+before any verify run reached it), `FUN_003a87d0` (one site: the vertex y store `fy + pt->y`
+multiplied before `swc1 +4` at 0x003AA558) and `FUN_00388a40` (two sites: `vertices[0].y` from
+`top`, `vertices[1].y` from `bottom`, multiplied at 0x0038A664/94).
+
+Two of the eight needed no patch, and their earlier exclusion was wrong: `FUN_003a96b0` is a
+12-instruction step dispatch with no site of its own, and `H_Dbprt_CalculateScreenZ` is pure
+camera-plane z math with none either. The sites counted in their spans (`31` and `5` in the
+keep_as_guest notes of 2026-12-12) belong to *other* functions between two mapped starts
+(`0x003AB250`-`0x003B0FF0`: the ItfMes frame builders; `0x001052B0`+: the H_Dbprt log family),
+which have no USA->EUR mapping yet, so nothing bound reads them and they run as guest code;
+when those functions are mapped, each site needs its own patch. The eighth, `H_Dbprt_Main`, is
+guest code still (it reads a global with no known address). The other 32 functions are not
+converted.
 
 **Kept as guest code, cause not found yet** (`keep_as_guest` in `region_sles55354.json`, each with
 what the verifier showed): `kwlnInitGameData` (copies a record whose field +0x10 the C never sets,
@@ -463,7 +473,9 @@ Still open:
 
 * Audit the 87 unconfirmed data entries that no converted unit reads yet (each needs its own
   hand check as above, before its unit converts).
-* Find the functions kept as guest code above, and patch the four 1.143f functions site by site.
+* Find the functions kept as guest code above (the verifier's causes are still open), and when the
+  unmapped ItfMes frame builders (`0x003AB250`-`0x003B0FF0`) and the H_Dbprt log family get
+  USA->EUR addresses, patch each of their 1.143f sites before binding them.
 * Compare converted functions reached through guest calls from converted code (now skipped), so a
   difference points at the function that makes it.
 * Pad scripts past New Game (first battle, Tartarus, save and load) so more of the converted code
