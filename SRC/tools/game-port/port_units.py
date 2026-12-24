@@ -1857,12 +1857,36 @@ def write_outputs(conv: Converter, args):
 
     # Variadic thunks: call sites renamed to the template.
     variadic_thunks = set()
+    # A unit declares a function variadic (upstream's lazy `f(int, ...)`) while the defining
+    # unit's declaration - and the conversion - has fixed parameters: C++ mangles the two
+    # apart, so that unit's calls cannot be direct. They go through a per-unit template thunk
+    # (this unit's fixed parameters, then the rest) calling the guest entry point, which is
+    # bound to the converted function, so it still runs as C++ when bound.
+    per_unit_variadic: dict[str, set] = {}
+
+    def rename_unit_sites(name, sites, units):
+        for u in units:
+            ufiles = conv.unit_files.get(u, set())
+            hit = False
+            for f, n in sites:
+                if f in ufiles:
+                    s = n.span()
+                    if s:
+                        conv.ed(f).add(s[1], s[2], f'{name}_vthunk')
+                        hit = True
+            if hit:
+                per_unit_variadic.setdefault(u, set()).add(name)
+
     for name, sites in conv.call_sites.items():
         info = conv.ported.get(name)
-        if info and not info.get('excluded'):
-            continue
         cinfo = conv.called.get(name, {})
         if name in HOST_LIBC:
+            continue
+        var_units = [u for u, d in conv.called_here.items() if d.get(name, {}).get('variadic')]
+        if info and not info.get('excluded'):
+            # Converted: only the units that declare it variadic need the template thunk.
+            if var_units:
+                rename_unit_sites(name, sites, var_units)
             continue
         if cinfo.get('variadic') or (info and info.get('variadic')):
             variadic_thunks.add(name)
@@ -1870,6 +1894,10 @@ def write_outputs(conv: Converter, args):
                 s = n.span()
                 if s:
                     conv.ed(f).add(s[1], s[2], f'{name}_vthunk')
+        elif var_units:
+            # Excluded or guest, with a fixed global declaration, but some unit declares it
+            # variadic: that unit still needs its own template thunk.
+            rename_unit_sites(name, sites, var_units)
 
     for f in sorted(include_files | set().union(*conv.unit_files.values()) | set(conv.edits)):
         text = conv.src_text(f)
@@ -2020,13 +2048,16 @@ def write_outputs(conv: Converter, args):
                         canon_type(conv.ported[name]['type'], conv.ported[name]['types'])
                 except Exception:
                     mismatch_here = False
-            if name in conv.ported and not conv.ported[name].get('excluded') and not noproto_here and not mismatch_here:
+            if name in conv.ported and not conv.ported[name].get('excluded') and not noproto_here and not mismatch_here \
+                    and name not in per_unit_variadic.get(unit, set()):
                 continue
-            if name in conv.ported and name not in variadic_thunks and not noproto_here and not mismatch_here:
+            if name in conv.ported and name not in variadic_thunks and not noproto_here and not mismatch_here \
+                    and name not in per_unit_variadic.get(unit, set()):
                 continue  # excluded: its own body became a thunk
             if name in HOST_LIBC or cinfo.get('lazy') and name not in conv.call_sites:
                 continue
-            if name in conv.defined and name not in variadic_thunks:
+            if name in conv.defined and name not in variadic_thunks and not mismatch_here \
+                    and name not in per_unit_variadic.get(unit, set()):
                 continue
             if name not in conv.unit_callees.get(unit, set()):
                 continue
@@ -2057,7 +2088,7 @@ def write_outputs(conv: Converter, args):
                 if not noproto_here:  # a converted f() of its own exists: the template covers f()
                     thunks.append(f'{st}{ret} {name}() {{ {rkw}::p3g::callGuest<{ret}>({addr}, "{name}"); }}')
                 early_thunks.append(f'template <typename... V> {ret} {name}(V... v) {{ {rkw}::p3g::callGuest<{ret}>({addr}, "{name}", v...); }}')
-            elif name in variadic_thunks:
+            elif name in variadic_thunks or name in per_unit_variadic.get(unit, set()):
                 tp = decl_params + (', ' if decl_params else '') + 'V... v'
                 early_thunks.append(f'template <typename... V> {ret} {name}_vthunk({tp}) {{ {rkw}::p3g::callGuest<{ret}>({addr}, "{name}"{args_}, v...); }}')
             else:
