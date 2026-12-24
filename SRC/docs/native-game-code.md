@@ -491,12 +491,37 @@ boundaries rather than converts: RenderWare ~175M (`rwcore.c` 89M, `cri_adx.c` 4
 |---|---:|---:|---|
 | `h_cdvd.c` | 12,408,777 | 18 | the CDVD poll loop (`H_Cdvd_Read`, `H_Cdvd_IsFileLoaded` 6.2M each) |
 | `_frFont.c` | 1,394,563 | 18 | not convertible: upstream's C is not standard C (undeclared identifier) |
-| `h_cutin.c` | 1,116,026 | 21 | convertible |
+| `h_cutin.c` | 1,116,026 | 21 | not convertible: upstream's C is not standard C (a typedef without its `struct` tag, incomplete array elements) |
 | `fmGslCont.c` | 261,198 | 5 | convertible |
 | `Graphics/Model/mdlEffect.c` | 232,806 | 44 | not convertible: inline asm not a literal, a conflicting prototype |
 | `Kosaka/Field/k_event.c` | 125,414 | 13 | convertible |
 | `Event/mt_evtMenu.c` | 122,924 | 4 | not convertible: a call with fewer arguments than its prototype |
 | `h_sfdply.c` | 116,695 | 14 | the Sofdec movie player |
+
+### Fifth batch (2026-12-24): by use, h_cdvd.c and three more units
+
+Four units convert (`h_cdvd.c`, `fmGslCont.c`, `Kosaka/Field/k_event.c`, `h_sfdply.c`;
+`h_cutin.c` is not clang-parsable, as the table now says): 1,635 functions port, 1,488 bound
+(45 hand-written, 1,443 converted). Two new converter findings on the way:
+
+* A **trailing record-aligned attribute** (`struct X { ... } __attribute__((aligned(N)));`,
+  no declarator) is appertained to the record by GCC and Metrowerks (sizeof includes the padding)
+  but applied to no declarator by clang, so the layout dump kept the natural size and the first
+  build of `h_cdvd.c` failed its own `HCdvdStreamSlot` asserts. The normalizer now moves it to
+  the tag; `h_cdvd.c`'s quadword position record (sizeof 16, `unk20` at 0x20) builds and checks.
+* `H_Cdvd_ParseArchive` stays **guest code**: its cache fill (`func_00102030`) memcpy's 128 bytes
+  from a stack-local path buffer, past the terminator, so the original stores its frame's
+  leftover bytes (`$gp`, CRI pointers) where the converted `StackLocal` holds zeros. Verify
+  probe: 66 RAM bytes differ in `sCdvdCache` entry 27's path tail. As `func_0031be80`: the
+  original's stack history is not reproducible.
+* `H_Cdvd_ReadSync` stays **guest code**: a synchronous-read busy wait. In a verify shadow
+  nothing advances the disc-read state the loop waits for, and a pass that takes no guest call
+  never reaches a refusal, so the shadow never returns (the first full run hung there, ~1.5G
+  instructions, no log growth; with it as guest code the same point passes).
+
+**Verify run 16 (2026-12-24), the whole New Game script with the fifth batch bound: 0 mismatches.**
+The same natural script end as run 15 (352,355,413,070 instructions, 59,739 vblanks, byte-exact
+retired count), 1,488 functions bound, 703 of them ran, 117,239 calls compared, 5,823 skipped.
 
 Still open:
 

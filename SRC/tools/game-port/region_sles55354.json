@@ -86,6 +86,16 @@
       "function": "func_0031be80",
       "eur": "0x0031D9D0",
       "reason": "Its C is a nonmatching workaround: the original walks twenty entries of the ten-entry listed-id array, so entries 10..19 read the frame words behind it (upstream's own comment: 'a port must give the walk real words to read'). Verify run 14 on New Game (2026-12-12): 3 of 14 calls mismatch in $v0 (native 1, original 0) -- MSVC's walk of ids[10..19] finds a category where the original's frame words hold none. Kept as guest code."
+    },
+    {
+      "function": "H_Cdvd_ParseArchive",
+      "eur": "0x00101E30",
+      "reason": "Its cache fill copies a path buffer's uninitialized tail: func_00102030 memcpy's 128 bytes from the stack local work.entryPath, past the terminator, so the original stores its frame's leftover bytes (pointers) where the converted StackLocal holds zeros. Verify run on New Game (2026-12-24): 66 RAM bytes differ, first at 0x007DA2BD (native 0x00, original $gp/CRI pointers) - sCdvdCache entry 27's path tail. The original's stack history is not reproducible; kept as guest code."
+    },
+    {
+      "function": "H_Cdvd_ReadSync",
+      "eur": "0x001023A0",
+      "reason": "A synchronous-read busy wait: while (!H_Cdvd_IsFileLoaded(cdvd)) H_Cdvd_Read(). In a verify shadow nothing advances the disc-read state the loop waits for, and a pass that takes no guest call never reaches the refusal, so the shadow never returns: the run hangs (probe 2026-12-24, ~1.5G instructions, frozen with no log growth; the same point passes without the binding). Kept as guest code."
     }
   ]
 }
