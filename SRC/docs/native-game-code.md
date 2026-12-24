@@ -523,6 +523,31 @@ Four units convert (`h_cdvd.c`, `fmGslCont.c`, `Kosaka/Field/k_event.c`, `h_sfdp
 The same natural script end as run 15 (352,355,413,070 instructions, 59,739 vblanks, byte-exact
 retired count), 1,488 functions bound, 703 of them ran, 117,239 calls compared, 5,823 skipped.
 
+### Sixth batch (2026-12-24): the ItfMes frame builders aligned and patched
+
+The biggest unmapped stretch of the function map was the ItfMes frame builders
+(`0x003AB250`-`0x003B0FF0`, the 31 1.143f sites of the fourth batch). `p3fes-funcmap` cannot place
+them: it only knows upstream's `config/symbol_addrs.txt` functions, and this stretch holds 99
+reference functions of which 34 exist only as `// FUN_` definitions in the C, so every span rule
+fails. `tools/scripts/eur_func_match.py` aligns such a stretch monotonically and scores each
+pair by the overlap of already-mapped callers and callees. The ItfMes stretch: **99 reference
+functions, 99 target starts, all 99 aligned** in four delta runs (+0x1BA0 21, +0x1BE0 1, +0x1C60 3,
++0x1C90 74), 96 functions size-identical, and exactly three grown by the PAL 1.143f insertions
+(`FUN_003aa720` +0x40 = 8 sites, `FUN_003aaae0` +0x80 = 17, `FUN_003abb10` +0x30 = 6; 31 in all,
+the count the fourth batch left open). The reviewed placements live in
+`config/func_placements_sles55354.json`, applied by `port_units.py --extra-placements`.
+
+The three site-carrying builders are patched in `region_sles55354.json` (the patch format gained
+`all: true` for a difference repeated across branches): `FUN_003aa720` scales its eight
+`sprite->y = (float)(top + corners[odd])` stores, `FUN_003abb10` its six
+`sprite->y = (f32)(y1 + 0x8x)` stores. `FUN_003aaae0` stays guest code: it reads
+`DAT_006a2080`, a global with no address in this executable. 1,635 functions port, 1,552 bound
+(45 hand-written, 1,507 converted).
+
+**Verify run 17 (2026-12-24), the whole New Game script: 0 mismatches.** The same natural script
+end (352,355,413,070 instructions retired, byte-exact), 1,552 functions bound, 709 of them ran,
+117,628 calls compared, 6,105 skipped.
+
 Still open:
 
 * **Semantics:** game code is compiled with wrapping signed arithmetic; division by zero and
@@ -539,9 +564,12 @@ Still open:
 
 * Audit the 87 unconfirmed data entries that no converted unit reads yet (each needs its own
   hand check as above, before its unit converts).
-* Find the functions kept as guest code above (the verifier's causes are still open), and when the
-  unmapped ItfMes frame builders (`0x003AB250`-`0x003B0FF0`) and the H_Dbprt log family get
-  USA->EUR addresses, patch each of their 1.143f sites before binding them.
+* Find the functions kept as guest code above (the verifier's causes are still open), and when
+  the H_Dbprt log family gets USA->EUR addresses, patch each of its 1.143f sites before binding
+  them (the ItfMes builder family is done: aligned, patched and verified). Use
+  `tools/scripts/eur_func_match.py` to align the remaining unmapped stretches, starting with the
+  script-units stretch `0x0035C200`-`0x00360D40` (70 functions; `scrScriptProcess.c` is already
+  converted).
 * Compare converted functions reached through guest calls from converted code (now skipped), so a
   difference points at the function that makes it.
 * Pad scripts past New Game (first battle, Tartarus, save and load) so more of the converted code
