@@ -1721,11 +1721,19 @@ def hoist_block_externs(text: str) -> str:
 
 def apply_region_patches(work: Path, path: Path):
     """The target executable's own code where it differs from the USA code upstream matches.
-    Every patch must match its text exactly once, or the conversion stops."""
+    Every patch must match its text exactly once, or the conversion stops; a patch with
+    "all": true replaces every occurrence (same difference in several branches)."""
     spec = json.loads(path.read_text(encoding='utf-8'))
     for p in spec['patches']:
         f = work / p['file']
         text = f.read_bytes().decode('latin-1')
+        if p.get('all'):
+            if text.count(p['find']) < 1:
+                if text.count(p['replace']) >= 1:
+                    continue  # applied (the mirror kept it)
+                raise SystemExit(f"region patch for {p['function']}: text found 0 times in {p['file']}")
+            f.write_bytes(text.replace(p['find'], p['replace']).encode('latin-1'))
+            continue
         if text.count(p['find']) != 1:
             if text.count(p['replace']) == 1:
                 continue  # applied (the mirror kept it)
@@ -1761,6 +1769,10 @@ def main() -> int:
                     help='region differences to apply (region_sles55354.json): where the target executable differs from upstream')
     ap.add_argument('--work', type=Path, help='scratch directory for the normalized upstream copy '
                     '(default: <out>/../.port-work)')
+    ap.add_argument('--extra-placements', type=Path,
+                    help='reviewed function placements supplementing the map (func_placements_sles55354.json): '
+                         'functions the map does not know (upstream defines them only in src/), placed by '
+                         'tools/scripts/eur_func_match.py and hand-reviewed')
     ap.add_argument('units', nargs='+')
     args = ap.parse_args()
 
@@ -2187,6 +2199,17 @@ def place_unmapped_functions(conv: Converter, args, usa_to_eur: dict):
     from eur_data_map import Elf, load_eur_functions
     elf = Elf(args.elf.read_bytes())
     starts, _ = load_eur_functions(args.eur_symbols)
+    placed = []
+    # Reviewed alignments from tools/scripts/eur_func_match.py (stretches the map cannot place:
+    # the map only knows upstream's symbol_addrs.txt functions; the stretch between two mapped
+    # neighbours can hold more of them than the map knows, and insertions break the span rules).
+    if getattr(args, 'extra_placements', None) and args.extra_placements and args.extra_placements.exists():
+        for p in json.loads(args.extra_placements.read_text(encoding='utf-8'))['placements']:
+            u, e = int(p['usa'], 16), int(p['eur'], 16)
+            if u in usa_to_eur:
+                continue  # the map is stronger evidence than the alignment
+            usa_to_eur[u] = e
+            placed.append(f"{p['usa']} -> {p['eur']} aligned: {p['evidence'][:72]}")
     mapped = sorted(usa_to_eur)
     callers = [i['usa'] for i in conv.ported.values() if i.get('usa') in usa_to_eur]
     targets = set()
@@ -2198,7 +2221,6 @@ def place_unmapped_functions(conv: Converter, args, usa_to_eur: dict):
             w = elf.word(a)
             if w is not None and w >> 26 == 3:
                 targets.add((w & 0x3FFFFFF) << 2)
-    placed = []
     for u in sorted(conv.used_fn):
         if u in usa_to_eur:
             continue

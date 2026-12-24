@@ -1,0 +1,500 @@
+{
+ "about": "Function placements supplementing symbol_addrs_sles55354.txt, which p3fes-funcmap generates from upstream's config/symbol_addrs.txt and can only place functions it knows. These were placed by tools/scripts/eur_func_match.py (monotone alignment of an unmapped reference stretch onto the target gap, scored by the overlap of already-mapped callers and callees) and reviewed; docs/native-game-code.md has the validation. Applied by port_units.py --extra-placements.",
+ "placements": [
+  {
+   "usa": "0x003A96F0",
+   "eur": "0x003AB290",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003A9780",
+   "eur": "0x003AB320",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003A9930",
+   "eur": "0x003AB4D0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003A9AC0",
+   "eur": "0x003AB660",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003A9AF0",
+   "eur": "0x003AB690",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003A9B80",
+   "eur": "0x003AB720",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003A9C00",
+   "eur": "0x003AB7A0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003A9C30",
+   "eur": "0x003AB7D0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3b4a90"
+  },
+  {
+   "usa": "0x003A9C90",
+   "eur": "0x003AB830",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3b4a90"
+  },
+  {
+   "usa": "0x003A9CF0",
+   "eur": "0x003AB890",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3b4a90"
+  },
+  {
+   "usa": "0x003A9D90",
+   "eur": "0x003AB930",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003A9DB0",
+   "eur": "0x003AB950",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003A9DE0",
+   "eur": "0x003AB980",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003A9E20",
+   "eur": "0x003AB9C0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3b4b40"
+  },
+  {
+   "usa": "0x003A9ED0",
+   "eur": "0x003ABA70",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AA000",
+   "eur": "0x003ABBA0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AA130",
+   "eur": "0x003ABCD0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3b4b40"
+  },
+  {
+   "usa": "0x003AA280",
+   "eur": "0x003ABE20",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3b4b40"
+  },
+  {
+   "usa": "0x003AA2D0",
+   "eur": "0x003ABE70",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AA370",
+   "eur": "0x003ABF10",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3b4d10"
+  },
+  {
+   "usa": "0x003AA720",
+   "eur": "0x003AC2C0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AAAE0",
+   "eur": "0x003AC6C0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AB2A0",
+   "eur": "0x003ACF00",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x19d3f0, caller 0x3a8600"
+  },
+  {
+   "usa": "0x003AB320",
+   "eur": "0x003ACF80",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3c9000, callee 0x52e878"
+  },
+  {
+   "usa": "0x003ABB10",
+   "eur": "0x003AD770",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3a87d0"
+  },
+  {
+   "usa": "0x003AC230",
+   "eur": "0x003ADEC0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AC240",
+   "eur": "0x003ADED0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AC350",
+   "eur": "0x003ADFE0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3b4b40"
+  },
+  {
+   "usa": "0x003AC500",
+   "eur": "0x003AE190",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3b4d10"
+  },
+  {
+   "usa": "0x003AC590",
+   "eur": "0x003AE220",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped caller 0x3a9080"
+  },
+  {
+   "usa": "0x003AC5A0",
+   "eur": "0x003AE230",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AC600",
+   "eur": "0x003AE290",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3b1d90"
+  },
+  {
+   "usa": "0x003AC6C0",
+   "eur": "0x003AE350",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AC6E0",
+   "eur": "0x003AE370",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AC6F0",
+   "eur": "0x003AE380",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AC750",
+   "eur": "0x003AE3E0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AC7B0",
+   "eur": "0x003AE440",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AC7C0",
+   "eur": "0x003AE450",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AC820",
+   "eur": "0x003AE4B0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x177670, callee 0x523ac8"
+  },
+  {
+   "usa": "0x003AC890",
+   "eur": "0x003AE520",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x177790, callee 0x523ac8"
+  },
+  {
+   "usa": "0x003AC900",
+   "eur": "0x003AE590",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x177790, callee 0x17d800, callee 0x177670"
+  },
+  {
+   "usa": "0x003ACA30",
+   "eur": "0x003AE6C0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003ACA40",
+   "eur": "0x003AE6D0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003ACA50",
+   "eur": "0x003AE6E0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003ACA90",
+   "eur": "0x003AE720",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003ACAB0",
+   "eur": "0x003AE740",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003ACB10",
+   "eur": "0x003AE7A0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003ACBC0",
+   "eur": "0x003AE850",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x16f190, callee 0x10a370, callee 0x523ac8"
+  },
+  {
+   "usa": "0x003ACDA0",
+   "eur": "0x003AEA30",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x16f190, callee 0x10a2e0"
+  },
+  {
+   "usa": "0x003ACE60",
+   "eur": "0x003AEAF0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x16f190, callee 0x10a2e0"
+  },
+  {
+   "usa": "0x003ACF80",
+   "eur": "0x003AEC10",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x16f190, callee 0x10a2e0"
+  },
+  {
+   "usa": "0x003AD030",
+   "eur": "0x003AECC0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x16f190, callee 0x10a2e0"
+  },
+  {
+   "usa": "0x003AD130",
+   "eur": "0x003AEDC0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AD1B0",
+   "eur": "0x003AEE40",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x16f190"
+  },
+  {
+   "usa": "0x003AD2A0",
+   "eur": "0x003AEF30",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AD360",
+   "eur": "0x003AEFF0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AD380",
+   "eur": "0x003AF010",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AD400",
+   "eur": "0x003AF090",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x171250, callee 0x171110, callee 0x170d60"
+  },
+  {
+   "usa": "0x003AD640",
+   "eur": "0x003AF2D0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3b1d90"
+  },
+  {
+   "usa": "0x003AD740",
+   "eur": "0x003AF3D0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AD860",
+   "eur": "0x003AF4F0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3b1d90"
+  },
+  {
+   "usa": "0x003AD930",
+   "eur": "0x003AF5C0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3b1d90"
+  },
+  {
+   "usa": "0x003ADA00",
+   "eur": "0x003AF690",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x171110"
+  },
+  {
+   "usa": "0x003ADB00",
+   "eur": "0x003AF790",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003ADB80",
+   "eur": "0x003AF810",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3cf160"
+  },
+  {
+   "usa": "0x003ADD00",
+   "eur": "0x003AF990",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3cf520"
+  },
+  {
+   "usa": "0x003ADD30",
+   "eur": "0x003AF9C0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003ADD40",
+   "eur": "0x003AF9D0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3cf160"
+  },
+  {
+   "usa": "0x003ADE60",
+   "eur": "0x003AFAF0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003ADE70",
+   "eur": "0x003AFB00",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003ADF40",
+   "eur": "0x003AFBD0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003ADF50",
+   "eur": "0x003AFBE0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003ADF60",
+   "eur": "0x003AFBF0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003ADF70",
+   "eur": "0x003AFC00",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x17db00, callee 0x16e2b0"
+  },
+  {
+   "usa": "0x003AE000",
+   "eur": "0x003AFC90",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x17db00, callee 0x16e2b0"
+  },
+  {
+   "usa": "0x003AE140",
+   "eur": "0x003AFDD0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AE150",
+   "eur": "0x003AFDE0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AE160",
+   "eur": "0x003AFDF0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x16f1f0"
+  },
+  {
+   "usa": "0x003AE260",
+   "eur": "0x003AFEF0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x16f1f0"
+  },
+  {
+   "usa": "0x003AE360",
+   "eur": "0x003AFFF0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x17c860"
+  },
+  {
+   "usa": "0x003AE420",
+   "eur": "0x003B00B0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x17c7f0"
+  },
+  {
+   "usa": "0x003AE560",
+   "eur": "0x003B01F0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x16e190"
+  },
+  {
+   "usa": "0x003AE650",
+   "eur": "0x003B02E0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x521408"
+  },
+  {
+   "usa": "0x003AE750",
+   "eur": "0x003B03E0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x170c00"
+  },
+  {
+   "usa": "0x003AE820",
+   "eur": "0x003B04B0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AE840",
+   "eur": "0x003B04D0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AE850",
+   "eur": "0x003B04E0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AE860",
+   "eur": "0x003B04F0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AE870",
+   "eur": "0x003B0500",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x17d920, callee 0x523ac8"
+  },
+  {
+   "usa": "0x003AE8D0",
+   "eur": "0x003B0560",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x17da40, callee 0x523ac8"
+  },
+  {
+   "usa": "0x003AE930",
+   "eur": "0x003B05C0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AE970",
+   "eur": "0x003B0600",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AE9B0",
+   "eur": "0x003B0640",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x17db00"
+  },
+  {
+   "usa": "0x003AEA50",
+   "eur": "0x003B06E0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3b93c0"
+  },
+  {
+   "usa": "0x003AEC20",
+   "eur": "0x003B08B0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x3082f0"
+  },
+  {
+   "usa": "0x003AED10",
+   "eur": "0x003B09A0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AEE00",
+   "eur": "0x003B0A90",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). no shared mapped call; rides the monotone alignment"
+  },
+  {
+   "usa": "0x003AEE20",
+   "eur": "0x003B0AB0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x16c920, callee 0x16c740, callee 0x16c6f0"
+  },
+  {
+   "usa": "0x003AF110",
+   "eur": "0x003B0DA0",
+   "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x16f1f0, callee 0x17db00, callee 0x16dd40"
+  }
+ ]
+}

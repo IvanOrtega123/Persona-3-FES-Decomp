@@ -49,6 +49,70 @@
       "find": "  vertices[1].u.els.scrVertex.y = (f32)bottom;",
       "replace": "  vertices[1].u.els.scrVertex.y = 1.143f * (f32)bottom;",
       "evidence": "The European code scales screen y by the constant at $gp-0x7BB0 (1.143f): site 1 lwc1 -0x7BB0(gp) at 0x0038A660, mul.s at 0x0038A664, swc1 +0x64(sp) = vertices[0].y; site 2 lwc1 at 0x0038A790, mul.s at 0x0038A794, swc1 +0xA4(sp) = vertices[1].y (from top = (s32)from->y at 0x0038A5EC and bottom = (s32)to->y at 0x0038A5FC). The upstream C has no factor. The find spans lines: the patch text uses the mirror copy\\r\\n line endings, which apply_region_patches compares byte for byte."
+    },
+    {
+      "file": "src/itfMesManager.c",
+      "function": "FUN_003aa720 (EUR 0x003AC2C0)",
+      "find": "sprite->y = (float)(top + corners[",
+      "replace": "sprite->y = 1.143f * (float)(top + corners[",
+      "all": true,
+      "evidence": "The European code scales screen y by the constant at $gp-0x7BB0 (1.143f, as func_001875f0) before the sprite y store at +0x14; the upstream C has no factor. Placed by the eur_func_match alignment of 2026-12-24 (FUN_003aa720 = EUR 0x003AC2C0, grown by +0x40 for 8 sites)."
+    },
+    {
+      "file": "src/itfMesManager.c",
+      "function": "FUN_003aaae0 (EUR 0x003AC6C0)",
+      "find": "sprite->y = (float)(firstY + 5);",
+      "replace": "sprite->y = 1.143f * (float)(firstY + 5);",
+      "all": false,
+      "evidence": "The European code scales screen y by the constant at $gp-0x7BB0 (1.143f, as func_001875f0) before the sprite y store at +0x14; the upstream C has no factor. Placed by the eur_func_match alignment of 2026-12-24 (FUN_003aaae0 = EUR 0x003AC6C0, grown by +0x80 for 17 sites)."
+    },
+    {
+      "file": "src/itfMesManager.c",
+      "function": "FUN_003aaae0 (EUR 0x003AC6C0)",
+      "find": "sprite->y = (float)(coords[",
+      "replace": "sprite->y = 1.143f * (float)(coords[",
+      "all": true,
+      "evidence": "The European code scales screen y by the constant at $gp-0x7BB0 (1.143f, as func_001875f0) before the sprite y store at +0x14; the upstream C has no factor. Placed by the eur_func_match alignment of 2026-12-24 (FUN_003aaae0 = EUR 0x003AC6C0, grown by +0x80 for 17 sites). Seven coords[odd] y stores."
+    },
+    {
+      "file": "src/itfMesManager.c",
+      "function": "FUN_003aaae0 (EUR 0x003AC6C0)",
+      "find": "sprite->y = (float)(int)firstY;",
+      "replace": "sprite->y = 1.143f * (float)(int)firstY;",
+      "all": false,
+      "evidence": "The European code scales screen y by the constant at $gp-0x7BB0 (1.143f, as func_001875f0) before the sprite y store at +0x14; the upstream C has no factor. Placed by the eur_func_match alignment of 2026-12-24 (FUN_003aaae0 = EUR 0x003AC6C0, grown by +0x80 for 17 sites)."
+    },
+    {
+      "file": "src/itfMesManager.c",
+      "function": "FUN_003aaae0 (EUR 0x003AC6C0)",
+      "find": "cornerSprite->y = (float)(int)coords[",
+      "replace": "cornerSprite->y = 1.143f * (float)(int)coords[",
+      "all": true,
+      "evidence": "The European code scales screen y by the constant at $gp-0x7BB0 (1.143f, as func_001875f0) before the sprite y store at +0x14; the upstream C has no factor. Placed by the eur_func_match alignment of 2026-12-24 (FUN_003aaae0 = EUR 0x003AC6C0, grown by +0x80 for 17 sites). Seven cornerSprite y stores."
+    },
+    {
+      "file": "src/itfMesManager.c",
+      "function": "FUN_003aaae0 (EUR 0x003AC6C0)",
+      "find": "cornerSprite->y = (float)(int)(offset + 379.0f);",
+      "replace": "cornerSprite->y = 1.143f * (float)(int)(offset + 379.0f);",
+      "all": false,
+      "evidence": "The European code scales screen y by the constant at $gp-0x7BB0 (1.143f, as func_001875f0) before the sprite y store at +0x14; the upstream C has no factor. Placed by the eur_func_match alignment of 2026-12-24 (FUN_003aaae0 = EUR 0x003AC6C0, grown by +0x80 for 17 sites)."
+    },
+    {
+      "file": "src/itfMesManager.c",
+      "function": "FUN_003abb10 (EUR 0x003AD770)",
+      "find": "sprite->y = (f32)(y1 + 0x83);",
+      "replace": "sprite->y = 1.143f * (f32)(y1 + 0x83);",
+      "all": true,
+      "evidence": "The European code scales screen y by the constant at $gp-0x7BB0 (1.143f, as func_001875f0) before the sprite y store at +0x14; the upstream C has no factor. Placed by the eur_func_match alignment of 2026-12-24 (FUN_003abb10 = EUR 0x003AD770, grown by +0x30 for 6 sites). Three switch branches."
+    },
+    {
+      "file": "src/itfMesManager.c",
+      "function": "FUN_003abb10 (EUR 0x003AD770)",
+      "find": "sprite->y = (f32)(y1 + 0x81);",
+      "replace": "sprite->y = 1.143f * (f32)(y1 + 0x81);",
+      "all": true,
+      "evidence": "The European code scales screen y by the constant at $gp-0x7BB0 (1.143f, as func_001875f0) before the sprite y store at +0x14; the upstream C has no factor. Placed by the eur_func_match alignment of 2026-12-24 (FUN_003abb10 = EUR 0x003AD770, grown by +0x30 for 6 sites). Three switch branches."
     }
   ],
   "keep_as_guest": [
