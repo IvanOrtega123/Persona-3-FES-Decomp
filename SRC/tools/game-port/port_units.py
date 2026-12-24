@@ -1553,7 +1553,64 @@ def normalize_source(text: str) -> str:
     text = re.sub(r':\s*' + vu + r'\s*\)', ':)', text)
     # `extern const void x[];` (an address only): Metrowerks accepts arrays of void; read as bytes.
     text = re.sub(r'\b(extern\s+(?:const\s+)?)void(\s+[A-Za-z_]\w*\s*\[\s*\])', r'\1unsigned char\2', text)
+    # `struct X { ... } __attribute__((aligned(N)));` (no declarator): GCC and Metrowerks appertain
+    # the trailing attribute to the record -- sizeof includes the alignment padding -- while clang
+    # applies it to no declarator and keeps the natural size. Moved to the tag, clang reads the
+    # record the way the PS2 build laid it out (h_cdvd.c's quadword position record).
+    text = move_trailing_record_aligned(text)
     return hoist_block_externs(knr_to_prototypes(text))
+
+
+TRAILING_ALIGNED = re.compile(r'\}\s*(__attribute__\s*\(\(\s*(?:__)?aligned(?:__)?\s*\(\s*(\d+)\s*\)\s*\)\))\s*;')
+
+
+def move_trailing_record_aligned(text: str) -> str:
+    """`struct X\n{ ... }\n__attribute__((aligned(N)));` becomes `struct __attribute__((aligned(N))) X\n{ ... };`.
+    Only the record definition without a declarator matches (a `typedef`/variable name between the
+    `}` and the attribute applies to that name instead; those keep their spelling)."""
+    out, i = [], 0
+    while True:
+        m = TRAILING_ALIGNED.search(text, i)
+        if not m:
+            out.append(text[i:])
+            break
+        # The '{' matching the '}' at m.start().
+        depth, k = 1, m.start() - 1
+        while k >= 0 and depth:
+            if text[k] == '}':
+                depth += 1
+            elif text[k] == '{':
+                depth -= 1
+            k -= 1
+        if depth or k < 0:
+            out.append(text[i:m.end()])
+            i = m.end()
+            continue
+        open_brace = k + 1
+        # The record head: `struct`/`union` and the tag, straight before the '{'.
+        k = open_brace - 1
+        while k >= 0 and text[k] in ' \t\r\n':
+            k -= 1
+        name_end = k + 1
+        while k >= 0 and (text[k].isalnum() or text[k] == '_'):
+            k -= 1
+        name_start = k + 1
+        kw_end = k + 1
+        while k >= 0 and text[k] in ' \t\r\n':
+            k -= 1
+        kw = text[max(0, k - 5):k + 1]
+        if name_start == name_end or kw not in ('struct', 'union'):
+            out.append(text[i:m.end()])
+            i = m.end()
+            continue
+        name = text[name_start:name_end]
+        kw_start = k + 1 - len(kw)
+        out.append(text[i:kw_start])
+        out.append(f'{kw} __attribute__((aligned({m.group(2)}))) {name}')
+        out.append(text[name_end:m.start() + 1])  # the '{', body and '}'
+        out.append(';')
+        i = m.end()
+    return ''.join(out)
 
 
 KNR_DEF = re.compile(r'^([A-Za-z_][^;{}()\r\n]*?\b[A-Za-z_]\w*)[ \t]*\([ \t]*([A-Za-z_]\w*(?:[ \t]*,[ \t]*[A-Za-z_]\w*)*)[ \t]*\)[ \t]*\r?\n'
