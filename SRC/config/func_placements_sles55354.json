@@ -1,5 +1,5 @@
 {
- "about": "Function placements supplementing symbol_addrs_sles55354.txt, which p3fes-funcmap generates from upstream's config/symbol_addrs.txt and can only place functions it knows. These were placed by tools/scripts/eur_func_match.py (monotone alignment of an unmapped reference stretch onto the target gap, scored by the overlap of already-mapped callers and callees) and reviewed; docs/native-game-code.md has the validation. Applied by port_units.py --extra-placements.",
+ "about": "Function placements supplementing symbol_addrs_sles55354.txt, which p3fes-funcmap generates from upstream's config/symbol_addrs.txt and can only place functions it knows. These were placed by tools/scripts/eur_func_match.py (monotone alignment of an unmapped reference stretch onto the target gap, scored by the overlap of already-mapped callers and callees) and reviewed; docs/native-game-code.md has the validation. Applied by port_units.py --extra-placements. The script stretch (scrTraceCode.c, scrComuCommand.c and neighbours) was placed by the uniform +0x1B50 run, cross-checked against sCodeFuncTable.",
  "placements": [
   {
    "usa": "0x003A96F0",
@@ -495,6 +495,376 @@
    "usa": "0x003AF110",
    "eur": "0x003B0DA0",
    "evidence": "eur_func_match alignment 2026-12-24 (99 functions of the ItfMes stretch between 0x003A96B0 and 0x003AF360, monotone, delta runs 21 at +0x1ba0, 1 at +0x1be0, 3 at +0x1c60, 74 at +0x1c90; 96 size-identical, three grown by the PAL 1.143f sites: 0x003AA720 +0x40, 0x003AAAE0 +0x80, 0x003ABB10 +0x30). shared mapped callee 0x16f1f0, callee 0x17db00, callee 0x16dd40"
+  },
+  {
+   "usa": "0x0035C200",
+   "eur": "0x0035DD50",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035C270",
+   "eur": "0x0035DDC0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035C300",
+   "eur": "0x0035DE50",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035C3B0",
+   "eur": "0x0035DF00",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035C450",
+   "eur": "0x0035DFA0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035C500",
+   "eur": "0x0035E050",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035C5B0",
+   "eur": "0x0035E100",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035C660",
+   "eur": "0x0035E1B0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035C710",
+   "eur": "0x0035E260",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035C7C0",
+   "eur": "0x0035E310",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035C870",
+   "eur": "0x0035E3C0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035C900",
+   "eur": "0x0035E450",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035CA70",
+   "eur": "0x0035E5C0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035CC00",
+   "eur": "0x0035E750",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035CD70",
+   "eur": "0x0035E8C0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035CF00",
+   "eur": "0x0035EA50",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035CF20",
+   "eur": "0x0035EA70",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035D040",
+   "eur": "0x0035EB90",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035D1D0",
+   "eur": "0x0035ED20",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035D210",
+   "eur": "0x0035ED60",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035D2C0",
+   "eur": "0x0035EE10",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035D310",
+   "eur": "0x0035EE60",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035DFE0",
+   "eur": "0x0035FB30",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035E020",
+   "eur": "0x0035FB70",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035E060",
+   "eur": "0x0035FBB0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035E0A0",
+   "eur": "0x0035FBF0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035E0E0",
+   "eur": "0x0035FC30",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035E250",
+   "eur": "0x0035FDA0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035E650",
+   "eur": "0x003601A0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035E690",
+   "eur": "0x003601E0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035E6D0",
+   "eur": "0x00360220",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035E710",
+   "eur": "0x00360260",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035E750",
+   "eur": "0x003602A0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035E790",
+   "eur": "0x003602E0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035E7D0",
+   "eur": "0x00360320",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035E810",
+   "eur": "0x00360360",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035E850",
+   "eur": "0x003603A0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035F140",
+   "eur": "0x00360C90",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035F170",
+   "eur": "0x00360CC0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035F1B0",
+   "eur": "0x00360D00",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035F210",
+   "eur": "0x00360D60",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035F360",
+   "eur": "0x00360EB0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035F5B0",
+   "eur": "0x00361100",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035F680",
+   "eur": "0x003611D0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035F730",
+   "eur": "0x00361280",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035F7A0",
+   "eur": "0x003612F0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035F880",
+   "eur": "0x003613D0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035FBD0",
+   "eur": "0x00361720",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035FC70",
+   "eur": "0x003617C0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035FD00",
+   "eur": "0x00361850",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035FD80",
+   "eur": "0x003618D0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035FDB0",
+   "eur": "0x00361900",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x0035FF80",
+   "eur": "0x00361AD0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x00360020",
+   "eur": "0x00361B70",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x00360090",
+   "eur": "0x00361BE0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x00360110",
+   "eur": "0x00361C60",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x00360250",
+   "eur": "0x00361DA0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x00360280",
+   "eur": "0x00361DD0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x00360300",
+   "eur": "0x00361E50",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x003603D0",
+   "eur": "0x00361F20",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x003604A0",
+   "eur": "0x00361FF0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x00360570",
+   "eur": "0x003620C0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x00360640",
+   "eur": "0x00362190",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x003606F0",
+   "eur": "0x00362240",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x003607A0",
+   "eur": "0x003622F0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x003608E0",
+   "eur": "0x00362430",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x00360990",
+   "eur": "0x003624E0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x00360A40",
+   "eur": "0x00362590",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x00360AB0",
+   "eur": "0x00362600",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x00360B00",
+   "eur": "0x00362650",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x00360B70",
+   "eur": "0x003626C0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x00360C50",
+   "eur": "0x003627A0",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x00360CF0",
+   "eur": "0x00362840",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
+  },
+  {
+   "usa": "0x00360D40",
+   "eur": "0x00362890",
+   "evidence": "Script-stretch alignment 2026-12-24: the whole stretch between the mapped anchors USA 0x0035C200 and 0x00360ED0 is one run at +0x1B50 - all 88 reference functions land on a discovered start at +0x1B50 with none missing and no extra starts; the 35-entry sCodeFuncTable (USA 0x0069D3E0, EUR 0x0069F690) independently pairs every CodeFunc_ entry at +0x1B50."
   }
  ]
 }
