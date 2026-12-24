@@ -81,6 +81,11 @@
       "function": "itfMesFlushPending",
       "eur": "",
       "reason": "Verify run 12 on New Game (2026-12-12): heap records at 0x009E8xxx differ in the same pattern as FUN_003a9080 (the message-window frames: 1 converted, 0x00040000 original). Cause not found yet. Kept as guest code."
+    },
+    {
+      "function": "func_0031be80",
+      "eur": "0x0031D9D0",
+      "reason": "Its C is a nonmatching workaround: the original walks twenty entries of the ten-entry listed-id array, so entries 10..19 read the frame words behind it (upstream's own comment: 'a port must give the walk real words to read'). Verify run 14 on New Game (2026-12-12): 3 of 14 calls mismatch in $v0 (native 1, original 0) -- MSVC's walk of ids[10..19] finds a category where the original's frame words hold none. Kept as guest code."
     }
   ]
 }

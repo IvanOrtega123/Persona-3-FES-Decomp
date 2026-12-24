@@ -457,6 +457,29 @@ form; the audit tool is the check for that.
 calls, and 4,962 calls were skipped (a kernel call or a timed event comes first). The other 79
 functions ran only in skipped calls, so they are not yet checked.
 
+### Fourth batch (2026-12-12): the data map audited, the PAL screen-y patches finished
+
+The data map audit (above) corrected 36 entries; the PAL 1.143f patches covered `FUN_003a87d0`
+and `FUN_00388a40`, and two wrong `keep_as_guest` entries came out
+(`FUN_003a96b0`, `H_Dbprt_CalculateScreenZ`: no site of their own). 1,549 functions convert.
+
+**Verify run 14, the New Game script with that binding (stopped at a 300-billion instruction
+cap): 3 mismatches, all in `func_0031be80`** (EUR 0x0031D9D0, mdlFile.c): 654 bound C++ functions
+ran, 87,945 calls were compared, 3 of `func_0031be80`'s 14 calls mismatch in `$v0` (native 1,
+original 0). The cause is not the bindings changed today: `func_0031be80`'s own call chain walks a
+ten-entry listed-id array through upstream's **nonmatching** `mdlFileFindListedCategory`, whose
+loop reads `ids[index]` for `index < 20` — entries 10..19 read the frame words *behind* the
+array, as upstream's own comment spells out ("a port must give the walk real words to read: an
+optimiser ... 'finds' a category for every type 5 model"). MSVC's optimised walk finds a category
+where the original's frame words hold none, so the converted function returns 1. The function
+stays as guest code (`region_sles55354.json`, `keep_as_guest`), as `kwlnInitGameData` does for the
+same class of stack-garbage reads.
+
+**Verify run 15 (2026-12-12), the whole New Game script with `func_0031be80` as guest code:
+0 mismatches.** 352 billion instructions retired (the script's natural end, the pad script runs
+dry and the deadlock detector stops the run), 1,406 readable C++ functions bound, 654 of them ran,
+98,893 calls compared, 5,554 skipped.
+
 Still open:
 
 * **Semantics:** game code is compiled with wrapping signed arithmetic; division by zero and
