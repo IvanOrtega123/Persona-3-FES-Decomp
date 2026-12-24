@@ -480,6 +480,24 @@ same class of stack-garbage reads.
 dry and the deadlock detector stops the run), 1,406 readable C++ functions bound, 654 of them ran,
 98,893 calls compared, 5,554 skipped.
 
+**Picking targets by use (2026-12-12).** `--call-counts` over the New Game script (300 billion
+instruction cap, 85% of the script's vblanks): 381,666,463 calls into 3,399 functions. Of the
+calls into not-yet-converted units, the share is vendor code, which AGENTS.md replaces at API
+boundaries rather than converts: RenderWare ~175M (`rwcore.c` 89M, `cri_adx.c` 47M belongs to CRI,
+`rpusrdat.c` 32M, `rwplcore.c` 24M, `rpworld.c` 17M), CRI ~70M, the C runtime 18.6M (`strcmp` 9M,
+`memcpy` 3.6M), the Sony SDK ~13M. The hottest Atlus units still unconverted:
+
+| Unit | Calls | Functions | Note |
+|---|---:|---:|---|
+| `h_cdvd.c` | 12,408,777 | 18 | the CDVD poll loop (`H_Cdvd_Read`, `H_Cdvd_IsFileLoaded` 6.2M each) |
+| `_frFont.c` | 1,394,563 | 18 | not convertible: upstream's C is not standard C (undeclared identifier) |
+| `h_cutin.c` | 1,116,026 | 21 | convertible |
+| `fmGslCont.c` | 261,198 | 5 | convertible |
+| `Graphics/Model/mdlEffect.c` | 232,806 | 44 | not convertible: inline asm not a literal, a conflicting prototype |
+| `Kosaka/Field/k_event.c` | 125,414 | 13 | convertible |
+| `Event/mt_evtMenu.c` | 122,924 | 4 | not convertible: a call with fewer arguments than its prototype |
+| `h_sfdply.c` | 116,695 | 14 | the Sofdec movie player |
+
 Still open:
 
 * **Semantics:** game code is compiled with wrapping signed arithmetic; division by zero and
