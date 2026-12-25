@@ -12,6 +12,16 @@ namespace p3g {
 namespace {
 
 const Resolver* gResolver = nullptr;
+
+struct PendingFn {
+    std::uint32_t* addr;
+    FnRef fn;
+};
+std::vector<PendingFn>& pendingFunctions()
+{
+    static std::vector<PendingFn> v;
+    return v;
+}
 thread_local p3fes::hle::Guest* tGuest = nullptr;
 thread_local std::uint8_t* tRam = nullptr;
 thread_local std::uint8_t* tSpr = nullptr;
@@ -25,7 +35,36 @@ std::string hex(u32 v)
 
 } // namespace
 
-void setResolver(const Resolver* resolver) noexcept { gResolver = resolver; }
+void setResolver(const Resolver* resolver) noexcept
+{
+    gResolver = resolver;
+    // The gfn objects constructed before the resolver existed (a converted unit's file-scope
+    // tables of guest function pointers, initialized at load time): resolved now, so every
+    // table entry has its address before any game code runs. An unresolvable entry stops the
+    // process at startup with its name; it must not silently read as NULL, which game code
+    // tests for (admini.c: `gAdminiSeqTable[i].adminiExitFunc != NULL`).
+    auto& pending = pendingFunctions();
+    for (const auto& [addr, f] : pending) {
+        try {
+            *addr = resolveFunction(f.usa, f.name);
+        } catch (const std::exception& ex) {
+            std::fputs(ex.what(), stderr);
+            std::fputs("\n", stderr);
+            std::abort();
+        }
+    }
+    pending.clear();
+}
+
+// A gfn constructed while no resolver exists yet (static initialization): parked, and written
+// when the resolver is installed. A function-local vector is constructed on first use, safe at
+// any static-initialization point.
+u32 deferFunction(u32* addr, FnRef f)
+{
+    if (gResolver != nullptr) return resolveFunction(f.usa, f.name);
+    pendingFunctions().emplace_back(addr, f);
+    return 0;
+}
 
 void fail(const std::string& what) { throw p3fes::hle::GuestCallFailed("converted code: " + what); }
 

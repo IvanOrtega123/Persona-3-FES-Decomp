@@ -2037,6 +2037,12 @@ def write_outputs(conv: Converter, args):
             here_ = conv.called_here.get(unit, {}).get(name, {})
             elsewhere = name in conv.ported and conv.ported[name]['file'] not in files
             noproto_here = bool(here_.get('noproto')) and elsewhere
+            # An excluded function's guest-call stub lives in its own unit's C++, so a call from
+            # another unit resolves only if this unit sees a declaration of it (a header); an
+            # implicit call (no declaration anywhere in this unit) needs this unit's own thunk.
+            excluded_undeclared = bool(elsewhere and conv.ported[name].get('excluded')
+                                      and name not in conv.unit_declared.get(unit, set())
+                                      and conv.ported[name]['file'] not in files)
             # Declared here with other types than its definition (headers disagree: `func_003bd890`
             # returns a CalendarDateTable* in one, a ComuTableRef* in another). The call keeps
             # this unit's types and goes through the guest entry point. MSVC names the two
@@ -2052,12 +2058,12 @@ def write_outputs(conv: Converter, args):
                     and name not in per_unit_variadic.get(unit, set()):
                 continue
             if name in conv.ported and name not in variadic_thunks and not noproto_here and not mismatch_here \
-                    and name not in per_unit_variadic.get(unit, set()):
+                    and name not in per_unit_variadic.get(unit, set()) and not excluded_undeclared:
                 continue  # excluded: its own body became a thunk
             if name in HOST_LIBC or cinfo.get('lazy') and name not in conv.call_sites:
                 continue
             if name in conv.defined and name not in variadic_thunks and not mismatch_here \
-                    and name not in per_unit_variadic.get(unit, set()):
+                    and name not in per_unit_variadic.get(unit, set()) and not excluded_undeclared:
                 continue
             if name not in conv.unit_callees.get(unit, set()):
                 continue

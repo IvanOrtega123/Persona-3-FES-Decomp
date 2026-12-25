@@ -270,6 +270,10 @@ struct FnRef {
     operator void*() const;
 };
 
+// A gfn constructed while no resolver is installed yet (static initialization): parked, and
+// written when the resolver is (p3g.cpp setResolver).
+u32 deferFunction(u32* addr, FnRef f);
+
 template <typename Sig>
 struct gfn;
 
@@ -418,7 +422,9 @@ struct gfn<R(A...)> {
 
     gfn() = default;
     constexpr gfn(std::nullptr_t) noexcept : addr(0) {}
-    gfn(FnRef f) : addr(resolveFunction(f.usa, f.name)) {}
+    // Static initialization happens before the resolver is installed: parked and resolved then
+    // (p3g.cpp setResolver); runtime construction resolves immediately.
+    gfn(FnRef f) : addr(deferFunction(&addr, f)) {}
     template <typename S>
     gfn(gfn<S> o) noexcept : addr(o.addr) {}
     explicit gfn(u32 a) noexcept : addr(a) {}
@@ -450,7 +456,9 @@ struct gfn<R(A..., ...)> {
 
     gfn() = default;
     constexpr gfn(std::nullptr_t) noexcept : addr(0) {}
-    gfn(FnRef f) : addr(resolveFunction(f.usa, f.name)) {}
+    // Static initialization happens before the resolver is installed: parked and resolved then
+    // (p3g.cpp setResolver); runtime construction resolves immediately.
+    gfn(FnRef f) : addr(deferFunction(&addr, f)) {}
     template <typename S>
     gfn(gfn<S> o) noexcept : addr(o.addr) {}
     explicit operator bool() const noexcept { return addr != 0; }
