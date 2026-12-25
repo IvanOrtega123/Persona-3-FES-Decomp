@@ -548,6 +548,37 @@ The three site-carrying builders are patched in `region_sles55354.json` (the pat
 end (352,355,413,070 instructions retired, byte-exact), 1,552 functions bound, 709 of them ran,
 117,628 calls compared, 6,105 skipped.
 
+### Seventh batch (2026-12-25): the script units
+
+The script stretch (`0x0035C200`-`0x00360D40`) turned out simpler than the matcher suggested:
+**every one of its 88 reference functions is one uniform +0x1B50 run** (none missing, no extra
+target starts), independently proven by the 35-entry `sCodeFuncTable` (USA `0x0069D3E0`, EUR
+`0x0069F690`): every `CodeFunc_` entry pairs at +0x1B50. The monotone `eur_func_match` alignment
+had been off by one in the middle on zero-evidence pairs - the dispatch table is the ground truth.
+`scrTraceCode.c`, `scrComuCommand.c` and `scrCommonCommand.c` convert (99 more functions; 1,733
+ported). Two new converter findings on the way:
+
+* A unit that declares a function **variadic** (upstream's lazy `f(int, ...)`) while the defining
+  unit converts it with fixed parameters (`FUN_003a4220`, `FUN_003a4010`): C++ mangles the two
+  declarations apart, so the unit's calls cannot be direct. They now go through a per-unit template
+  thunk to the guest entry (which is bound to the converted function, so it still runs as C++),
+  and the prototype-mismatch rule no longer stops at a definition in another unit.
+* **`scrScriptProcess` and `scrTraceCode` stay guest code**: their verify trees can never compare
+  exactly. The interpreter loop sequences guest commands, and a guest command that copies
+  uninitialized locals (`k_dungeon.c` `FUN_001c2160`'s `SocialLinkSequenceData`: 16 of 28 bytes
+  unset, copied by `adminiChangeSeq` into the sequence request) overlays the stack leftovers of
+  the *previous* command - which, when it is bound C++, leaves no guest stack frame where the
+  original's guest chain left its frame bytes (verify run 18: 6 bytes at 0x013AA680, native
+  `&gWorkPads[1]`/`0x0078E1F0` against the original's `0x33`/0 - `scrCommand_LOAD_RESOURCE`'s
+  frame leftovers). As `kwlnInitGameData`: the original's stack history is not reproducible. The
+  interpreter loop stays original; every command, `CodeFunc` and helper it dispatches stays bound
+  and verified on its own calls.
+
+**Verify run 19 (2026-12-25), the whole New Game script: 0 mismatches.** The same natural script
+end (352,355,413,070 instructions retired, byte-exact), 1,643 functions bound, 732 of them ran,
+119,767 calls compared, 6,104 skipped. 30 of the script-batch functions ran on the path (37,198
+calls, 2,060 compared, 0 mismatches).
+
 Still open:
 
 * **Semantics:** game code is compiled with wrapping signed arithmetic; division by zero and
@@ -566,12 +597,12 @@ Still open:
   hand check as above, before its unit converts).
 * Find the functions kept as guest code above (the verifier's causes are still open), and when
   the H_Dbprt log family gets USA->EUR addresses, patch each of its 1.143f sites before binding
-  them (the ItfMes builder family is done: aligned, patched and verified). Use
-  `tools/scripts/eur_func_match.py` to align the remaining unmapped stretches, starting with the
-  script-units stretch `0x0035C200`-`0x00360D40` (70 functions; `scrScriptProcess.c` is already
-  converted).
+  them (the ItfMes builder family is done: aligned, patched and verified; the script stretch is
+  done: a uniform +0x1B50 run). Use `tools/scripts/eur_func_match.py` and the dispatch-table
+  cross-check for the remaining unmapped stretches.
 * Compare converted functions reached through guest calls from converted code (now skipped), so a
   difference points at the function that makes it.
 * Pad scripts past New Game (first battle, Tartarus, save and load) so more of the converted code
-  is compared; a save made in a live run (`--window`) would let a script start from Continue.
+  is compared; a save made in a live run (`--window`) would let a script start from Continue -
+  no run has reached a save point yet, so no savegame exists to shorten later runs.
 * Struct layouts as real C++ types once several functions share them.

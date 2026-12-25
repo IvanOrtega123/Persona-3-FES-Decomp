@@ -160,6 +160,16 @@
       "function": "H_Cdvd_ReadSync",
       "eur": "0x001023A0",
       "reason": "A synchronous-read busy wait: while (!H_Cdvd_IsFileLoaded(cdvd)) H_Cdvd_Read(). In a verify shadow nothing advances the disc-read state the loop waits for, and a pass that takes no guest call never reaches the refusal, so the shadow never returns: the run hangs (probe 2026-12-24, ~1.5G instructions, frozen with no log growth; the same point passes without the binding). Kept as guest code."
+    },
+    {
+      "function": "scrScriptProcess",
+      "eur": "0x0035DDC0",
+      "reason": "Its verify tree can never compare exactly: the script commands it dispatches are bound C++ (no guest stack frames) between guest commands, so a later guest command that copies uninitialized locals (k_dungeon.c FUN_001c2160's SocialLinkSequenceData, 16 unset bytes copied by adminiChangeSeq) overlays different stack history than the original's all-guest chain (verify run 18: 6 bytes at 0x013AA680, native &gWorkPads[1]/0x0078E1F0, original 0x33/0 - the previous command's frame leftovers). Same class as kwlnInitGameData: the original's stack history is not reproducible. Kept as guest code; every dispatched command, CodeFunc and helper stays bound and verified on its own calls."
+    },
+    {
+      "function": "scrTraceCode",
+      "eur": "0x00360740",
+      "reason": "As scrScriptProcess below: the interpreter loop sequences guest commands that copy uninitialized locals (k_dungeon.c FUN_001c2160), and the bound C++ commands between them leave no guest stack frames, so the original's frame leftovers under the next command's locals differ (verify run 18/probe: 6 bytes at 0x013AA680). The interpreter loop stays original; every command, CodeFunc and helper it dispatches stays bound and verified on its own calls."
     }
   ]
 }
