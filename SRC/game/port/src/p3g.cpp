@@ -177,6 +177,19 @@ GuestScope::~GuestScope()
     tSpr = previousSpr_;
 }
 
+std::uint8_t* argPtr(u32 a)
+{
+    if (a == 0) return nullptr;
+    using namespace p3fes::runtime;
+    const u32 seg = a & 0xF0000000u;
+    const bool mirror = seg == 0x00000000u || seg == 0x20000000u || seg == 0x30000000u ||
+                        seg == 0x80000000u || seg == 0xA0000000u;
+    const bool spr = a - kScratchpadBase < kScratchpadSize;
+    if (mirror && (a & 0x0FFFFFFFu) < kRdramSize) return hostOf(a);
+    if (spr) return hostOf(a);
+    fail("a pointer argument is outside guest memory: " + hex(a));
+}
+
 std::uint8_t* hostOf(u32 a) noexcept
 {
     using namespace p3fes::runtime;

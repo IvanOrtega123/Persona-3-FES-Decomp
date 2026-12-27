@@ -579,6 +579,42 @@ end (352,355,413,070 instructions retired, byte-exact), 1,643 functions bound, 7
 119,767 calls compared, 6,104 skipped. 30 of the script-batch functions ran on the path (37,198
 calls, 2,060 compared, 0 mismatches).
 
+### Eighth batch (2026-12-27): by use, nine more units, and four runtime fixes
+
+The next tier of the counts table converts: `h_cursor.c`, `h_permixefc.c`, `dds3Process.c`,
+`h_snd.c`, `admini.c`, `k_draw.c`, `k_dungeon.c`, `y_timeLimit.c`, `datCalc.c` (319 more
+functions; 2,052 ported, 1,950 bound). `fclMisc.c` is unity-build C (no includes at all - its
+types come from the Metrowerks unity build) and stays out. The batch surfaced four runtime
+issues, each fixed in the tools or the runtime:
+
+* **Static-initialization order:** a converted unit's file-scope table of guest function pointers
+  (`admini.c`'s `gAdminiSeqTable`) is initialized at load time, but the address resolver is
+  installed at runtime - `p3fes-run` crashed before `main` (fail-fast, no log). `gfn`
+  construction now defers: parked, and written when the resolver is installed (an unresolvable
+  entry aborts at startup with its name; it must not silently read as NULL, which game code
+  tests for).
+* **Cross-unit calls to excluded functions:** an excluded function's guest-call stub is visible
+  only in its own unit; a call from another unit without a visible declaration now gets its own
+  per-unit thunk (before, only unported functions did).
+* **Wild pointer arguments:** `hostOf`'s fallback reinterprets an out-of-RDRAM guest address as a
+  host pointer - a verify shadow dereferencing it crashed the process. Pointer arguments now go
+  through `argPtr`, bounded like guest memory: a wild address fails the call with the address
+  instead of crashing.
+* **Alignment of whole-structure copies:** `KDraw_MatrixPitchDeg`'s `normalized = *matrix`
+  compiled to `movaps` (16-byte aligned SSE) trusting `RwMatrix`'s declared alignment - but a
+guest instance can sit at any 8-byte address (RenderWare packs matrices into frames; Metrowerks
+  emitted `lw`/`sw` for such copies; observed: the matrix at 8-mod-16, host fault at the
+  instruction). The converter now rewrites every whole-structure assignment (572 across the
+  port) to `p3g::copyAssign` (memcpy), which carries no alignment assumption.
+* `FUN_0045c530` (the name-grid cursor pulse) stays guest code: its verify shadow wrote the
+  pulse-track entry floats (0.002f/0.691f/0.01f at scratchpad 0x70000260 and 0x700002E0) where
+  the original leaves 0x00040000/0 - the track state machine takes a different path. Cause open
+  (found before the alignment fix; it may be the same `movaps` class on the scratchpad track).
+
+**Verify run 20 (2026-12-27), the whole New Game script: 0 mismatches.** The same natural script
+end (352,355,413,070 instructions retired, byte-exact for the sixth consecutive run), 1,950
+functions bound, 804 of them ran, 126,674 calls compared, 6,768 skipped.
+
 Still open:
 
 * **Semantics:** game code is compiled with wrapping signed arithmetic; division by zero and

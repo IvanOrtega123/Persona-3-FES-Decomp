@@ -170,6 +170,11 @@
       "function": "scrTraceCode",
       "eur": "0x00360740",
       "reason": "As scrScriptProcess below: the interpreter loop sequences guest commands that copy uninitialized locals (k_dungeon.c FUN_001c2160), and the bound C++ commands between them leave no guest stack frames, so the original's frame leftovers under the next command's locals differ (verify run 18/probe: 6 bytes at 0x013AA680). The interpreter loop stays original; every command, CodeFunc and helper it dispatches stays bound and verified on its own calls."
+    },
+    {
+      "function": "FUN_0045c530",
+      "eur": "0x0045C530",
+      "reason": "Bisection probe (temporary): verify run 20's predecessor crashed in KDraw_MatrixPitchDeg's shadow on a wild pointer (fixed: bounded argPtr), then FUN_0045c530 (the name-grid cursor pulse) mismatched: its shadow wrote the pulse-track entry floats (0.002f/0.691f/0.01f at SPR 0x70000260 and 0x700002E0) where the original leaves 0x00040000/0 - the track state machine takes a different path. Cause open."
     }
   ]
 }

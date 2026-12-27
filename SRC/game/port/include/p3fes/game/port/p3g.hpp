@@ -74,6 +74,12 @@ u32 stackPush(std::size_t size, u32& previous) noexcept; // lowers the guest $sp
 void stackPop(u32 sp) noexcept;
 u32 resolveFunction(u32 usa, const char* name);
 
+// A pointer argument of a converted function: as hostOf, but a guest address outside the RDRAM
+// and the scratchpad never becomes a host pointer to dereference (hostOf's fallback reinterprets
+// such an address, and converted code reading it would crash the process instead of failing the
+// call: a verify shadow cannot take a wild pointer, and the skip says the address).
+std::uint8_t* argPtr(u32 a);
+
 // The original's stack frame of a converted function that keeps locals on the guest stack.
 // Entered from guest code, the binding has already reserved it (`addiu $sp, $sp, -n` at the
 // original's entry); called from other converted code, it is reserved here. Locals are placed
@@ -273,6 +279,18 @@ struct FnRef {
 // A gfn constructed while no resolver is installed yet (static initialization): parked, and
 // written when the resolver is (p3g.cpp setResolver).
 u32 deferFunction(u32* addr, FnRef f);
+
+// A whole-structure assignment: memcpy, never a compiler-widened aligned copy. The host
+// compiler may widen a struct copy into aligned 16-byte stores trusting the record's declared
+// alignment, but a guest instance can sit at any 8-byte address (RenderWare packs matrices into
+// frames; Metrowerks emitted lw/sw for such copies - a movaps on the host crashed on one:
+// docs/native-game-code.md).
+template <typename T>
+void copyAssign(T& dst, const T& src)
+{
+    static_assert(std::is_trivially_copyable_v<T>);
+    std::memcpy(&dst, &src, sizeof(T));
+}
 
 template <typename Sig>
 struct gfn;
@@ -499,7 +517,7 @@ struct Adapter {
             const unsigned reg = gpr < 4 ? 4 + gpr : 8 + (gpr - 4);
             ++gpr;
             const std::uint64_t v = g.cpu().r(reg).u64(0);
-            if constexpr (std::is_pointer_v<T>) return reinterpret_cast<T>(hostOf(static_cast<u32>(v)));
+            if constexpr (std::is_pointer_v<T>) return reinterpret_cast<T>(argPtr(static_cast<u32>(v)));
             else if constexpr (requires(T t) { t.addr; }) { T t; t.addr = static_cast<u32>(v); return t; }
             else if constexpr (std::is_enum_v<T>) return static_cast<T>(static_cast<std::underlying_type_t<T>>(v));
             else return static_cast<T>(v);

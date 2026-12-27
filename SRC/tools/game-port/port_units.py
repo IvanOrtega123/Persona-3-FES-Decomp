@@ -584,6 +584,33 @@ class Converter:
                     v = base_var(c)
                     if v:
                         self.escaping.add(v)
+        # A whole-structure assignment (`normalized = *matrix;`, `*dst = src;`): rewritten to
+        # p3g::copyAssign (memcpy). The host compiler may widen a struct copy into aligned
+        # 16-byte stores trusting the record's declared alignment, but a guest instance can sit
+        # at any 8-byte address (RenderWare packs matrices into frames; Metrowerks emitted lw/sw
+        # for such copies - a movaps on the host crashed on one: docs/native-game-code.md).
+        # (The node's `loc` has no file for expressions; the range's begin does.)
+        for n in nodes:
+            if n.kind != 'BinaryOperator' or n.raw.get('opcode') != '=' or len(n.children) != 2:
+                continue
+            f = self.rel(n.begin.file)
+            if not (f and f.startswith('src/') and f.endswith('.c')):
+                continue
+            ty = n.raw.get('type', {})
+            q = (ty.get('desugaredQualType') or ty.get('qualType') or '')
+            if not re.match(r'(const )?(struct|union) ', q) or '*' in q or '[' in q:
+                continue
+            lhs, rhs = n.children
+            sp, ls, rs = n.span(), lhs.span(), rhs.span()
+            if not sp or not ls or not rs or sp[0] != ls[0] or ls[0] != rs[0]:
+                continue
+            if lhs.begin.macro or rhs.begin.macro or lhs.begin.offset is None or rhs.begin.offset is None:
+                continue
+            src = self.src_text(sp[0])
+            self.ed(sp[0]).add(sp[1], sp[2],
+                               f'::p3g::copyAssign({src[ls[1]:ls[2]]}, {src[rs[1]:rs[2]]})')
+            self.report.setdefault('copy_assign', []).append(f'{sp[0]}:{q}')
+
         # A function with such a local keeps every aggregate local (array, structure) in the
         # original's frame, so each sits at the original's offset (kwlnInitGameData: the
         # preserved-flags array above the two equipment records).
